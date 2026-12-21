@@ -6,7 +6,7 @@
  * The LRS shows a top-down view of the z-x plane:
  * - Positive z → below center, negative z → above center
  * - Positive x → right of center, negative x → left of center
- * - Each object is plotted as a single pixel at its mapped position
+ * - Each object is plotted as a single pixel, two scan lines tall, at its mapped position
  * - Our starship is drawn as a small shape at the center
  *
  * Coordinates are mapped through the MAPTO80 table (0..255 → 0..80 pixels).
@@ -15,7 +15,7 @@
 import { GameState } from '../core/GameState';
 import { MAPTO80 } from '../data/MapTo80';
 import {
-  PF_WIDTH, PF_HEIGHT, PF_CENTER_X, PF_CENTER_Y,
+  PF_WIDTH, PF_HEIGHT, PF_CENTER_X, PF_CENTER_Y, LINES_PER_ROW,
   NUM_PLAYER_OBJECTS, POS_SIGN_POS,
 } from '../constants';
 import { ViewMode } from '../types';
@@ -42,6 +42,16 @@ export class LongRangeScanRenderer {
 
     const data = imageData.data;
     const imgWidth = imageData.width;
+    const drawPixel = (col: number, row: number, color: [number, number, number]) => {
+      if (col < 0 || col >= PF_WIDTH || row < 0 || row >= PF_HEIGHT) return;
+      for (let line = row * LINES_PER_ROW; line < (row + 1) * LINES_PER_ROW; line++) {
+        const idx = ((line + pfYOffset) * imgWidth + col) * 4;
+        data[idx] = color[0];
+        data[idx + 1] = color[1];
+        data[idx + 2] = color[2];
+        data[idx + 3] = 255;
+      }
+    };
 
     // Draw the starship shape at center (5 vertical lines)
     // Based on DRAWLINESTAB offset $31: lines at columns 78-82, rows ~50-55
@@ -55,16 +65,7 @@ export class LongRangeScanRenderer {
     ];
 
     for (const [col, startRow, height] of shipLines) {
-      for (let r = 0; r < height; r++) {
-        const row = startRow + r;
-        if (col >= 0 && col < PF_WIDTH && row >= 0 && row < PF_HEIGHT) {
-          const idx = ((row + pfYOffset) * imgWidth + col) * 4;
-          data[idx] = brightColor[0];
-          data[idx + 1] = brightColor[1];
-          data[idx + 2] = brightColor[2];
-          data[idx + 3] = 255;
-        }
-      }
+      for (let r = 0; r < height; r++) drawPixel(col, startRow + r, brightColor);
     }
 
     // Check if LRS subsystem is destroyed
@@ -100,14 +101,7 @@ export class LongRangeScanRenderer {
         col = PF_CENTER_X - xOffset - 1;
       }
 
-      // Draw the blip (single pixel)
-      if (col >= 0 && col < PF_WIDTH && row >= 0 && row < PF_HEIGHT) {
-        const idx = ((row + pfYOffset) * imgWidth + col) * 4;
-        data[idx] = fgColor[0];
-        data[idx + 1] = fgColor[1];
-        data[idx + 2] = fgColor[2];
-        data[idx + 3] = 255;
-      }
+      drawPixel(col, row, fgColor);
     }
   }
 }

@@ -1,12 +1,12 @@
 /**
  * PLAYFIELD renderer — draws stars, explosion fragments as single pixels
- * into the 160×96 2bpp playfield area.
+ * into the 160×96 2bpp playfield area. Each row is two scan lines tall.
  */
 
 import { GameState } from '../core/GameState';
 import { PFCOLORTAB, FOURCOLORPIXEL, PIXELMASKTAB } from '../data/ColorTables';
 import { atariColorToRGB } from './AtariPalette';
-import { PF_WIDTH, PF_HEIGHT } from '../constants';
+import { PF_WIDTH, PF_HEIGHT, PF_LINES, LINES_PER_ROW } from '../constants';
 import { ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
 
@@ -64,11 +64,12 @@ export class PlayfieldRenderer {
   renderToImageData(imageData: ImageData, yOffset: number): void {
     const data = imageData.data;
 
-    for (let row = 0; row < PF_HEIGHT; row++) {
+    for (let line = 0; line < PF_LINES; line++) {
+      const row = Math.floor(line / LINES_PER_ROW);
       for (let col = 0; col < PF_WIDTH; col++) {
         const pfIdx = row * PF_WIDTH + col;
         const colorIdx = this.pixels[pfIdx];
-        const canvasIdx = ((row + yOffset) * imageData.width + col) * 4;
+        const canvasIdx = ((line + yOffset) * imageData.width + col) * 4;
 
         let r: number, g: number, b: number;
         if (colorIdx === 0) {
