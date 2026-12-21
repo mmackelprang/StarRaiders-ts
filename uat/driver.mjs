@@ -43,6 +43,7 @@ export class Picture {
 
   /** How many cells stand out from the region's commonest colour */
   drawnCells(region) {
+    if (this.#region(region).length === 0) return 0; // Outside the picture
     const background = this.background(region);
     return this.#region(region).filter(c => Picture.#difference(this.rgb[c], background) > VISIBLE_DIFFERENCE).length;
   }

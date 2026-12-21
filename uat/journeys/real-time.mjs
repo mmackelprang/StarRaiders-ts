@@ -26,9 +26,19 @@ export async function run(game) {
   else game.expect(label, run.ticks > possible * 0.8 && run.ticks <= run.seconds * 60 + 4, run);
 
   const before = await game.state();
+  // The page itself stops the clock at the first torpedo: on a slow computer we would be too late.
+  // Without one, it stops long after the tap
+  const frozen = game.page.evaluate(async () => {
+    const uat = window.__uat;
+    const start = performance.now();
+    while (performance.now() - start < 5000 && !uat.snapshot().objects.slice(3).some(t => t.active)) {
+      await new Promise(requestAnimationFrame);
+    }
+    uat.freeze(true);
+  });
   await game.page.keyboard.press('Space', { delay: 80 });
-  await game.page.evaluate(() => window.__uat.freeze(true));
-  const after = await game.state();
+  await frozen;
+  const after = await game.step(8); // It starts below the picture
   const torpedo = after.objects.slice(3).find(t => t.active);
   game.expect('a normal tap on Space fires', torpedo && before.energy - after.energy >= 10, after.objects.slice(3));
   await game.screenshot('torpedo');

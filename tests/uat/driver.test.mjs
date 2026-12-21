@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Game } from '../../uat/driver.mjs';
+import { Game, LAYOUT, Picture } from '../../uat/driver.mjs';
 import { markdown } from '../../uat/lib/report.mjs';
 
 /** A page whose first loads fail with the given messages */
@@ -39,4 +39,9 @@ describe('loading the page', () => {
     goto.mockRejectedValueOnce(new Error(REFUSED));
     await expect(game.open()).rejects.toThrow(/REFUSED/);
   });
+});
+
+it('draws nothing outside the picture', () => {
+  const picture = new Picture(Array(LAYOUT.width * LAYOUT.height).fill(0));
+  expect(picture.drawnCells({ top: LAYOUT.height + 9, height: 5 })).toBe(0);
 });
