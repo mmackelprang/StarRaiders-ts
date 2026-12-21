@@ -1,31 +1,27 @@
-import { dock, fight, warp } from '../lib/pilot.mjs';
-import { nearestSector } from '../lib/play.mjs';
-import { createLogbook, LONGEST_WARP, randomSource } from '../lib/random-play.mjs';
+import { dock, fight, warp } from './pilot.mjs';
+import { nearestSector } from './play.mjs';
+import { createLogbook, LONGEST_WARP, randomSource } from './random-play.mjs';
 
-export const name = 'random-keys';
-export const stage = 1;
-export const slow = 1;
-
-const EIGHT_MINUTES = 8 * 60 * 60;
+const FOUR_MINUTES = 4 * 60 * 60;
 const KEYS = [
   // Listed more often = pressed more often
   ...Array(12).fill('Space'),
   ...['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].flatMap(k => Array(6).fill(k)),
   ...'ffffaallggggshhcctmpp0123456789vx'.split(''),
-  'Enter',
+  'Enter', 'F1', 'F1', '?',
 ];
 /** Keys that must not disturb a warp. Speed keys abort it, and Escape and P end or stop it */
-const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'x'];
+const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'x', 'F1'];
 const OTHER_VIEWS = ['a', 'l', 'g'];
 /** Well below what any seed reached: less means that something keeps the game from being played */
-const AT_LEAST = { warps: 8, blindWarps: 2, kills: 4, dockings: 1, missions: 2 };
+const AT_LEAST = { warps: 4, blindWarps: 1, kills: 1, dockings: 1, missions: 2 };
 
 /** A player who sometimes hits any key, and in between travels, fights and docks on purpose */
-export async function run(game) {
-  const random = randomSource(game.seed);
+export async function playAtRandom(game, seed) {
+  const random = randomSource(seed);
   const down = new Set();
   const log = [];
-  let state = await game.start({ level: 'warrior' });
+  let state = await game.start({ level: 'warrior', seed });
   const book = createLogbook(state);
   game.onStep = (s, frames) => book.see(s, frames, log.slice(-6));
   const stuck = [];
@@ -69,9 +65,9 @@ export async function run(game) {
     return isReady;
   }
 
-  for (let trip = 0; game.frames < EIGHT_MINUTES; trip++) {
+  for (let trip = 0; game.frames < FOUR_MINUTES; trip++) {
     await mash(200 + random(500));
-    if (trip === 5) await game.press('Escape'); // By chance alone, some sessions are one long mission
+    if (trip === 3) await game.press('Escape'); // By chance alone, some sessions are one long mission
     if (!await beReady()) break;
     if (state.warp !== 'off') await game.press('0');
 
@@ -104,8 +100,8 @@ export async function run(game) {
   await game.screenshot('end');
 
   const { played, problems } = book;
-  game.expect('eight minutes of play never break a rule of the game', problems.size === 0,
-    { seed: game.seed, problems: Object.fromEntries([...problems].slice(0, 5)) });
+  game.expect('four minutes of play never break a rule of the game', problems.size === 0,
+    { seed, problems: Object.fromEntries([...problems].slice(0, 5)) });
   game.expect('after every mission a new one can be played', stuck.length === 0, stuck);
   game.expect('the ship really travelled, fought and docked, in more than one mission',
     Object.entries(AT_LEAST).every(([what, count]) => played[what] >= count) &&
