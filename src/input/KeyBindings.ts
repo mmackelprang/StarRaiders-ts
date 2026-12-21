@@ -70,8 +70,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'COMPUTER', longAction: 'ATTACK COMPUTER', group: 'SYSTEMS' },
   { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING', longAction: 'TRACKING COMPUTER', group: 'SYSTEMS' },
   { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'WARP', longAction: 'HYPERWARP', group: 'SYSTEMS' },
-  // Has no effect in the port yet
-  { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'TARGET', group: 'SYSTEMS', inMission: false },
+  { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'TARGET', longAction: 'NEXT TARGET', group: 'SYSTEMS' },
 
   { codes: ['Escape'], command: GameCommand.AbortMission, keyLabel: 'ESC', action: 'END MISSION', group: 'GAME' },
   { codes: ['KeyP'], command: GameCommand.Pause, keyLabel: 'P', action: 'PAUSE', group: 'GAME' },

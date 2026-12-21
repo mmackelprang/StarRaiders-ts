@@ -100,9 +100,9 @@ export function maneuverZylons(state: GameState): void {
 
   homeZylonTorpedo(state);
 
-  // Zylon torpedo firing (PLAYER 2)
-  if (state.count256 === 0 && !state.isGameOver) {
-    fireZylonTorpedo(state);
+  // The ships take turns, as CTRLDZYLON does (asm lines 5640-5642)
+  if ((state.count256 & 0x7F) === 0 && !state.isGameOver) {
+    fireZylonTorpedo(state, state.count256 >> 7);
   }
 }
 
@@ -122,25 +122,19 @@ function homeZylonTorpedo(state: GameState): void {
  * Fire a Zylon torpedo at the player.
  * The torpedo homes in based on mission level.
  */
-function fireZylonTorpedo(state: GameState): void {
+function fireZylonTorpedo(state: GameState, ship: number): void {
   const i = 2; // PLAYER2 = Zylon torpedo
 
-  // Start from Zylon ship 0's position
-  if (state.obj.zHi[0] === 0 && state.obj.zLo[0] === 0) return;
+  if (isEmptyTarget(state, ship)) return;
 
   // No torpedoes from behind in Novice missions (asm lines 5820-5828)
-  const isBehind = state.obj.zSign[0] !== POS_SIGN_POS;
+  const isBehind = state.obj.zSign[ship] !== POS_SIGN_POS;
   if (isBehind && state.missionLevel === MissionLevel.Novice) return;
 
-  state.obj.zSign[i] = state.obj.zSign[0];
-  state.obj.zHi[i] = state.obj.zHi[0];
-  state.obj.zLo[i] = state.obj.zLo[0];
-  state.obj.xSign[i] = state.obj.xSign[0];
-  state.obj.xHi[i] = state.obj.xHi[0];
-  state.obj.xLo[i] = state.obj.xLo[0];
-  state.obj.ySign[i] = state.obj.ySign[0];
-  state.obj.yHi[i] = state.obj.yHi[0];
-  state.obj.yLo[i] = state.obj.yLo[0];
+  state.setZ(i, state.getZ(ship));
+  state.setX(i, state.getX(ship));
+  state.setY(i, state.getY(ship));
+  state.newAttacker = ship; // asm line 5848
 
   // 80 KM per game loop toward the player, who is at the origin
   state.obj.zVel[i] = isBehind ? 80 : NEG | 80;

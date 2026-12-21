@@ -69,7 +69,8 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 |-----|--------|
 | S | Toggle shields (on/off) |
 | C | Toggle attack computer (targeting display) |
-| T | Toggle tracking computer (auto-target follow) |
+| T | Toggle tracking computer: the letter before the target number becomes C. It does not switch views as in the original |
+| M | Track the other Zylon ship |
 | H | Engage hyperwarp (from Galactic Chart) |
 
 ### Game

@@ -13,6 +13,7 @@ import { fireTorpedo } from './Combat';
 import { setSpeed, toggleShields } from './Controls';
 import { engageHyperwarp, selectWarp } from './Hyperwarp';
 import { endMission } from './Mission';
+import { switchTarget } from './Tracking';
 
 /** Commands that work while the game is paused */
 const WORKS_WHILE_PAUSED: readonly GameCommand[] = [GameCommand.Pause, GameCommand.AbortMission];
@@ -88,6 +89,9 @@ function processCommand(state: GameState, command: GameCommand): void {
       break;
     case GameCommand.Hyperwarp:
       engageHyperwarp(state);
+      break;
+    case GameCommand.ManualTarget:
+      switchTarget(state);
       break;
     case GameCommand.Pause:
       state.isPaused = !state.isPaused;

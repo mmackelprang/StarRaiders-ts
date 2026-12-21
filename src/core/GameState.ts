@@ -33,6 +33,12 @@ export interface SpaceObjectArrays {
   /** Y velocity (sign-magnitude) */ yVel: Uint8Array;
 }
 
+/** Zeroes, sign included. As in the ROM they read -99 -99 -infinity until something is tracked */
+function noPosition(): { x: Coordinate; y: Coordinate; z: Coordinate } {
+  const zero = { sign: 0, hi: 0, lo: 0 };
+  return { x: zero, y: zero, z: zero };
+}
+
 export class GameState {
   // === Mission / mode ===
   missionLevel: MissionLevel = MissionLevel.Novice;
@@ -83,7 +89,12 @@ export class GameState {
   isTracking = 0;  // Tracking state
   barrelNr = 0;    // 0=left barrel, 1=right barrel
   lockOnLife = 0;  // Lock-on countdown
-  plTracked = 0;   // Index of tracked PLAYER
+  /** Index of the tracked PLAYER (TRACKDIGIT) */
+  plTracked = 0;
+  /** Zylon ship that has just fired and is not tracked yet, -1 = none (ZYLONATTACKER) */
+  newAttacker = -1;
+  /** Where the tracked object is, or was when the bearings last changed */
+  trackedPosition = noPosition();
   hitBadness: HitBadness = HitBadness.NoHit;
   redAlertLife = 0;
 
@@ -260,6 +271,8 @@ export class GameState {
     this.barrelNr = 0;
     this.lockOnLife = 0;
     this.plTracked = 0;
+    this.newAttacker = -1;
+    this.trackedPosition = noPosition();
     this.idleCounterHi = 0;
     this.idleCounterLo = 0;
     this.titlePhrase = 0xFF;

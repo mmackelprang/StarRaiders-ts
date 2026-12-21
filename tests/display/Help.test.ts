@@ -52,11 +52,10 @@ function namesInHelp(code: string): string[] {
 const keyNames = (lines: { keyLabel: string }[]) => lines.flatMap(l => l.keyLabel.split(' '))
   .flatMap(name => (name === 'IJKN' ? [...name] : [name]));
 
-/** Keys that the input classes know, except M, which has no effect until stage 2B */
+/** Keys that the input classes know */
 const WORKING = KEYBOARD_CODES.filter(code => {
   const input = pressKey(code);
-  return JSON.stringify(input) !== IDLE
-    && !input.commands.includes(GameCommand.Unknown) && !input.commands.includes(GameCommand.ManualTarget);
+  return JSON.stringify(input) !== IDLE && !input.commands.includes(GameCommand.Unknown);
 });
 
 describe('help content', () => {
@@ -97,10 +96,6 @@ describe('help content', () => {
       { keyLabel: 'SPACE', action: 'CONTINUE' },
       { keyLabel: 'F1 ?', action: 'CLOSE' },
     ]);
-  });
-
-  it('does not list M until it does something', () => {
-    for (const screen of SCREENS) expect(keyNames(linesOn(screen))).not.toContain('M');
   });
 
   it('lists the gamepad controls only while a gamepad is connected', () => {

@@ -103,6 +103,7 @@ export function updateHyperwarp(state: GameState): void {
     // until arrival, because DOCKING keeps it alive (asm lines 6179-6189).
     if (!state.isStarbaseSector) removeTargets(state);
     clearVessel(state);
+    state.plTracked = 0; // asm line 4976
     state.newTitlePhrase = 0x1B; // "HYPERSPACE"
     state.soundQueue.push({ type: 'beep', pattern: BeepPattern.HyperwarpTransit });
     // Expand object count for trail objects
@@ -266,6 +267,7 @@ function endWarp(state: GameState): void {
   // Remove the Hyperwarp Target Marker (asm lines 4964, 4973)
   state.shapeType[3] = ShapeType.PhotonTorpedo;
   state.torpedoLife[0] = 0;
+  state.plTracked = 0; // asm line 4976
   clearVessel(state);
 }
 

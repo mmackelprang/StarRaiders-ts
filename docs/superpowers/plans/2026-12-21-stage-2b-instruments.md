@@ -32,9 +32,9 @@
 
 **Interfaces:** Produces: `updateTracking(state): void`; `state.plTracked` is the tracked PLAYER slot.
 
-- [ ] Follow the ROM: a live Zylon ship (asm 3855-3885), the starbase in its sector (asm 6168), the target marker during a warp (asm 4750). M switches between two Zylons (asm 7324) and joins the help.
-- [ ] T is the tracking computer. Automatic view switching stays out, as the spec says. If T then does nothing the player can see, report it.
-- [ ] Both Zylon ships can fire, as in the ROM. Closes #10.
+- [x] Follow the ROM: a live Zylon ship (asm 3855-3885), the starbase in its sector (asm 6168), the target marker during a warp (asm 4750). M switches between two Zylons (asm 7324) and joins the help.
+- [x] T is the tracking computer. Automatic view switching stays out, as the spec says. If T then does nothing the player can see, report it.
+- [x] Both Zylon ships can fire, as in the ROM. Closes #10.
 
 ### Task 2: Bearings and range
 
