@@ -48,19 +48,17 @@ const MIN_LOOPS_PER_COLOR = 10;
 
 /**
  * Keeps the background from flashing more than three times a second when signals
- * overlap, or when damaged shields fail and recover up to 15 times a second.
+ * overlap, when the player switches views quickly, or when damaged shields fail and
+ * recover up to 15 times a second.
  */
 export class FlashLimiter {
   private color = 0;
-  private view: ViewMode | null = null;
   private changedAt = 0;
 
   apply(color: number, state: GameState): number {
     const age = (state.count256 - this.changedAt) & 0xFF;
-    const isNewView = state.viewMode !== this.view;
-    if (isNewView || (color !== this.color && age >= MIN_LOOPS_PER_COLOR)) {
+    if (color !== this.color && age >= MIN_LOOPS_PER_COLOR) {
       this.color = color;
-      this.view = state.viewMode;
       this.changedAt = state.count256;
     }
     return this.color;

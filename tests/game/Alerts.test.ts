@@ -1,13 +1,19 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
+import { PF_Y_OFFSET } from '../../src/constants';
+import { CompositeRenderer } from '../../src/display/CompositeRenderer';
+import { DisplayOptions } from '../../src/display/DisplayOptions';
 import { FlashLimiter, signalColors } from '../../src/display/Signals';
 import { titleText } from '../../src/display/TitleLineRenderer';
 import { processPlayerHit } from '../../src/game/Combat';
 import { toggleShields } from '../../src/game/Controls';
+import { spawnStarbase } from '../../src/game/Docking';
 import { updateGalaxyMovement } from '../../src/game/GalaxyMap';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
+import { endMission } from '../../src/game/Mission';
 import { coordFromSigned } from '../../src/math/PositionVector';
+import { fakeScreen } from '../helpers/Screen';
 import { HitBadness, SubSystem, ViewMode } from '../../src/types';
 
 let state: GameState;
@@ -118,6 +124,13 @@ describe('messages from a starbase (asm lines 8901-9010)', () => {
     }
   });
 
+  it('counts another starbase as an occupied sector', () => {
+    chart(NORTH, WEST, SOUTH);
+    state.galaxyMap[EAST] = 5;
+    moveZylons();
+    expect(state.galaxyMap[BASE]).toBe(2);
+  });
+
   it('is silent, and gives no extra time, with a destroyed subspace radio', () => {
     state.subsystemDamage[SubSystem.SubSpaceRadio] = 2;
     chart(NORTH, WEST, SOUTH, EAST + 1);
@@ -198,14 +211,65 @@ describe('background of the space view', () => {
     expect(new Set(shown).size).toBeGreaterThanOrEqual(3);
   });
 
-  it('follows a change of view at once', () => {
+  it('follows a change of view at once, but not when the views change quickly', () => {
     const limiter = new FlashLimiter();
-    const shown = () => limiter.apply(background(), state);
-    shown();
-    state.viewMode = ViewMode.LongRangeScan;
-    expect(shown()).toBe(0xA0);
-    state.viewMode = ViewMode.Front;
-    expect(shown()).toBe(0);
+    const shownAt = (loop: number, view: ViewMode) => {
+      state.count256 = loop;
+      state.viewMode = view;
+      return limiter.apply(background(), state);
+    };
+    shownAt(0, ViewMode.Front);
+    expect(shownAt(20, ViewMode.LongRangeScan)).toBe(0xA0);
+    expect(shownAt(22, ViewMode.Front)).toBe(0xA0);
+    expect(shownAt(29, ViewMode.Front)).toBe(0xA0);
+    expect(shownAt(30, ViewMode.Front)).toBe(0);
+  });
+
+  it('is limited in the picture itself, in every view that has it', () => {
+    const { screen, pixel } = fakeScreen();
+    const renderer = new CompositeRenderer(screen, new DisplayOptions());
+    state.pixelColumn.fill(-1);
+    let last = '';
+    const changes: number[] = [];
+    for (let f = 0; f < 600; f++) {
+      state.count256 = f & 0xFF;
+      state.shieldsColor = f % 4 < 2 ? 0xA0 : 0;
+      state.viewMode = f % 3 === 0 ? ViewMode.LongRangeScan : f % 3 === 1 ? ViewMode.Front : ViewMode.Aft;
+      renderer.render(state);
+      const color = pixel(0, PF_Y_OFFSET).join();
+      if (color !== last) changes.push(f);
+      last = color;
+    }
+    expect(changes.length).toBeGreaterThan(10);
+    changes.slice(1).forEach((f, i) => expect(f - changes[i]).toBeGreaterThanOrEqual(10));
+  });
+});
+
+describe('a damage report', () => {
+  beforeEach(() => {
+    state.queuedTitlePhrase = 0x61;
+    state.newVelocity = 0;
+    for (let i = 0; i < 5; i++) loop.tick();
+    expect(titleText(state)).toBe('SHIELDS DAMAGED');
+  });
+
+  const textsOf = (loops: number) => new Set(Array.from({ length: loops }, () => {
+    loop.tick();
+    return titleText(state);
+  }));
+
+  it('stops when the ship docks', () => {
+    state.galaxyMap[state.currentSector] = 5;
+    spawnStarbase(state);
+    state.setX(2, coordFromSigned(0));
+    state.setY(2, coordFromSigned(10));
+    state.setZ(2, coordFromSigned(300));
+    expect(textsOf(1000)).toEqual(new Set(['ORBIT ESTABLISHED', 'STANDBY', 'TRANSFER COMPLETE', '']));
+  });
+
+  it('stops when the mission ends', () => {
+    endMission(state, 'aborted');
+    expect(textsOf(300)).toEqual(new Set(['']));
   });
 });
 
