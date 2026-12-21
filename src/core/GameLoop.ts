@@ -22,6 +22,7 @@ import {
   isTorpedoInFlight, isEmptyTarget,
 } from '../game/Combat';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
+import { subtractEnergy } from '../game/Energy';
 import { maneuverZylons } from '../game/Maneuver';
 import { updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
@@ -287,37 +288,10 @@ export class GameLoop {
     const totalDrain = 1 + s.drainShields + s.drainAttComp + s.drainEngines;
     s.energyCount += totalDrain;
 
-    // Check for overflow (consume one BCD energy unit per overflow)
+    // Consume one energy unit per overflow
     while (s.energyCount >= 256) {
       s.energyCount -= 256;
-
-      // BCD subtract 1 from energy
-      let lo = s.energyLo;
-      let hi = s.energyHi;
-
-      // Decrement low byte (BCD)
-      const onesDigit = lo & 0x0F;
-      const tensDigit = (lo >> 4) & 0x0F;
-      const hundDigit = hi & 0x0F;
-      const thouDigit = (hi >> 4) & 0x0F;
-
-      let total = thouDigit * 1000 + hundDigit * 100 + tensDigit * 10 + onesDigit;
-      total--;
-
-      if (total <= 0) {
-        s.energyHi = 0x00;
-        s.energyLo = 0x00;
-        s.isGameOver = true;
-        return;
-      }
-
-      // Convert back to BCD
-      const t = Math.floor(total / 1000) % 10;
-      const h = Math.floor(total / 100) % 10;
-      const te = Math.floor(total / 10) % 10;
-      const o = total % 10;
-      s.energyHi = (t << 4) | h;
-      s.energyLo = (te << 4) | o;
+      subtractEnergy(s, 1);
     }
   }
 

@@ -20,11 +20,12 @@ import { coordFromSigned } from '../math/PositionVector';
 import { DockState, ViewMode, ShapeType } from '../types';
 import { removeTarget } from './Combat';
 import { spawnStarbase } from './Docking';
+import { subtractEnergy } from './Energy';
 import { spawnZylons } from './Maneuver';
 
 /** Engage hyperwarp from Galactic Chart (keyboard 'H'). */
 export function engageHyperwarp(state: GameState): void {
-  if (state.warpState !== 0) return; // Already engaged
+  if (state.warpState !== 0 || state.isGameOver) return; // Already engaged
 
   state.warpState = 0x7F;
   state.newVelocity = 255;
@@ -65,7 +66,7 @@ export function abortHyperwarp(state: GameState): void {
   endWarp(state);
   state.newTitlePhrase = 0x17; // "HYPERWARP ABORTED"
   // Penalty: 100 energy
-  subtractBcdEnergy(state, 100);
+  subtractEnergy(state, 100);
 }
 
 /**
@@ -79,7 +80,7 @@ export function updateHyperwarp(state: GameState): void {
     // === HYPERSPACE PHASE: drain warp energy ===
     if (state.warpEnergy > 0) {
       state.warpEnergy--;
-      subtractBcdEnergy(state, 10);
+      subtractEnergy(state, 10);
     } else {
       // Warp complete — deceleration
       completeWarp(state);
@@ -252,19 +253,4 @@ function clearVessel(state: GameState): void {
   state.shapeType[4] = ShapeType.PhotonTorpedo;
   state.torpedoLife[1] = 0;
   state.dockState = DockState.NotDocked;
-}
-
-/** Subtract BCD energy (decimal amount). */
-function subtractBcdEnergy(state: GameState, amount: number): void {
-  let total = (state.energyHi >> 4) * 1000 + (state.energyHi & 0xF) * 100 +
-              (state.energyLo >> 4) * 10 + (state.energyLo & 0xF);
-  total -= amount;
-  if (total <= 0) {
-    state.energyHi = 0;
-    state.energyLo = 0;
-    state.isGameOver = true;
-    return;
-  }
-  state.energyHi = (Math.floor(total / 1000) << 4) | (Math.floor(total / 100) % 10);
-  state.energyLo = (Math.floor(total / 10) % 10 << 4) | (total % 10);
 }

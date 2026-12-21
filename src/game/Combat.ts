@@ -17,6 +17,7 @@ import {
 import { ShapeType, ViewMode, HitBadness } from '../types';
 import { randomByte } from '../math/FixedPoint';
 import { applyDamage } from './Damage';
+import { subtractEnergy } from './Energy';
 import { countZylons } from './GalaxyMap';
 import { endMission } from './Mission';
 
@@ -36,6 +37,8 @@ const HIT_PIXEL_PROXIMITY = 8;
  * @returns true if a torpedo was launched
  */
 export function fireTorpedo(state: GameState): boolean {
+  if (state.isGameOver) return false;
+
   // Check if photon torpedoes subsystem is destroyed
   if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
 
@@ -278,19 +281,14 @@ export function checkZylonHit(state: GameState): boolean {
 /**
  * Process a Zylon torpedo hitting the player.
  * Shields up → flash + damage. Shields down → game over.
+ * Asm reference: lines 3930-3966.
  */
 export function processPlayerHit(state: GameState): void {
-  // Kill the torpedo
-  state.obj.zHi[2] = 0;
-  state.obj.zLo[2] = 0;
-  state.pixelColumn[2] = -1;
-  state.pixelRow[2] = -1;
+  if (state.isGameOver) return;
 
   // Explosion at torpedo position
   initExplosion(state, 2);
-
-  // Subtract 100 energy
-  subtractEnergy(state, 100);
+  removeTarget(state, 2);
 
   if (state.shieldsColor !== 0) {
     // Shields absorbed the hit
@@ -299,23 +297,8 @@ export function processPlayerHit(state: GameState): void {
   } else {
     // No shields — destroyed
     state.hitBadness = HitBadness.Destroyed;
-    state.viewMode = ViewMode.Front;
-    state.isGameOver = true;
-    state.newTitlePhrase = 0x23; // "SHIP DESTROYED BY ZYLON FIRE"
+    endMission(state, 'destroyed');
   }
-}
 
-/** Subtract energy units in BCD format */
-function subtractEnergy(state: GameState, amount: number): void {
-  let total = (state.energyHi >> 4) * 1000 + (state.energyHi & 0xF) * 100 +
-              (state.energyLo >> 4) * 10 + (state.energyLo & 0xF);
-  total -= amount;
-  if (total <= 0) {
-    state.energyHi = 0;
-    state.energyLo = 0;
-    state.isGameOver = true;
-    return;
-  }
-  state.energyHi = (Math.floor(total / 1000) << 4) | (Math.floor(total / 100) % 10);
-  state.energyLo = (Math.floor(total / 10) % 10 << 4) | (total % 10);
+  subtractEnergy(state, 100);
 }

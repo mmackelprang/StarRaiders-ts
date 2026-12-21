@@ -8,7 +8,7 @@
  */
 
 import {
-  MissionLevel, ViewMode, DockState, HitBadness,
+  MissionLevel, MissionResult, ViewMode, DockState, HitBadness,
 } from '../types';
 import {
   MAX_SPACE_OBJECTS, GC_SECTORS, NUMSPCOBJ_NORM,
@@ -39,6 +39,10 @@ export class GameState {
   isDemoMode = false;
   isGameOver = false;
   isPaused = false;
+  /** Outcome of the finished mission, null while playing. Set by endMission(). */
+  missionResult: MissionResult | null = null;
+  /** Frames the end screen has been shown, up to END_SCREEN_DELAY */
+  endScreenFrames = 0;
 
   // === View ===
   viewMode: ViewMode = ViewMode.Front;
@@ -149,6 +153,10 @@ export class GameState {
 
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
+  /** Starbase sector hunted by the Zylon units ($93), -1 = none */
+  huntSector = -1;
+  /** Zylon unit moves until another starbase is hunted ($9F) */
+  huntTimer = 7;
 
   // === Damage state per subsystem (0=ok, 1=damaged, 2=destroyed) ===
   subsystemDamage: Uint8Array = new Uint8Array(6);
@@ -220,11 +228,17 @@ export class GameState {
     this.score = 0;
     this.starbasesDestroyed = 0;
     this.isGameOver = false;
+    this.isDemoMode = false;
+    this.missionResult = null;
+    this.endScreenFrames = 0;
+    this.isVbiSync = false;
     this.isPaused = false;
     this.hitBadness = HitBadness.NoHit;
     this.redAlertLife = 0;
     this.subsystemDamage.fill(0);
     this.zylonUnitTimer = ZYLON_TIMER_INIT;
+    this.huntSector = -1;
+    this.huntTimer = 7;
     this.pl3Hit = 0;
     this.pl4Hit = 0;
     this.torpedoLife = [0, 0];

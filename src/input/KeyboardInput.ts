@@ -39,6 +39,8 @@ const KEY_MAP: Record<string, GameCommand> = {
 export class KeyboardInput {
   private keysDown = new Set<string>();
   private pendingCommand: GameCommand = GameCommand.None;
+  /** Space was pressed since the last poll, so that short taps are not lost */
+  private pendingTrigger = false;
 
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
@@ -56,6 +58,7 @@ export class KeyboardInput {
     }
 
     if (e.code === 'Space') {
+      if (!e.repeat) this.pendingTrigger = true;
       e.preventDefault();
     }
   };
@@ -76,7 +79,8 @@ export class KeyboardInput {
     if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyN')) input.joystickY = 1;
 
     // Trigger from space bar
-    input.trigger = this.keysDown.has('Space');
+    input.trigger = this.keysDown.has('Space') || this.pendingTrigger;
+    this.pendingTrigger = false;
 
     // Command (consume pending)
     if (this.pendingCommand !== GameCommand.None) {

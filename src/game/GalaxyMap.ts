@@ -14,17 +14,13 @@ import { GC_COLUMNS, GC_ROWS, GC_SECTORS, ZYLON_TIMER_RESET } from '../constants
 import { randomByte } from '../math/FixedPoint';
 import { endMission } from './Mission';
 
-/** The sector being hunted (a starbase) */
-let huntSector = -1;
-let huntColumn = 0;
-let huntRow = 0;
-let huntTimer = 7;
-
 /**
  * Update Zylon movement on the Galactic Chart (Phase 25).
  * Called every frame; internally timer-gated.
  */
 export function updateGalaxyMovement(state: GameState): void {
+  if (state.isGameOver) return;
+
   // Only decrement timer every 40 game loops (clock tick)
   if (state.clockTimer !== 0) return;
 
@@ -35,20 +31,20 @@ export function updateGalaxyMovement(state: GameState): void {
   state.zylonUnitTimer = ZYLON_TIMER_RESET;
 
   // Decrement score by 1 for time passing
-  state.score = Math.max(0, state.score - 1);
+  state.score--;
 
   // Check for surrounded starbases
   checkStarbasesSurrounded(state);
 
   // Update hunt target periodically
-  huntTimer--;
-  if (huntTimer < 0) {
-    huntTimer = 7;
+  state.huntTimer--;
+  if (state.huntTimer < 0) {
+    state.huntTimer = 7;
     pickHuntTarget(state);
   }
 
   // Move each Zylon unit
-  if (huntSector >= 0) {
+  if (state.huntSector >= 0) {
     moveZylonUnits(state);
   }
 
@@ -65,13 +61,11 @@ function pickHuntTarget(state: GameState): void {
   }
 
   if (starbases.length === 0) {
-    huntSector = -1;
+    state.huntSector = -1;
     return;
   }
 
-  huntSector = starbases[randomByte() % starbases.length];
-  huntColumn = huntSector & 0x0F;
-  huntRow = (huntSector >>> 4) & 0x07;
+  state.huntSector = starbases[randomByte() % starbases.length];
 }
 
 /** Check if any starbase is surrounded by Zylons (all 8 neighbors occupied). */
@@ -110,7 +104,7 @@ function checkStarbasesSurrounded(state: GameState): void {
       // Starbase destroyed by siege
       state.galaxyMap[i] = 2; // Replace with 2 Zylon ships
       state.starbasesDestroyed++;
-      state.score = Math.max(0, state.score - 18);
+      state.score -= 18;
       state.zylonUnitTimer = 99; // Reset to longer timer
     }
   }
@@ -118,6 +112,9 @@ function checkStarbasesSurrounded(state: GameState): void {
 
 /** Move Zylon units toward the hunted starbase. */
 function moveZylonUnits(state: GameState): void {
+  const huntColumn = state.huntSector & 0x0F;
+  const huntRow = (state.huntSector >>> 4) & 0x07;
+
   for (let i = 0; i < GC_SECTORS; i++) {
     const val = state.galaxyMap[i];
     if (val < 1 || val > 4) continue; // Only Zylon sectors

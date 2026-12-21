@@ -64,6 +64,14 @@ describe('input devices', () => {
     }
   });
 
+  it('reports a tap shorter than a frame as one trigger press', () => {
+    const { send, poll } = keyboard();
+    send('keydown', 'Space');
+    send('keyup', 'Space');
+    expect(poll().trigger).toBe(true);
+    expect(poll().trigger).toBe(false);
+  });
+
   it('reports gamepad stick and d-pad as Atari joystick directions', () => {
     const poll = (axes: number[], pressed: number) => {
       const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === pressed }));

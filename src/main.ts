@@ -8,6 +8,7 @@ import { GameLoop } from './core/GameLoop';
 import { Clock } from './core/Clock';
 import { ScreenGeometry } from './display/ScreenGeometry';
 import { CompositeRenderer } from './display/CompositeRenderer';
+import { drawRomText } from './display/RomText';
 import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
 import { GamepadInput } from './input/GamepadInput';
@@ -16,8 +17,8 @@ import { VELOCITYTAB, DRAINRATETAB } from './data/VelocityTables';
 import { seedRandom } from './math/FixedPoint';
 import { fireTorpedo } from './game/Combat';
 import { engageHyperwarp, abortHyperwarp, selectWarp } from './game/Hyperwarp';
+import { endMission, updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
-import { romCharBitmap } from './data/RomCharset';
 import { PFCOLORTAB } from './data/ColorTables';
 import { atariColorToRGB } from './display/AtariPalette';
 import { PF_WIDTH, SCREEN_HEIGHT } from './constants';
@@ -69,53 +70,12 @@ let titleStartPending = false;
 
 // Listen for Space/Enter keydown events to catch fast key presses
 document.addEventListener('keydown', (e: KeyboardEvent) => {
-  if (appState !== 'title') return;
+  if (appState !== 'title' || e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') {
     titleStartPending = true;
     e.preventDefault();
   }
 });
-
-/** Render a line of ROM text centered on the canvas ImageData */
-function drawRomText(
-  text: string,
-  imageData: ImageData,
-  row: number,
-  color: [number, number, number],
-  doubleHeight = false,
-): void {
-  const data = imageData.data;
-  const imgWidth = imageData.width;
-  const charWidth = 8;
-  const maxChars = Math.floor(imgWidth / charWidth);
-  const startCol = Math.floor((maxChars - text.length) / 2);
-
-  for (let i = 0; i < text.length; i++) {
-    const asciiCode = text.charCodeAt(i);
-    const bitmap = romCharBitmap(asciiCode);
-    const charX = (startCol + i) * charWidth;
-
-    const vScale = doubleHeight ? 2 : 1;
-    for (let fontRow = 0; fontRow < 8; fontRow++) {
-      const byte = bitmap[fontRow];
-      for (let dbl = 0; dbl < vScale; dbl++) {
-        const scanRow = row + fontRow * vScale + dbl;
-        if (scanRow < 0 || scanRow >= imageData.height) continue;
-        for (let bit = 0; bit < 8; bit++) {
-          const pixCol = charX + bit;
-          if (pixCol < 0 || pixCol >= imgWidth) continue;
-          if (byte & (0x80 >> bit)) {
-            const idx = (scanRow * imgWidth + pixCol) * 4;
-            data[idx] = color[0];
-            data[idx + 1] = color[1];
-            data[idx + 2] = color[2];
-            data[idx + 3] = 255;
-          }
-        }
-      }
-    }
-  }
-}
 
 /** Render the title screen */
 function renderTitleScreen(): void {
@@ -192,6 +152,16 @@ function startGame(): void {
   state.reset();
   state.missionLevel = selectedDifficulty as MissionLevel;
   state.newTitlePhrase = 0xF0; // "FRONT VIEW"
+  state.oldTrig0 = 0; // The press that starts the mission does not fire
+}
+
+/** Leave the end screen */
+function returnToTitle(): void {
+  state.reset();
+  sound.update(state); // Silences the engines
+  titleTriggerPrev = true; // Starting a new mission takes another press
+  titleStartPending = false;
+  appState = 'title';
 }
 
 // --- Process input commands ---
@@ -264,8 +234,33 @@ function processCommands(): void {
     case GameCommand.Pause:
       state.isPaused = !state.isPaused;
       break;
+    case GameCommand.AbortMission:
+      endMission(state, 'aborted');
+      break;
     default:
       break;
+  }
+}
+
+/** Apply commands, trigger and joystick to our ship */
+function controlShip(): void {
+  processCommands();
+  if (state.isGameOver) return; // Aborted
+
+  // Fire torpedo on trigger press (edge-triggered)
+  if (input.trigger && state.oldTrig0 === 1) {
+    if (state.warpState !== 0) {
+      abortHyperwarp(state);
+    } else {
+      fireTorpedo(state);
+    }
+  }
+  state.oldTrig0 = input.trigger ? 0 : 1;
+
+  // Move warp marker on Galactic Chart, or rotate star field
+  if (input.joystickX !== 0 || input.joystickY !== 0) {
+    selectWarp(state, input.joystickX, input.joystickY);
+    gameLoop.rotateField(input.joystickX, input.joystickY);
   }
 }
 
@@ -282,23 +277,13 @@ function onFrame(): void {
   keyboard.poll(input);
   gamepad.poll(input);
 
-  // Process commands
-  processCommands();
-
-  // Fire torpedo on trigger press (edge-triggered)
-  if (input.trigger && state.oldTrig0 === 1) {
-    if (state.warpState !== 0) {
-      abortHyperwarp(state);
-    } else {
-      fireTorpedo(state);
+  if (state.isGameOver) {
+    if (updateEndScreen(state, input.trigger)) {
+      returnToTitle();
+      return;
     }
-  }
-  state.oldTrig0 = input.trigger ? 0 : 1;
-
-  // Move warp marker on Galactic Chart, or rotate star field
-  if (input.joystickX !== 0 || input.joystickY !== 0) {
-    selectWarp(state, input.joystickX, input.joystickY);
-    gameLoop.rotateField(input.joystickX, input.joystickY);
+  } else {
+    controlShip();
   }
 
   // Run game logic

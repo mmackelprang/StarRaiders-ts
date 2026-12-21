@@ -85,10 +85,10 @@ block play; otherwise they are logged as GitHub issues.
 
 **Interfaces:** Produces: `endMission(state, reason: 'complete' | 'aborted' | 'destroyed' | 'energy'): void`, the only code that sets `isGameOver`; `state.missionResult: { reason, rankName, classNumber, totalScore } | null`, cleared by `reset()`.
 
-- [ ] Write failing tests: each existing game-over path gives the right reason; `energy` uses the ROM's bonus row for running out; a second call changes nothing; `reset()` clears the result; after the end the ship stops and firing, warping and damage do nothing.
-- [ ] Escape during play calls `endMission(state, 'aborted')`.
-- [ ] End screen, classic font, over the stars: the outcome line (MISSION COMPLETE, MISSION ABORTED, SHIP DESTROYED BY ZYLON FIRE, ZERO ENERGY), then NEW RANK IS (POSTHUMOUS RANK IS when destroyed), the rank, CLASS n, and PRESS SPACE. It ignores Space for its first 60 frames. Space returns to the title screen, which needs a fresh press to start.
-- [ ] Implement, run all tests, commit.
+- [x] Write failing tests: each existing game-over path gives the right reason; `energy` uses the ROM's bonus row for running out; a second call changes nothing; `reset()` clears the result; after the end the ship stops and firing, warping and damage do nothing.
+- [x] Escape during play calls `endMission(state, 'aborted')`.
+- [x] End screen, classic font, over the stars: the outcome line (MISSION COMPLETE, MISSION ABORTED, SHIP DESTROYED BY ZYLON FIRE, ZERO ENERGY), then NEW RANK IS (POSTHUMOUS RANK IS when destroyed), the rank, CLASS n, and PRESS SPACE. It ignores Space for its first 60 frames. Space returns to the title screen, which needs a fresh press to start.
+- [x] Implement, run all tests, commit.
 
 ### Task 5: Messages
 
