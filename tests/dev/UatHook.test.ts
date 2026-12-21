@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { build } from 'vite';
 import { installUatHook, UatApi, UatHost } from '../../src/dev/UatHook';
 import { GameState } from '../../src/core/GameState';
@@ -27,11 +27,11 @@ describe('installing the UAT hook', () => {
   });
 });
 
-describe('a production build', () => {
-  beforeEach(() => { vi.stubEnv('NODE_ENV', 'production'); });
+describe('a build', () => {
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  it('contains the game but not the hook', async () => {
+  it.each(['production', 'development'])('with NODE_ENV=%s contains the game but not the hook', async env => {
+    vi.stubEnv('NODE_ENV', env);
     const output = await build({
       logLevel: 'silent',
       build: { write: false },

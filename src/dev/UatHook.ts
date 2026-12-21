@@ -1,7 +1,8 @@
 /**
  * Development-only control panel for the UAT suite (uat/) and for live
  * exploration. Installed as window.__uat when the page URL contains ?uat.
- * The guarded call in main.ts keeps it out of production builds.
+ * The guarded call in main.ts keeps it out of every build: only the dev server
+ * defines __UAT_HOOK__ as true (vite.config.ts).
  */
 
 import { GameState } from '../core/GameState';

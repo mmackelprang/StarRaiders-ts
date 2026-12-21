@@ -282,4 +282,4 @@ function onFrame(): void {
 
 // Start the frame loop
 clock.start(onFrame);
-if (import.meta.env.DEV) installUatHook({ state, clock, onFrame, screen: () => appState });
+if (__UAT_HOOK__) installUatHook({ state, clock, onFrame, screen: () => appState });
