@@ -76,10 +76,12 @@ export const FRAME_RATE = 60;
 export const FRAME_MS = 1000 / FRAME_RATE;
 /** Star date clock ticks per increment */
 export const CLOCK_PERIOD = 40;
-/** Initial Zylon unit movement timer */
-export const ZYLON_TIMER_INIT = 100;
-/** Zylon unit movement timer reset value */
+/** Initial Zylon unit movement timer (asm lines 8512-8513). Also after a starbase was surrounded (line 9001) */
+export const ZYLON_TIMER_INIT = 99;
+/** Zylon unit movement timer reset value (asm line 8890) */
 export const ZYLON_TIMER_RESET = 49;
+/** Turns until the Zylon units pick a starbase to hunt again (asm line 8946) */
+export const HUNT_TIMER_RESET = 7;
 
 // === Energy ===
 /** Starting energy in BCD units (9999) */
