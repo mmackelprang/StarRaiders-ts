@@ -36,6 +36,7 @@ export function markdown({ date, filters, seconds, journeys }) {
   };
   section('Failures', table('fail', 'Seen', c => c.detail));
   section('Stopped early', journeys.filter(j => j.error).flatMap(j => [`### ${j.name}`, '', '```', j.error, '```']));
+  section('Notes', journeys.flatMap(j => j.notes.map(n => `- ${j.name}: ${n}`)));
   section('Not checked', table('not checked', 'Why', c => c.because));
   section('Unexpected passes: remove these from uat/known-failures.mjs', table('unexpected pass', 'Listed because', c => c.reason));
   section('Known failures', table('known failure', 'Reason / seen', c => `${c.reason}. Seen: ${c.detail}`));

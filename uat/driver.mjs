@@ -7,13 +7,13 @@
 import { join } from 'node:path';
 
 /** The classic layout, which every graphics mode keeps: title bar, space view, status bar */
-export const LAYOUT = { width: 160, height: 128, spaceTop: 16, spaceHeight: 96 };
+export const LAYOUT = { width: 160, height: 224, spaceTop: 16, spaceHeight: 192 };
 export const LEVELS = ['novice', 'pilot', 'warrior', 'commander'];
 
 /** Colour difference (sum of R, G and B) that counts as "drawn differently" */
 const VISIBLE_DIFFERENCE = 60;
 
-/** The game's picture, reduced to the classic 160x128 layout whatever its real resolution */
+/** The game's picture, reduced to the classic 160x224 layout whatever its real resolution */
 export class Picture {
   constructor(rgb) { this.rgb = rgb; }
 
@@ -52,7 +52,7 @@ export class Picture {
 export function around(object, size = 14) {
   return {
     left: object.column - size / 2,
-    top: LAYOUT.spaceTop + object.row - size / 2,
+    top: LAYOUT.spaceTop + 2 * object.row - size / 2,
     width: size,
     height: size,
   };
@@ -61,6 +61,8 @@ export function around(object, size = 14) {
 export class Game {
   checks = [];
   screenshots = [];
+  /** Remarks for the report that are not about the game */
+  notes = [];
   /** Frames played since the journey began */
   frames = 0;
   /** Optional function (state, frames) that sees the state after every step */
@@ -74,7 +76,13 @@ export class Game {
 
   /** Load the page and stop its clock. Every open starts from the same seed */
   async open(seed = this.seed) {
-    await this.page.goto(`${this.url}?uat`);
+    const load = () => this.page.goto(`${this.url}?uat`);
+    // Nothing has been played yet, so trying once more cannot hide a bug of the game
+    await (this.frames > 0 ? load() : load().catch(error => {
+      if (!/net::ERR_/.test(error.message)) throw error;
+      this.notes.push(`The first page load failed and was repeated: ${error.message.split('\n')[0]}`);
+      return load();
+    }));
     await this.page.waitForFunction(() => window.__uat);
     await this.page.evaluate(n => { window.__uat.freeze(true); window.__uat.seed(n); }, seed);
     return this.step(1);

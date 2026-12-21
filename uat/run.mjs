@@ -83,6 +83,7 @@ async function runJourney(browser, url, journey, seed) {
     ...judge(game.checks, known, error),
     error: error && (error.stack ?? String(error)),
     screenshots: game.screenshots,
+    notes: game.notes,
   };
 }
 
@@ -149,7 +150,8 @@ async function main() {
   await writeFile(join(RESULTS, 'report.json'), JSON.stringify(report, null, 2));
   await writeFile(join(RESULTS, 'report.md'), markdown(report));
 
-  for (const { name, error, checks } of results) {
+  for (const { name, error, checks, notes } of results) {
+    for (const note of notes) console.log(`\n${name}: note: ${note}`);
     for (const c of checks.filter(c => ['fail', 'not checked', 'unexpected pass'].includes(c.status))) {
       console.log(`\n${name}: ${c.status}: ${c.label}\n  ${c.because ?? c.detail ?? ''}`);
     }
