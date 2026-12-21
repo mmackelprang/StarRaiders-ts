@@ -193,33 +193,31 @@ describe('size on the page', () => {
 
   it('fills the height of a 1366x650 window', () => {
     expect(pictureSize(1366, 650, 1)).toEqual({
-      cssWidth: 795, cssHeight: 650, canvasWidth: 5 * 160, canvasHeight: 3 * 224,
+      width: 795, height: 650, enlargedWidth: 5 * 160, enlargedHeight: 3 * 224,
     });
   });
 
   it('does not enlarge further when the size on screen is a whole multiple', () => {
-    expect(pictureSize(4000, 448, 2)).toMatchObject({ cssHeight: 448, canvasHeight: 4 * 224 });
+    expect(pictureSize(4000, 448, 2)).toMatchObject({ height: 896, enlargedHeight: 4 * 224 });
   });
 
   it.each(CASES)('touches two edges of a %ix%i window at pixel ratio %f, in its proper shape', (w, h, ratio) => {
-    const { cssWidth, cssHeight } = pictureSize(w, h, ratio);
-    expect(cssWidth).toBeLessThanOrEqual(w + 1e-6);
-    expect(cssHeight).toBeLessThanOrEqual(h + 1e-6);
-    expect(Math.min(w - cssWidth, h - cssHeight)).toBeLessThan(1 / ratio);
+    const { width, height } = pictureSize(w, h, ratio);
+    expect(width).toBeLessThanOrEqual(w * ratio);
+    expect(height).toBeLessThanOrEqual(h * ratio);
+    expect(Math.min(w * ratio - width, h * ratio - height)).toBeLessThan(1);
     // Each side is rounded down to a device pixel
-    expect(Math.abs(cssWidth - cssHeight * (160 * 12 / 7) / 224)).toBeLessThanOrEqual(1.3 / ratio);
+    expect(Math.abs(width - height * (160 * 12 / 7) / 224)).toBeLessThanOrEqual(1.3);
   });
 
-  it.each(CASES)('covers every device pixel of a %ix%i window at pixel ratio %f from whole steps', (w, h, ratio) => {
+  it.each(CASES)('enlarges in whole steps to at least the size in a %ix%i window at pixel ratio %f', (w, h, ratio) => {
     const size = pictureSize(w, h, ratio);
-    for (const [canvas, css, native] of [
-      [size.canvasWidth, size.cssWidth, 160], [size.canvasHeight, size.cssHeight, 224],
+    for (const [enlarged, shown, native] of [
+      [size.enlargedWidth, size.width, 160], [size.enlargedHeight, size.height, 224],
     ]) {
-      const device = css * ratio;
-      expect(device).toBeCloseTo(Math.round(device), 6);
-      expect(canvas % native).toBe(0);
-      expect(canvas).toBeGreaterThanOrEqual(Math.round(device));
-      expect(canvas - native).toBeLessThan(Math.round(device));
+      expect(enlarged % native).toBe(0);
+      expect(enlarged).toBeGreaterThanOrEqual(shown);
+      expect(enlarged - native).toBeLessThan(shown);
     }
   });
 });

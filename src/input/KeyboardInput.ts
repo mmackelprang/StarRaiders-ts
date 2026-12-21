@@ -7,6 +7,7 @@
  *   0-9 → speed commands
  *   F, A, L, G → view switches
  *   T, S, C, H, M, P → game functions
+ *   V → classic or modern graphics
  */
 
 import { InputState } from './InputState';
@@ -34,6 +35,7 @@ const KEY_MAP: Record<string, GameCommand> = {
   'KeyM': GameCommand.ManualTarget,
   'KeyP': GameCommand.Pause,
   'Escape': GameCommand.AbortMission,
+  'KeyV': GameCommand.ToggleGraphics,
 };
 
 export class KeyboardInput {

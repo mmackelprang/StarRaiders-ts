@@ -108,6 +108,7 @@ export const enum GameCommand {
   ManualTarget = 18,
   Pause = 19,
   AbortMission = 20,
+  ToggleGraphics = 21,
 }
 
 /** Why a mission ended */

@@ -10,6 +10,7 @@
  * by the sector grid + GC status panel.
  */
 
+import { Renderer } from './Renderer';
 import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
 import { PlayerRenderer } from './PlayerRenderer';
@@ -25,7 +26,7 @@ import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
 
-export class CompositeRenderer {
+export class CompositeRenderer implements Renderer {
   private screen: ScreenGeometry;
   private playfield: PlayfieldRenderer;
   private playerRenderer: PlayerRenderer;
@@ -107,6 +108,22 @@ export class CompositeRenderer {
       this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
     }
 
+    this.renderText(state);
+  }
+
+  /**
+   * Render only what surrounds or covers the front and aft space view: title bar, status bar
+   * and end screen text. The page shows through the rest.
+   */
+  renderAroundSpaceView(state: GameState): void {
+    this.imageData.data.fill(0);
+    this.panelRenderer.updateFromState(state);
+    this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+    this.renderText(state);
+  }
+
+  /** Render the text that every view has, and show the picture */
+  private renderText(state: GameState): void {
     // --- Outcome of a finished mission, over the stars ---
     if (state.missionResult) {
       const canContinue = state.endScreenFrames >= END_SCREEN_DELAY;
@@ -118,6 +135,10 @@ export class CompositeRenderer {
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);
-    this.screen.present();
+    this.screen.showBuffer();
+  }
+
+  resize(): void {
+    this.screen.resize();
   }
 }
