@@ -20,7 +20,7 @@ export interface MovingObject {
   z: number;
   /** Not blended: it was not there, or somewhere else, one step ago */
   isNew: boolean;
-  /** Steps since it was new */
+  /** Game steps since it was new. Stands still while the game is paused */
   age: number;
 }
 
@@ -57,7 +57,9 @@ function exists(state: GameState, i: number): boolean {
 export class Motion {
   private last = new Step();
   private current = new Step();
-  private readonly age = new Uint16Array(MAX_SPACE_OBJECTS);
+  private readonly isNew = new Uint8Array(MAX_SPACE_OBJECTS);
+  /** time() at which each object was new */
+  private readonly bornAt = new Float64Array(MAX_SPACE_OBJECTS);
   private count256 = 0;
   private isFresh = true;
 
@@ -79,7 +81,8 @@ export class Motion {
     if (this.isFresh) last.time = current.time;
     this.isFresh = false;
     for (let i = 0; i < MAX_SPACE_OBJECTS; i++) {
-      this.age[i] = isCut || !this.isSameObject(i) ? 0 : Math.min(this.age[i] + 1, 0xFFFF);
+      this.isNew[i] = isCut || !this.isSameObject(i) ? 1 : 0;
+      if (this.isNew[i]) this.bornAt[i] = current.time;
     }
   }
 
@@ -105,14 +108,14 @@ export class Motion {
   /** Where object i is `alpha` steps after the last but one. Null when there is nothing to see */
   view(i: number, alpha: number): MovingObject | null {
     if (!this.current.exists[i]) return null;
-    const isNew = this.age[i] === 0;
+    const isNew = this.isNew[i] === 1;
     const at = (axis: number) => {
       const to = this.current.position[i * 3 + axis];
       if (isNew) return to;
       const from = this.last.position[i * 3 + axis];
       return from + (to - from) * alpha;
     };
-    return { x: at(0), y: at(1), z: at(2), isNew, age: isNew ? 0 : this.age[i] - 1 + alpha };
+    return { x: at(0), y: at(1), z: at(2), isNew, age: Math.max(0, this.time(alpha) - this.bornAt[i]) };
   }
 
   /** Game steps so far, with decimals. Stands still while the game is paused */

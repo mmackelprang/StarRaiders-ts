@@ -77,6 +77,19 @@ describe('Motion', () => {
     expect(start).toEqual(motion.view(0, 0.9));
   });
 
+  it('stands still while the game is paused', () => {
+    state.count256 = 5;
+    place(state, 0, -900, 40, 3000);
+    motion.capture(state);
+    const shown = [0, 1].map(alpha => motion.view(0, alpha)!.age);
+    for (let n = 0; n < 3; n++) motion.capture(state); // A paused game does not count
+    expect([0, 0.5, 1].map(alpha => motion.view(0, alpha)!.age)).toEqual([shown[1], shown[1], shown[1]]);
+    expect(motion.time(0)).toBe(motion.time(1));
+    state.count256 = 6;
+    motion.capture(state);
+    expect(motion.view(0, 0.5)!.age).toBe(shown[1] + 0.5);
+  });
+
   it('does not show an object that was removed, or an unfired torpedo', () => {
     place(state, 0, 0, 0, 0);
     motion.capture(state);
