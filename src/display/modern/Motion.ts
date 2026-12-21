@@ -8,7 +8,7 @@ import { coordToSigned } from '../../math/PositionVector';
 import { MAX_SPACE_OBJECTS, NUMSPCOBJ_NORM, NUM_PLAYER_OBJECTS, PF_CENTER_X, PF_CENTER_Y } from '../../constants';
 import { ShapeType, ViewMode } from '../../types';
 
-/** Fastest an object moves by itself, in KM per step along one axis */
+/** Fastest a PLAYER moves by itself, in KM per step along one axis */
 const MAX_OWN_SPEED = 127;
 /** Rotation moves a coordinate by 1/64 of another one, and a little rounding (ROTATE, asm 9200 on) */
 const ROTATION_DIVISOR = 64;
@@ -20,7 +20,10 @@ export interface MovingObject {
   z: number;
   /** Not blended: it was not there, or somewhere else, one step ago */
   isNew: boolean;
-  /** Game steps since it was new. Stands still while the game is paused */
+  /**
+   * Game steps since it was new. Stands still while the game is paused. Infinite for an
+   * object that was already there when the view opened
+   */
   age: number;
 }
 
@@ -29,9 +32,15 @@ class Step {
   readonly position = new Int32Array(MAX_SPACE_OBJECTS * 3);
   readonly exists = new Uint8Array(MAX_SPACE_OBJECTS);
   readonly shape = new Uint8Array(NUM_PLAYER_OBJECTS);
+  /** For stars: a step replaces every star that is not on the screen, and leaves it unprojected */
+  readonly isRecycled = new Uint8Array(MAX_SPACE_OBJECTS);
   viewMode = ViewMode.Front;
   warpState = 0;
   velocity = 0;
+  explLife = 0;
+  trailIndex = 0;
+  /** Lives of the torpedoes in slots 2-4 */
+  torpedoLives = [0, 0, 0];
   time = 0;
 
   read(state: GameState): void {
@@ -41,10 +50,14 @@ class Step {
       this.position[i * 3 + 2] = coordToSigned(state.getZ(i));
       this.exists[i] = exists(state, i) ? 1 : 0;
       if (i < NUM_PLAYER_OBJECTS) this.shape[i] = state.shapeType[i];
+      this.isRecycled[i] = state.pixelColumn[i] < 0 ? 1 : 0;
     }
     this.viewMode = state.viewMode;
     this.warpState = state.warpState;
     this.velocity = (state.velocityHi << 8) | state.velocityLo;
+    this.explLife = state.explLife;
+    this.trailIndex = state.trailIndex;
+    this.torpedoLives = [state.zylonTorpedoLife, ...state.torpedoLife];
   }
 }
 
@@ -82,27 +95,42 @@ export class Motion {
     this.isFresh = false;
     for (let i = 0; i < MAX_SPACE_OBJECTS; i++) {
       this.isNew[i] = isCut || !this.isSameObject(i) ? 1 : 0;
-      if (this.isNew[i]) this.bornAt[i] = current.time;
+      if (this.isNew[i]) this.bornAt[i] = isCut ? -Infinity : current.time;
     }
   }
 
-  /**
-   * The game reuses slots without saying so. An object that is further from its last
-   * position than flight and rotation can take it in one step must be another one.
-   */
+  /** The game reuses slots. This tells from the state after a step whether it did */
   private isSameObject(i: number): boolean {
     const { last, current } = this;
     if (!last.exists[i] || !current.exists[i]) return false;
-    if (i < NUM_PLAYER_OBJECTS && last.shape[i] !== current.shape[i]) return false;
+    if (current.time === last.time) return true; // Paused
+    if (i < NUM_PLAYER_OBJECTS) return this.isSamePlayer(i);
+    if (i < NUMSPCOBJ_NORM) return !current.isRecycled[i];
 
-    const isStar = i >= NUM_PLAYER_OBJECTS && i < NUMSPCOBJ_NORM; // Stars do not move by themselves
-    const own = (isStar ? 0 : MAX_OWN_SPEED) + ROTATION_SLACK;
+    // Explosions count down from the step they start in
+    if (current.explLife > 0 && current.explLife >= last.explLife) return false;
+    // A new star trail takes the slots from the old index down to the new one, and wraps around
+    const slots = MAX_SPACE_OBJECTS - NUMSPCOBJ_NORM;
+    const below = (slot: number) => (last.trailIndex - slot + slots) % slots;
+    return below(i) >= below(current.trailIndex);
+  }
+
+  /** Ships have no such sign, but a new one starts further away than flight and rotation can take the old one */
+  private isSamePlayer(i: number): boolean {
+    const { last, current } = this;
+    if (last.shape[i] !== current.shape[i]) return false;
+    if (i >= 2 && current.torpedoLives[i - 2] > last.torpedoLives[i - 2]) return false;
+
+    const own = MAX_OWN_SPEED + ROTATION_SLACK;
     const p = i * 3;
     const [dx, dy, dz] = [0, 1, 2].map(axis => Math.abs(current.position[p + axis] - last.position[p + axis]));
     const [x, y, z] = [0, 1, 2].map(axis => Math.abs(last.position[p + axis]));
-    const sideways = own + z / ROTATION_DIVISOR;
+    // Turning sideways and up or down at once rotates twice, the second time with the changed z.
+    // Each rotation changes z by 1/64 of an x or y that already has 1/64 of z added
+    const turn = (x + y) / ROTATION_DIVISOR + 2 * z / ROTATION_DIVISOR ** 2;
+    const sideways = own + (z + turn) / ROTATION_DIVISOR;
     const ship = Math.max(last.velocity, current.velocity);
-    return dx <= sideways && dy <= sideways && dz <= own + ship + (x + y) / ROTATION_DIVISOR;
+    return dx <= sideways && dy <= sideways && dz <= own + ship + turn;
   }
 
   /** Where object i is `alpha` steps after the last but one. Null when there is nothing to see */
@@ -136,7 +164,8 @@ function pixelsFromCenter(coordinate: number, distance: number): number {
 /**
  * Position in the space view for a point `distance` KM ahead in the direction of view:
  * columns 0-160, rows 0-96. This is within a pixel of the classic position, except nearer than
- * 191 KM, where the classic division is too coarse. Null when it is behind us or beyond what the classic projection can show.
+ * 191 KM, where the classic division is too coarse. Null when it is behind us or beyond what
+ * the classic projection can show.
  */
 export function projectSmooth(x: number, y: number, distance: number): { column: number; row: number } | null {
   if (distance <= 0) return null;

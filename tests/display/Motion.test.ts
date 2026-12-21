@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Clock } from '../../src/core/Clock';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
-import { FRAME_MS } from '../../src/constants';
 import { Motion, projectSmooth } from '../../src/display/modern/Motion';
+import { initExplosion, updateExplosion } from '../../src/game/Combat';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { projection } from '../../src/math/Projection';
 import { ShapeType, ViewMode } from '../../src/types';
@@ -45,6 +45,9 @@ describe('Motion', () => {
   let state: GameState;
   let motion: Motion;
 
+  /** What the game does in a step without moving anything */
+  const step = () => { state.count256 = (state.count256 + 1) & 0xFF; motion.capture(state); };
+
   beforeEach(() => {
     seedRandom(7);
     state = new GameState();
@@ -56,7 +59,7 @@ describe('Motion', () => {
 
   it('moves evenly between two steps, through zero', () => {
     place(state, 0, 80, 10, 980);
-    motion.capture(state);
+    step();
     expect(motion.view(0, 0)).toMatchObject({ x: 100, y: -40, z: 1000, isNew: false });
     expect(motion.view(0, 0.5)).toMatchObject({ x: 90, y: -15, z: 990 });
     expect(motion.view(0, 1)).toMatchObject({ x: 80, y: 10, z: 980 });
@@ -67,26 +70,24 @@ describe('Motion', () => {
     ['changes shape', () => { state.shapeType[0] = ShapeType.ZylonBasestar; }],
     ['is seen from another view', () => { state.viewMode = ViewMode.Aft; }],
     ['starts a new mission', () => motion.reset()],
-    ['arrives from a warp', () => { state.warpState = 0xFF; motion.capture(state); state.warpState = 0; }],
+    ['arrives from a warp', () => { state.warpState = 0xFF; step(); state.warpState = 0; }],
   ];
   it.each(jumps)('does not blend an object that %s', (_, change) => {
     change();
-    motion.capture(state);
+    step();
     const start = motion.view(0, 0)!;
     expect(start.isNew).toBe(true);
     expect(start).toEqual(motion.view(0, 0.9));
   });
 
   it('stands still while the game is paused', () => {
-    state.count256 = 5;
     place(state, 0, -900, 40, 3000);
-    motion.capture(state);
+    step();
     const shown = [0, 1].map(alpha => motion.view(0, alpha)!.age);
     for (let n = 0; n < 3; n++) motion.capture(state); // A paused game does not count
     expect([0, 0.5, 1].map(alpha => motion.view(0, alpha)!.age)).toEqual([shown[1], shown[1], shown[1]]);
     expect(motion.time(0)).toBe(motion.time(1));
-    state.count256 = 6;
-    motion.capture(state);
+    step();
     expect(motion.view(0, 0.5)!.age).toBe(shown[1] + 0.5);
   });
 
@@ -100,56 +101,160 @@ describe('Motion', () => {
     expect(motion.view(3, 0.5)).toBeNull();
   });
 
-  it('never blends a recycled star across the screen, and blends the others', () => {
-    const loop = new GameLoop(state);
+  const VIEWS = [['front', ViewMode.Front], ['aft', ViewMode.Aft]] as const;
+  const TURNS = [-1, 0, 1].flatMap(x => [-1, 0, 1].map(y => [x, y])).filter(([x, y]) => x !== 0 || y !== 0);
+  const CASES = VIEWS.flatMap(([name, view]) => TURNS.map(([x, y]) => [name, x, y, view] as const));
+
+  it.each(CASES)('tells recycled stars from moving ones in %s view while turning %i,%i', (_, x, y, view) => {
+    state.reset();
+    state.viewMode = view;
+    state.initStars();
     state.velocityLo = state.newVelocity = 43;
-    let blended = 0;
-    let recycled = 0;
-    let before: (readonly [number, number, number])[] = [];
     motion.reset();
-    for (let n = 0; n < 1500; n++) {
-      loop.rotateField(n % 300 < 100 ? 1 : 0, n % 400 < 100 ? -1 : 0);
+    motion.capture(state);
+    const initStar = vi.spyOn(state, 'initStar');
+    const loop = new GameLoop(state);
+    let recycled = 0;
+    for (let n = 0; n < 400; n++) {
+      initStar.mockClear();
+      loop.rotateField(x, y);
       loop.tick();
       motion.capture(state);
-      const now = Array.from({ length: 12 }, (_, i) => {
-        const at = motion.view(i + 5, 1)!;
-        return [at.x, at.y, at.z] as const;
-      });
-      for (let i = 0; i < 12 && n > 0; i++) {
-        const isNew = motion.view(i + 5, 0)!.isNew;
-        const [from, to] = [before[i], now[i]].map(([x, y, z]) => projectSmooth(x, y, z));
-        if (isNew) recycled++; else blended++;
-        if (from && to && !isNew && before[i][2] > 600) {
-          expect(Math.hypot(from.column - to.column, from.row - to.row)).toBeLessThan(12);
-        }
-      }
-      before = now;
+      const replaced = new Set(initStar.mock.calls.map(([i]) => i));
+      recycled += replaced.size;
+      for (let i = 5; i < 17; i++) expect(motion.view(i, 0)!.isNew, `star ${i}, step ${n}`).toBe(replaced.has(i));
     }
     expect(recycled).toBeGreaterThan(5);
-    expect(blended).toBeGreaterThan(recycled * 20);
+  });
+
+  it.each(TURNS)('blends ships at any distance while turning %i,%i', (x, y) => {
+    const loop = new GameLoop(state);
+    for (const [px, py, pz] of [[300, -200, 1000], [-9000, 9000, 20_000], [-25_000, 30_000, 40_000], [20_000, -20_000, -40_000]]) {
+      place(state, 0, px, py, pz);
+      motion.reset();
+      motion.capture(state);
+      for (let n = 0; n < 25; n++) {
+        loop.rotateField(x, y);
+        step();
+        expect(motion.view(0, 0)!.isNew, `${px},${py},${pz} step ${n}`).toBe(false);
+      }
+    }
+  });
+
+  it('tells a second explosion and a second torpedo in the same slots from the first', () => {
+    initExplosion(state, 0);
+    updateExplosion(state);
+    state.shapeType[3] = ShapeType.PhotonTorpedo;
+    state.torpedoLife[0] = 200;
+    place(state, 3, 0, 0, 100);
+    step();
+    updateExplosion(state);
+    state.torpedoLife[0]--;
+    step();
+    expect(motion.view(20, 0)!.isNew).toBe(false);
+    expect(motion.view(3, 0)!.isNew).toBe(false);
+    initExplosion(state, 0);
+    updateExplosion(state);
+    state.torpedoLife[0] = 200;
+    step();
+    expect(motion.view(20, 0)!.isNew).toBe(true);
+    expect(motion.view(3, 0)!.isNew).toBe(true);
+  });
+
+  it('knows which trails are new in hyperwarp', () => {
+    state.reset();
+    state.galaxyMap.fill(0);
+    state.warpState = 0x7F;
+    state.newVelocity = 0xFF;
+    state.velocityLo = 0x60;
+    motion.reset();
+    motion.capture(state);
+    const loop = new GameLoop(state);
+    let [newOnes, moving] = [0, 0];
+    let before = Array<number>(49).fill(0);
+    for (let n = 0; n < 120 && state.warpState !== 0; n++) {
+      loop.tick();
+      motion.capture(state);
+      const z = Array.from({ length: 49 }, (_, i) => (state.obj.zSign[i] ? 0 : -65536) + (state.obj.zHi[i] << 8) + state.obj.zLo[i]);
+      for (let i = 17; i <= state.maxSpaceObjIndex; i++) {
+        const seen = motion.view(i, 0);
+        if (!seen) continue;
+        if (seen.isNew) newOnes++; else moving++;
+        if (before[i] > 0 && z[i] > before[i]) expect(seen.isNew, `slot ${i}, step ${n}`).toBe(true);
+      }
+      before = z;
+    }
+    expect(newOnes).toBeGreaterThanOrEqual(32);
+    expect(moving).toBeGreaterThan(newOnes);
   });
 });
 
 describe('Clock', () => {
-  it('keeps 60 steps a second and draws on every refresh of any display', () => {
-    for (const hertz of [30, 60, 144]) {
-      let refresh: (now: number) => void = () => {};
-      vi.stubGlobal('requestAnimationFrame', (callback: typeof refresh) => { refresh = callback; return 1; });
-      vi.stubGlobal('cancelAnimationFrame', () => {});
-      vi.stubGlobal('performance', { now: () => 0 });
-      const [steps, alphas]: [number[], number[]] = [[], []];
-      const clock = new Clock();
-      clock.start(() => steps.push(1), alpha => alphas.push(alpha));
-      for (let n = 1; n <= hertz; n++) refresh(n * 1000 / hertz);
-      expect(Math.abs(steps.length - 1000 / FRAME_MS)).toBeLessThanOrEqual(1);
-      expect(alphas).toHaveLength(hertz);
-      expect(alphas.every(alpha => alpha >= 0 && alpha <= 1)).toBe(true);
+  afterEach(() => vi.unstubAllGlobals());
 
-      steps.length = 0;
-      refresh(60_000); // The tab was hidden for a minute
-      expect(steps.length).toBeLessThanOrEqual(4);
-      clock.stop();
-      vi.unstubAllGlobals();
+  /** Run refreshes at the given times. Returns the steps and the alpha of each */
+  function run(times: number[], start = 0): { steps: number[]; alphas: number[] } {
+    let refresh: (now: number) => void = () => {};
+    vi.stubGlobal('requestAnimationFrame', (callback: typeof refresh) => { refresh = callback; return 1; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('performance', { now: () => start });
+    const result = { steps: [] as number[], alphas: [] as number[] };
+    let count = 0;
+    const clock = new Clock();
+    clock.start(() => count++, alpha => { result.steps.push(count); result.alphas.push(alpha); count = 0; });
+    for (const time of times) refresh(time);
+    clock.stop();
+    return result;
+  }
+
+  /** Refresh times with a jitter that does not add up, as browsers report them */
+  const times = (hertz: number, seconds: number, first: number, jitter = 0.15) => Array.from(
+    { length: Math.round(hertz * seconds) },
+    (_, n) => first + n * 1000 / hertz + (((n * 7919) % 101) / 50 - 1) * jitter);
+  const FIRST = [-3, 0, 0.01, 8.2, 16.2, 16.66, 16.67, 17];
+
+  it.each([59.94, 60, 60.06])('runs exactly one step per redraw at %f Hz, however the page loads', hertz => {
+    for (const first of FIRST) {
+      const { steps } = run(times(hertz, 60, first));
+      expect(new Set(steps.slice(2)), `first refresh at ${first}`).toEqual(new Set([1]));
     }
+  });
+
+  it('keeps that up when the times of the refreshes jitter by almost half a millisecond', () => {
+    for (const first of FIRST) expect(new Set(run(times(60, 60, first, 0.45)).steps.slice(2))).toEqual(new Set([1]));
+  });
+
+  it.each([[30, 1], [119.88, 2], [120, 2], [180, 3], [239.76, 4], [240, 4]])('steps evenly at %f Hz', (hertz, refreshes) => {
+    for (const first of FIRST) {
+      const { steps } = run(times(hertz, 30, first, 0.05)); // Fast displays leave little room for jitter
+      const when = steps.flatMap((n, i) => (n > 0 && i > 8 ? [i] : []));
+      expect(new Set(when.slice(1).map((n, i) => n - when[i]))).toEqual(new Set([refreshes]));
+    }
+  });
+
+  it.each([48, 50, 75, 90, 100, 144, 165])('spreads the steps at %i Hz as evenly as it can', hertz => {
+    for (const first of FIRST) {
+      const steps = run(times(hertz, 30, first)).steps.slice(2);
+      const perRedraw = 60 / hertz;
+      expect(Math.max(...steps)).toBeLessThanOrEqual(Math.ceil(perRedraw));
+      expect(Math.min(...steps)).toBeGreaterThanOrEqual(Math.floor(perRedraw));
+    }
+  });
+
+  it.each([30, 50, 59.94, 60, 75, 120, 144, 165, 240])('keeps 60 steps a second at %f Hz', hertz => {
+    const { steps, alphas } = run(times(hertz, 20, 5));
+    expect(Math.abs(steps.reduce((a, b) => a + b) / 20 - 60)).toBeLessThan(0.2);
+    expect(steps).toHaveLength(Math.round(hertz * 20));
+    expect(alphas.every(alpha => alpha >= 0 && alpha <= 1)).toBe(true);
+  });
+
+  it('draws in between steps on a fast display', () => {
+    const { alphas } = run(times(240, 1, 0, 0));
+    expect(new Set(alphas.slice(8).map(a => Math.round(a * 4)))).toEqual(new Set([0, 1, 2, 3]));
+  });
+
+  it('does not make up for a minute in a hidden tab', () => {
+    const { steps } = run([16, 33, 60_000]);
+    expect(steps[2]).toBeLessThanOrEqual(4);
   });
 });

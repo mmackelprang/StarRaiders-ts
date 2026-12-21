@@ -6,6 +6,12 @@ import { FRAME_MS } from '../constants';
 
 /** Steps to catch up after a slow refresh. Time beyond that is dropped, e.g. in a hidden tab */
 const MAX_STEPS = 4;
+/** A step may come this much early (ms), so that jitter in the time of a refresh does not delay it */
+const EARLY = 1;
+/** Refresh intervals this close to a simple ratio of a step count as exactly that ratio */
+const TOLERANCE = 0.03;
+/** Fastest display with a simple ratio: 240 Hz, 4 refreshes per step */
+const MAX_REFRESHES = 4;
 
 export class Clock {
   private lastTime = 0;
@@ -40,10 +46,10 @@ export class Clock {
     if (!this.running) return;
 
     // The first refresh can carry a time from just before start()
-    this.accumulator += Math.max(0, now - this.lastTime);
+    this.addTime(Math.max(0, now - this.lastTime));
     this.lastTime = now;
 
-    for (let steps = 0; this.accumulator >= FRAME_MS && this.running; steps++) {
+    for (let steps = 0; this.accumulator >= FRAME_MS - EARLY && this.running; steps++) {
       if (steps === MAX_STEPS) {
         this.accumulator %= FRAME_MS;
         break;
@@ -53,7 +59,23 @@ export class Clock {
     }
     if (!this.running) return;
 
-    this.onFrame(this.accumulator / FRAME_MS);
+    this.onFrame(Math.min(1, Math.max(0, this.accumulator / FRAME_MS)));
     this.rafId = requestAnimationFrame(this.loop);
   };
+
+  /**
+   * On a display of 30, 60, 120, 180 or 240 Hz every step should last equally many refreshes.
+   * Exact times would not do that: they jitter, and 59.94 Hz slowly drifts against 60. So
+   * there the time moves on an even grid.
+   */
+  private addTime(interval: number): void {
+    const refreshes = Math.min(MAX_REFRESHES, Math.max(1, Math.round(FRAME_MS / interval)));
+    const grid = FRAME_MS / refreshes;
+    const even = Math.max(1, Math.round(interval / grid)) * grid;
+    if (Math.abs(interval - even) <= even * TOLERANCE) {
+      this.accumulator = Math.round(this.accumulator / grid) * grid + even;
+    } else {
+      this.accumulator += interval;
+    }
+  }
 }
