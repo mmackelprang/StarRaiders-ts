@@ -14,6 +14,8 @@ export class InputState {
   joystickY = 0;
   /** Trigger (fire button) pressed this frame */
   trigger = false;
+  /** The key that starts a mission from the title screen was pressed this frame */
+  start = false;
   /** Commands of this frame, in the order in which their keys were pressed */
   commands: GameCommand[] = [];
 
@@ -21,5 +23,6 @@ export class InputState {
   resetFrame(): void {
     this.commands = [];
     this.trigger = false;
+    this.start = false;
   }
 }

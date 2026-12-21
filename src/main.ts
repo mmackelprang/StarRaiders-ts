@@ -8,6 +8,8 @@ import { GameLoop } from './core/GameLoop';
 import { Clock } from './core/Clock';
 import { ScreenGeometry } from './display/ScreenGeometry';
 import { CompositeRenderer } from './display/CompositeRenderer';
+import { DisplayOptions } from './display/DisplayOptions';
+import { renderHelp } from './display/HelpRenderer';
 import { drawRomText } from './display/RomText';
 import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
@@ -26,7 +28,8 @@ const canvas = document.getElementById('screen') as HTMLCanvasElement;
 if (!canvas) throw new Error('Canvas element #screen not found');
 
 const screen = new ScreenGeometry(canvas);
-const renderer = new CompositeRenderer(screen);
+const options = new DisplayOptions();
+const renderer = new CompositeRenderer(screen, options);
 const state = new GameState();
 const gameLoop = new GameLoop(state);
 const clock = new Clock();
@@ -64,16 +67,6 @@ let selectedDifficulty = 0; // 0=Novice, 1=Pilot, 2=Warrior, 3=Commander
 let titleBlink = 0;
 let titleInputCooldown = 0;
 let titleTriggerPrev = false;
-let titleStartPending = false;
-
-// Listen for Space/Enter keydown events to catch fast key presses
-document.addEventListener('keydown', (e: KeyboardEvent) => {
-  if (appState !== 'title' || e.repeat) return;
-  if (e.code === 'Space' || e.code === 'Enter') {
-    titleStartPending = true;
-    e.preventDefault();
-  }
-});
 
 /** Render the title screen */
 function renderTitleScreen(): void {
@@ -104,11 +97,13 @@ function renderTitleScreen(): void {
 
   // Instructions
   drawRomText('PRESS SPACE TO START', imageData, 84, medium);
+  drawRomText('? OR F1 FOR HELP', imageData, 94, medium);
 
   // Credits
   drawRomText('ORIGINAL: D.NEUBAUER', imageData, 104, dim);
   drawRomText('ATARI 1979', imageData, 114, dim);
 
+  if (options.isHelpOpen) renderHelp(imageData);
   screen.ctx.putImageData(imageData, 0, 0);
 }
 
@@ -117,9 +112,7 @@ function updateTitleScreen(): void {
   titleBlink = (titleBlink + 1) % 60;
   if (titleInputCooldown > 0) titleInputCooldown--;
 
-  input.resetFrame();
-  keyboard.poll(input);
-  gamepad.poll(input);
+  pollInput();
 
   // Left/right arrow changes difficulty (debounced)
   if (titleInputCooldown === 0) {
@@ -132,17 +125,9 @@ function updateTitleScreen(): void {
     }
   }
 
-  // Space bar or Enter starts the game (edge-triggered)
-  if (titleStartPending) {
-    titleStartPending = false;
-    startGame();
-    return;
-  }
-  const triggerNow = input.trigger;
-  if (triggerNow && !titleTriggerPrev) {
-    startGame();
-  }
-  titleTriggerPrev = triggerNow;
+  // A new press of the trigger, or Enter, starts the game
+  if (input.start || (input.trigger && !titleTriggerPrev)) startGame();
+  titleTriggerPrev = input.trigger;
 }
 
 function startGame(): void {
@@ -158,8 +143,15 @@ function returnToTitle(): void {
   state.reset();
   sound.update(state); // Silences the engines
   titleTriggerPrev = true; // Starting a new mission takes another press
-  titleStartPending = false;
   appState = 'title';
+}
+
+/** Read the input devices, and carry out the commands that work on every screen */
+function pollInput(): void {
+  input.resetFrame();
+  keyboard.poll(input);
+  gamepad.poll(input);
+  options.handle(input.commands);
 }
 
 // --- Main frame callback ---
@@ -170,10 +162,7 @@ function onFrame(): void {
     return;
   }
 
-  // Poll input
-  input.resetFrame();
-  keyboard.poll(input);
-  gamepad.poll(input);
+  pollInput();
 
   if (state.isGameOver) {
     if (updateEndScreen(state, input.trigger)) {

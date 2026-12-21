@@ -1,46 +1,21 @@
 /**
- * Keyboard input — maps keys to joystick directions and game commands.
- *
- * Default mapping:
- *   Arrow keys / WASD → joystick
- *   Space → trigger (fire)
- *   0-9 → speed commands
- *   F, A, L, G → view switches
- *   T, S, C, H, M, P → game functions
+ * Keyboard input — turns keys into joystick directions, trigger and game commands,
+ * as listed in KeyBindings.ts.
  */
 
 import { InputState } from './InputState';
+import { InputAction, KEY_BINDINGS, KeyBinding } from './KeyBindings';
 import { GameCommand } from '../types';
 
-const KEY_MAP: Record<string, GameCommand> = {
-  'Digit0': GameCommand.Speed0,
-  'Digit1': GameCommand.Speed1,
-  'Digit2': GameCommand.Speed2,
-  'Digit3': GameCommand.Speed3,
-  'Digit4': GameCommand.Speed4,
-  'Digit5': GameCommand.Speed5,
-  'Digit6': GameCommand.Speed6,
-  'Digit7': GameCommand.Speed7,
-  'Digit8': GameCommand.Speed8,
-  'Digit9': GameCommand.Speed9,
-  'KeyF': GameCommand.FrontView,
-  'KeyA': GameCommand.AftView,
-  'KeyL': GameCommand.LongRangeScanView,
-  'KeyG': GameCommand.GalacticChartView,
-  'KeyT': GameCommand.Tracking,
-  'KeyS': GameCommand.Shields,
-  'KeyC': GameCommand.Computer,
-  'KeyH': GameCommand.Hyperwarp,
-  'KeyM': GameCommand.ManualTarget,
-  'KeyP': GameCommand.Pause,
-  'Escape': GameCommand.AbortMission,
-};
+const BINDING_OF_CODE = new Map<string, KeyBinding>(
+  KEY_BINDINGS.flatMap(b => b.codes.map(code => [code, b] as const)));
 
 export class KeyboardInput {
   private keysDown = new Set<string>();
   private pendingCommands: GameCommand[] = [];
   /** Space was pressed since the last poll, so that short taps are not lost */
   private pendingTrigger = false;
+  private pendingStart = false;
 
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
@@ -49,19 +24,20 @@ export class KeyboardInput {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    const isQuestionMark = e.key === '?'; // On another key in some countries
+    // Browser shortcuts such as Ctrl+R are not for the game
+    if (!isQuestionMark && (e.ctrlKey || e.altKey || e.metaKey)) return;
+
+    const code = isQuestionMark ? 'Slash' : e.code;
     this.keysDown.add(e.code);
+    const command = BINDING_OF_CODE.get(code)?.command;
+    if (command !== undefined) e.preventDefault();
+    if (e.repeat) return;
 
-    // Map to command (only on initial press)
-    const cmd = KEY_MAP[e.code];
-    if (cmd !== undefined) {
-      if (!e.repeat) this.pendingCommands.push(cmd);
-      e.preventDefault();
-    }
-
-    if (e.code === 'Space') {
-      if (!e.repeat) this.pendingTrigger = true;
-      e.preventDefault();
-    }
+    if (command === 'fire') this.pendingTrigger = true;
+    else if (command === 'start') this.pendingStart = true;
+    else if (typeof command === 'number') this.pendingCommands.push(command);
+    else if (command === undefined && /^Key[A-Z]$/.test(code)) this.pendingCommands.push(GameCommand.Unknown);
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
@@ -75,21 +51,24 @@ export class KeyboardInput {
 
   /** Poll keyboard state into InputState */
   poll(input: InputState): void {
-    // Joystick from arrow keys or WASD
     input.joystickX = 0;
     input.joystickY = 0;
+    if (this.isHeld('left')) input.joystickX = -1;
+    if (this.isHeld('right')) input.joystickX = 1;
+    if (this.isHeld('up')) input.joystickY = -1;
+    if (this.isHeld('down')) input.joystickY = 1;
 
-    if (this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyJ')) input.joystickX = -1;
-    if (this.keysDown.has('ArrowRight') || this.keysDown.has('KeyK')) input.joystickX = 1;
-    if (this.keysDown.has('ArrowUp') || this.keysDown.has('KeyI')) input.joystickY = -1;
-    if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyN')) input.joystickY = 1;
-
-    // Trigger from space bar
-    input.trigger = this.keysDown.has('Space') || this.pendingTrigger;
+    input.trigger = this.isHeld('fire') || this.pendingTrigger;
     this.pendingTrigger = false;
+    input.start = this.pendingStart;
+    this.pendingStart = false;
 
     input.commands = this.pendingCommands;
     this.pendingCommands = [];
+  }
+
+  private isHeld(action: InputAction): boolean {
+    return KEY_BINDINGS.some(b => b.command === action && b.codes.some(code => this.keysDown.has(code)));
   }
 
   destroy(): void {

@@ -87,6 +87,9 @@ function processCommand(state: GameState, command: GameCommand): void {
     case GameCommand.AbortMission:
       endMission(state, 'aborted');
       break;
+    case GameCommand.Unknown:
+      state.newTitlePhrase = 0x10; // "WHATS WRONG?" (asm lines 7191-7192)
+      break;
     default:
       break;
   }

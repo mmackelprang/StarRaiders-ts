@@ -107,6 +107,9 @@ export const enum GameCommand {
   ManualTarget = 18,
   Pause = 19,
   AbortMission = 20,
+  ToggleHelp = 21,
+  /** A letter key that does nothing */
+  Unknown = 22,
 }
 
 /** Why a mission ended */

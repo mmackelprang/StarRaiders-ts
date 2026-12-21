@@ -24,6 +24,8 @@ import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
+import { DisplayOptions } from './DisplayOptions';
+import { renderHelp } from './HelpRenderer';
 
 export class CompositeRenderer {
   private screen: ScreenGeometry;
@@ -35,7 +37,7 @@ export class CompositeRenderer {
   private lrsRenderer: LongRangeScanRenderer;
   private imageData: ImageData;
 
-  constructor(screen: ScreenGeometry) {
+  constructor(screen: ScreenGeometry, private options: DisplayOptions) {
     this.screen = screen;
     this.playfield = new PlayfieldRenderer();
     this.playerRenderer = new PlayerRenderer();
@@ -112,6 +114,8 @@ export class CompositeRenderer {
       const canContinue = state.endScreenFrames >= END_SCREEN_DELAY;
       renderEndScreen(state.missionResult, canContinue, this.imageData, PF_Y_OFFSET);
     }
+
+    if (this.options.isHelpOpen) renderHelp(this.imageData);
 
     // --- Render title line (always, rows 0-15) ---
     this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0);
