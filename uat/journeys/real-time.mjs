@@ -1,0 +1,37 @@
+import { around } from '../driver.mjs';
+
+export const name = 'real-time';
+export const stage = 1;
+
+/** The only journey on the game's own clock: everything else steps frames by hand */
+export async function run(game) {
+  await game.start();
+  await game.press('0');
+  await game.step(40);
+  const run = await game.page.evaluate(async () => {
+    const uat = window.__uat;
+    const start = { time: performance.now(), tick: uat.snapshot().tick };
+    let displayed = 0;
+    uat.freeze(false);
+    while (performance.now() - start.time < 2000) {
+      await new Promise(requestAnimationFrame);
+      displayed++;
+    }
+    const seconds = (performance.now() - start.time) / 1000;
+    return { seconds, displayed, ticks: (uat.snapshot().tick - start.tick + 256) % 256 };
+  });
+  const label = 'the game runs at 60 steps a second';
+  const possible = Math.min(run.displayed, run.seconds * 60);
+  if (possible < 60) game.cannotCheck(label, `this machine only displayed ${run.displayed} frames in 2 seconds`);
+  else game.expect(label, run.ticks > possible * 0.8 && run.ticks <= run.seconds * 60 + 4, run);
+
+  const before = await game.state();
+  await game.page.keyboard.press('Space', { delay: 80 });
+  await game.page.evaluate(() => window.__uat.freeze(true));
+  const after = await game.state();
+  const torpedo = after.objects.slice(3).find(t => t.active);
+  game.expect('a normal tap on Space fires', torpedo && before.energy - after.energy >= 10, after.objects.slice(3));
+  await game.screenshot('torpedo');
+  const cells = torpedo?.column >= 0 ? (await game.picture()).drawnCells(around(torpedo)) : 0;
+  game.expect('its torpedo can be seen', cells >= 4, cells);
+}

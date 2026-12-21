@@ -1,0 +1,187 @@
+/**
+ * Plays the game in a real browser page: real key presses, stepped frames and
+ * seeded randomness. Journeys use only this class, so how the game is drawn
+ * and stored stays out of them.
+ */
+
+import { join } from 'node:path';
+
+/** The classic layout, which every graphics mode keeps: title bar, space view, status bar */
+export const LAYOUT = { width: 160, height: 128, spaceTop: 16, spaceHeight: 96 };
+export const LEVELS = ['novice', 'pilot', 'warrior', 'commander'];
+
+/** Colour difference (sum of R, G and B) that counts as "drawn differently" */
+const VISIBLE_DIFFERENCE = 60;
+
+/** The game's picture, reduced to the classic 160x128 layout whatever its real resolution */
+export class Picture {
+  constructor(rgb) { this.rgb = rgb; }
+
+  static #difference(a, b) {
+    return Math.abs((a >> 16) - (b >> 16)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) +
+      Math.abs((a & 255) - (b & 255));
+  }
+
+  #region({ left = 0, top = 0, width = LAYOUT.width, height = LAYOUT.height } = {}) {
+    const cells = [];
+    for (let row = Math.max(0, top); row < Math.min(LAYOUT.height, top + height); row++) {
+      for (let col = Math.max(0, left); col < Math.min(LAYOUT.width, left + width); col++) {
+        cells.push(row * LAYOUT.width + col);
+      }
+    }
+    return cells;
+  }
+
+  /** How many cells stand out from the region's commonest colour */
+  drawnCells(region) {
+    const cells = this.#region(region);
+    const counts = new Map();
+    for (const c of cells) counts.set(this.rgb[c], (counts.get(this.rgb[c]) ?? 0) + 1);
+    const [background] = [...counts].sort((a, b) => b[1] - a[1])[0];
+    return cells.filter(c => Picture.#difference(this.rgb[c], background) > VISIBLE_DIFFERENCE).length;
+  }
+
+  /** How many cells look different in another picture */
+  changedCells(other, region) {
+    return this.#region(region)
+      .filter(c => Picture.#difference(this.rgb[c], other.rgb[c]) > VISIBLE_DIFFERENCE).length;
+  }
+}
+
+/** The region of the picture around an object from state().objects */
+export function around(object, size = 14) {
+  return {
+    left: object.column - size / 2,
+    top: LAYOUT.spaceTop + object.row - size / 2,
+    width: size,
+    height: size,
+  };
+}
+
+export class Game {
+  checks = [];
+  screenshots = [];
+
+  constructor(page, { url, seed, name, resultsDir }) {
+    Object.assign(this, { page, url, seed, name, resultsDir });
+  }
+
+  // --- Starting ---
+
+  /** Load the page and stop its clock. Every open starts from the same seed */
+  async open(seed = this.seed) {
+    await this.page.goto(`${this.url}?uat`);
+    await this.page.waitForFunction(() => window.__uat);
+    await this.page.evaluate(n => { window.__uat.freeze(true); window.__uat.seed(n); }, seed);
+    return this.step(1);
+  }
+
+  /** From a fresh page to the first frames of a mission, the way a player does it */
+  async start({ level = 'novice', seed } = {}) {
+    await this.open(seed);
+    for (let i = 0; i < LEVELS.indexOf(level); i++) {
+      await this.press('ArrowRight');
+      await this.step(16); // The title screen ignores repeats for 15 frames
+    }
+    const state = await this.press('Space');
+    if (state.screen !== 'playing') throw new Error(`Space on the title screen led to '${state.screen}'`);
+    return state;
+  }
+
+  // --- Playing. Each of these returns the state afterwards ---
+
+  /** Tap a key: down for one frame, then up for one */
+  async press(key) {
+    await this.page.keyboard.down(key);
+    await this.step(1);
+    await this.page.keyboard.up(key);
+    return this.step(1);
+  }
+
+  async hold(key, frames) {
+    await this.page.keyboard.down(key);
+    const state = await this.step(frames);
+    await this.page.keyboard.up(key);
+    return state;
+  }
+
+  async step(frames = 1) {
+    return this.page.evaluate(n => {
+      window.__uat.step(n);
+      return window.__uat.snapshot();
+    }, frames);
+  }
+
+  /** Step until the condition holds. Returns that state, or null after maxFrames */
+  async until(condition, maxFrames, every = 1) {
+    let state = await this.state();
+    for (let f = 0; f < maxFrames && !condition(state); f += every) state = await this.step(every);
+    return condition(state) ? state : null;
+  }
+
+  async state() {
+    return this.page.evaluate(() => window.__uat.snapshot());
+  }
+
+  /** Arrange a situation. Never for the behaviour under test */
+  async set(partial) {
+    await this.page.evaluate(p => window.__uat.set(p), partial);
+  }
+
+  /** A standard gamepad, or null to unplug it. The browser API is simulated */
+  async gamepad(pad) {
+    await this.page.evaluate(p => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: p?.buttons?.includes(i) ?? false }));
+      navigator.getGamepads = () => [p && { axes: p.axes ?? [0, 0], buttons }];
+    }, pad);
+  }
+
+  // --- Looking ---
+
+  /** What the player sees now, taken from a real screenshot */
+  async picture() {
+    // Every graphics mode must keep its picture on the box of this canvas
+    const clip = await this.page.locator('#screen').boundingBox();
+    if (!clip) throw new Error('The game canvas is not visible');
+    const png = (await this.page.screenshot({ clip })).toString('base64');
+    const rgb = await this.page.evaluate(async ({ data, width, height }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(width, height).getContext('2d');
+      context.drawImage(image, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      return Array.from({ length: width * height }, (_, i) =>
+        (pixels[i * 4] << 16) | (pixels[i * 4 + 1] << 8) | pixels[i * 4 + 2]);
+    }, { data: png, width: LAYOUT.width, height: LAYOUT.height });
+    return new Picture(rgb);
+  }
+
+  async screenshot(name) {
+    const file = `${this.name}-${name}.png`.replaceAll(' ', '-');
+    await this.page.screenshot({ path: join(this.resultsDir, file) });
+    this.screenshots.push(file);
+  }
+
+  // --- Reporting ---
+
+  #record(check) {
+    if (this.checks.some(c => c.label === check.label)) throw new Error(`Two checks named '${check.label}'`);
+    this.checks.push(check);
+  }
+
+  /** Record a check and carry on. Returns whether it passed */
+  expect(label, condition, detail) {
+    this.#record({
+      label,
+      status: condition ? 'pass' : 'fail',
+      detail: typeof detail === 'string' ? detail : JSON.stringify(detail),
+    });
+    return Boolean(condition);
+  }
+
+  /** Say that checks were skipped, and why: a reason, or the label of the check that blocks them */
+  cannotCheck(labels, because) {
+    for (const label of [labels].flat()) this.#record({ label, status: 'not checked', because });
+  }
+}
