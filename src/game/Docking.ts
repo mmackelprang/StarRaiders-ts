@@ -14,7 +14,7 @@
  */
 
 import { GameState } from '../core/GameState';
-import { DockState, ShapeType, ViewMode } from '../types';
+import { BeepPattern, DockState, NoisePattern, ShapeType, ViewMode } from '../types';
 import { POS_SIGN_POS, NEG } from '../constants';
 import { PLSHAPHEIGHTTAB } from '../data/ShapeMetadata';
 import { randomByte } from '../math/FixedPoint';
@@ -163,6 +163,7 @@ function isInDockingRange(state: GameState): boolean {
 /** The whole starbase explodes, wherever it was hit */
 function destroyStarbase(state: GameState): void {
   initExplosion(state, CENTER);
+  state.soundQueue.push({ type: 'noise', pattern: NoisePattern.ShieldExplosion });
   for (let i = 0; i <= CENTER; i++) removeTarget(state, i);
   state.isStarbaseSector = false;
   state.dockState = DockState.NotDocked;
@@ -202,4 +203,5 @@ function completeTransfer(state: GameState): void {
   state.obj.zVel[VESSEL] = 7;
 
   state.newTitlePhrase = 0x21; // "TRANSFER COMPLETE"
+  state.soundQueue.push({ type: 'beep', pattern: BeepPattern.Acknowledge });
 }

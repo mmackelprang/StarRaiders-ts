@@ -17,7 +17,7 @@ import { VEERMASKTAB, VICINITYMASKTAB, WARPSTARXTAB, WARPSTARYTAB } from '../dat
 import { NUMSPCOBJ_ALL, PF_CENTER_X, PF_CENTER_Y, POS_SIGN_POS } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
-import { DockState, MissionLevel, ViewMode, ShapeType } from '../types';
+import { BeepPattern, DockState, MissionLevel, ViewMode, ShapeType } from '../types';
 import { removeTarget } from './Combat';
 import { spawnStarbase } from './Docking';
 import { subtractEnergy } from './Energy';
@@ -104,6 +104,7 @@ export function updateHyperwarp(state: GameState): void {
     if (!state.isStarbaseSector) removeTargets(state);
     clearVessel(state);
     state.newTitlePhrase = 0x1B; // "HYPERSPACE"
+    state.soundQueue.push({ type: 'beep', pattern: BeepPattern.HyperwarpTransit });
     // Expand object count for trail objects
     state.maxSpaceObjIndex = NUMSPCOBJ_ALL - 1;
     return;
@@ -250,6 +251,7 @@ function completeWarp(state: GameState): void {
     spawnZylons(state);
     state.redAlertLife = 255;
     state.newTitlePhrase = 0x75; // "RED ALERT", instead of "HYPERWARP COMPLETE"
+    state.soundQueue.push({ type: 'beep', pattern: BeepPattern.RedAlert });
   }
 }
 

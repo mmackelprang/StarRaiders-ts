@@ -12,7 +12,7 @@ import { GameState } from '../core/GameState';
 import { COMPASSOFFTAB, MOVEPROBTAB } from '../data/GalaxyTables';
 import { GC_COLUMNS, GC_ROWS, GC_SECTORS, ZYLON_TIMER_RESET } from '../constants';
 import { randomByte } from '../math/FixedPoint';
-import { SectorType, SubSystem } from '../types';
+import { BeepPattern, SectorType, SubSystem } from '../types';
 import { endMission } from './Mission';
 
 const STARBASE = SectorType.Starbase;
@@ -84,6 +84,11 @@ function isSurrounded(state: GameState, sector: number): boolean {
 
 const isRadioDestroyed = (state: GameState) => state.subsystemDamage[SubSystem.SubSpaceRadio] >= 2;
 
+function sendMessage(state: GameState, titlePhrase: number): void {
+  state.newTitlePhrase = titlePhrase;
+  state.soundQueue.push({ type: 'beep', pattern: BeepPattern.StarbaseMessage });
+}
+
 /** Starbases that are still surrounded are lost. Asm reference: lines 8901-8936. */
 function destroySurroundedStarbases(state: GameState): void {
   let isLost = false;
@@ -94,7 +99,7 @@ function destroySurroundedStarbases(state: GameState): void {
     state.score -= 18;
     isLost = true;
   }
-  if (isLost && !isRadioDestroyed(state)) state.newTitlePhrase = 0x15; // "STARBASE DESTROYED"
+  if (isLost && !isRadioDestroyed(state)) sendMessage(state, 0x15); // "STARBASE DESTROYED"
 }
 
 /**
@@ -106,7 +111,7 @@ function warnOfSurroundedStarbase(state: GameState): void {
   for (let i = 0; i < GC_SECTORS; i++) {
     if (state.galaxyMap[i] !== STARBASE || !isSurrounded(state, i)) continue;
     state.zylonUnitTimer = 99;
-    state.newTitlePhrase = 0x13; // "STARBASE SURROUNDED"
+    sendMessage(state, 0x13); // "STARBASE SURROUNDED"
     return;
   }
 }

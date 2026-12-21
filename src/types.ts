@@ -84,6 +84,14 @@ export const enum NoisePattern {
   ZylonExplosion = 2,
 }
 
+/** Something that makes a sound. Game code puts these into GameState.soundQueue */
+export type SoundEvent =
+  | { type: 'beep'; pattern: BeepPattern }
+  | { type: 'noise'; pattern: NoisePattern }
+  /** The explosion is heard after as many game loops as the torpedo took; 0 = never (asm line 7007) */
+  | { type: 'targetHit'; torpedoAge: number }
+  | { type: 'shipDestroyed' };
+
 /** Keyboard command actions — derived from KEYTAB, asm line 10508 */
 export const enum GameCommand {
   Speed0 = 0,

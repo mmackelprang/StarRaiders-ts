@@ -8,7 +8,7 @@
  */
 
 import {
-  MissionLevel, MissionResult, ViewMode, DockState, HitBadness,
+  MissionLevel, MissionResult, ViewMode, DockState, HitBadness, SoundEvent,
 } from '../types';
 import {
   MAX_SPACE_OBJECTS, GC_SECTORS, NUMSPCOBJ_NORM,
@@ -155,6 +155,10 @@ export class GameState {
   /** Shown whenever nothing else is, until replaced; 0 = none (NEWTITLEPHR, $65) */
   queuedTitlePhrase = 0;
 
+  // === Sound ===
+  /** What happened since SoundEngine.update() last emptied this */
+  soundQueue: SoundEvent[] = [];
+
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
   /** Starbase sector hunted by the Zylon units ($93), -1 = none */
@@ -261,6 +265,7 @@ export class GameState {
     this.newTitlePhrase = 0xFF;
     this.titleLifetime = 0;
     this.queuedTitlePhrase = 0;
+    this.soundQueue = [];
 
     this.pixelColumn.fill(0);
     this.pixelRow.fill(0);

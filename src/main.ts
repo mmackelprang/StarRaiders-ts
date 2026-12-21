@@ -44,18 +44,15 @@ seedRandom(Date.now() & 0xFF);
 // Handle window resize
 window.addEventListener('resize', () => screen.resize());
 
-// Initialize audio on first user interaction
-let audioReady = false;
-const initAudio = () => {
-  if (audioReady) return;
-  sound.init();
-  sound.resume();
-  audioReady = true;
-  document.removeEventListener('keydown', initAudio);
-  document.removeEventListener('click', initAudio);
-};
-document.addEventListener('keydown', initAudio);
-document.addEventListener('click', initAudio);
+// Browsers allow sound only after a key press or click, and may stop it later
+document.addEventListener('keydown', () => sound.start());
+document.addEventListener('click', () => sound.start());
+
+// Without frames there is nothing to end a sound
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sound.suspend();
+  else sound.start();
+});
 
 // ============================================================
 // Startup / Title Screen
@@ -141,7 +138,7 @@ function startGame(): void {
 /** Leave the end screen */
 function returnToTitle(): void {
   state.reset();
-  sound.update(state); // Silences the engines
+  sound.silence();
   titleTriggerPrev = true; // Starting a new mission takes another press
   appState = 'title';
 }

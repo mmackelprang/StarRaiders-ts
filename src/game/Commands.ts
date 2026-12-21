@@ -8,7 +8,7 @@
 import { GameLoop } from '../core/GameLoop';
 import { GameState } from '../core/GameState';
 import { InputState } from '../input/InputState';
-import { GameCommand, ViewMode } from '../types';
+import { BeepPattern, GameCommand, ViewMode } from '../types';
 import { fireTorpedo } from './Combat';
 import { setSpeed, toggleShields } from './Controls';
 import { engageHyperwarp, selectWarp } from './Hyperwarp';
@@ -24,6 +24,11 @@ export function processCommands(state: GameState, commands: readonly GameCommand
     if (state.isPaused && !WORKS_WHILE_PAUSED.includes(command)) continue;
     processCommand(state, command);
   }
+}
+
+/** Beep for the T, S and C keys (asm lines 7247-7248) */
+function acknowledge(state: GameState): void {
+  state.soundQueue.push({ type: 'beep', pattern: BeepPattern.Acknowledge });
 }
 
 function processCommand(state: GameState, command: GameCommand): void {
@@ -64,6 +69,7 @@ function processCommand(state: GameState, command: GameCommand): void {
       break;
     case GameCommand.Shields:
       toggleShields(state);
+      acknowledge(state);
       break;
     case GameCommand.Computer:
       if (state.drainAttComp === 0) {
@@ -73,10 +79,12 @@ function processCommand(state: GameState, command: GameCommand): void {
         state.drainAttComp = 0;
         state.newTitlePhrase = 0x04; // "ATTACK COMPUTER OFF"
       }
+      acknowledge(state);
       break;
     case GameCommand.Tracking:
       state.isTrackCompOn = !state.isTrackCompOn;
       state.newTitlePhrase = state.isTrackCompOn ? 0x0B : 0x0E;
+      acknowledge(state);
       break;
     case GameCommand.Hyperwarp:
       engageHyperwarp(state);
