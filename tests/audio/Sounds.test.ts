@@ -233,12 +233,13 @@ describe('triggers', () => {
   });
 
   it('messages from a starbase (asm lines 8935 and 9007)', () => {
-    for (const east of [0x36, 0x37]) { // Destroyed; surrounded once the last Zylon has moved
+    for (const north of [0x25, 0x15]) { // Destroyed; surrounded once the first Zylon has moved
       state.soundQueue = [];
       state.galaxyMap.fill(0);
       state.galaxyMap[0x35] = 5;
       state.huntSector = 0x35;
-      for (const sector of [0x25, 0x34, 0x45, east]) state.galaxyMap[sector] = 1;
+      state.huntTimer = 7;
+      for (const sector of [north, 0x34, 0x45, 0x36]) state.galaxyMap[sector] = 1;
       state.zylonUnitTimer = 0;
       state.clockTimer = 0;
       updateGalaxyMovement(state);

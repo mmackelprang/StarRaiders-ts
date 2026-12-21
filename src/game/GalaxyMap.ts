@@ -4,13 +4,13 @@
  * Asm reference: Lines 8883-9096.
  *
  * Zylon units move on the 16×8 galactic chart toward starbases.
- * Timer-driven: every ~49 game loops (after initial 100), one movement tick.
- * Each movement: pick target starbase, find shortest path via COMPASSOFFTAB.
+ * They take a turn every 50 stardate clock ticks of 41 game loops (34 seconds). The first
+ * turn, and the one after a starbase was surrounded, comes after 100 ticks (68 seconds).
  */
 
 import { GameState } from '../core/GameState';
 import { COMPASSOFFTAB, MOVEPROBTAB } from '../data/GalaxyTables';
-import { GC_COLUMNS, GC_ROWS, GC_SECTORS, ZYLON_TIMER_RESET } from '../constants';
+import { GC_COLUMNS, GC_SECTORS, HUNT_TIMER_RESET, ZYLON_TIMER_INIT, ZYLON_TIMER_RESET } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { BeepPattern, SectorType, SubSystem } from '../types';
 import { endMission } from './Mission';
@@ -38,15 +38,7 @@ export function updateGalaxyMovement(state: GameState): void {
 
   destroySurroundedStarbases(state);
 
-  // Update hunt target periodically
-  state.huntTimer--;
-  if (state.huntTimer < 0) {
-    state.huntTimer = 7;
-    pickHuntTarget(state);
-  }
-
-  // Move each Zylon unit
-  if (state.huntSector >= 0) {
+  if (chooseHuntedStarbase(state)) {
     moveZylonUnits(state);
     warnOfSurroundedStarbase(state);
   }
@@ -55,20 +47,25 @@ export function updateGalaxyMovement(state: GameState): void {
   if (countZylons(state) === 0) endMission(state, 'complete');
 }
 
-/** Pick a random starbase as the hunt target. */
-function pickHuntTarget(state: GameState): void {
-  // Collect all starbase sectors
-  const starbases: number[] = [];
-  for (let i = 0; i < GC_SECTORS; i++) {
-    if (state.galaxyMap[i] === 5) starbases.push(i);
-  }
+/**
+ * Keep hunting the same starbase for 8 turns, or until it is gone. Returns false if there
+ * is no starbase left: then no unit moves. Asm reference: lines 8939-8976.
+ */
+function chooseHuntedStarbase(state: GameState): boolean {
+  state.huntTimer--;
+  if (state.huntTimer >= 0 && state.galaxyMap[state.huntSector] === STARBASE) return true;
 
-  if (starbases.length === 0) {
-    state.huntSector = -1;
-    return;
+  state.huntTimer = HUNT_TIMER_RESET;
+  let sector = GC_SECTORS - 1;
+  for (let i = 0; i < 128; i++) {
+    sector = randomByte() & 0x7F;
+    if (state.galaxyMap[sector] === STARBASE) break;
   }
-
-  state.huntSector = starbases[randomByte() % starbases.length];
+  // Not found by chance: search from the last sector
+  if (state.galaxyMap[sector] !== STARBASE) sector = state.galaxyMap.lastIndexOf(STARBASE);
+  if (sector < 0) return false;
+  state.huntSector = sector;
+  return true;
 }
 
 /**
@@ -110,62 +107,51 @@ function warnOfSurroundedStarbase(state: GameState): void {
   if (isRadioDestroyed(state)) return;
   for (let i = 0; i < GC_SECTORS; i++) {
     if (state.galaxyMap[i] !== STARBASE || !isSurrounded(state, i)) continue;
-    state.zylonUnitTimer = 99;
+    state.zylonUnitTimer = ZYLON_TIMER_INIT;
     sendMessage(state, 0x13); // "STARBASE SURROUNDED"
     return;
   }
 }
 
-/** Move Zylon units toward the hunted starbase. */
+/** Set in the sector type of a unit that has moved in this turn */
+const MOVED = 0x20;
+
+/** Each unit moves as a whole, by one sector at most. Asm reference: lines 8979-8989. */
 function moveZylonUnits(state: GameState): void {
-  const huntColumn = state.huntSector & 0x0F;
-  const huntRow = (state.huntSector >>> 4) & 0x07;
+  for (let i = 0; i < GC_SECTORS; i++) moveZylonUnit(state, i);
+  for (let i = 0; i < GC_SECTORS; i++) state.galaxyMap[i] &= ~MOVED;
+}
 
-  for (let i = 0; i < GC_SECTORS; i++) {
-    const val = state.galaxyMap[i];
-    if (val < 1 || val > 4) continue; // Only Zylon sectors
-    if (i === state.currentSector) continue; // Skip player's sector
+/** "Block distance" between a sector and the hunted starbase. Asm reference: lines 9034-9052. */
+function huntDistance(state: GameState, sector: number): number {
+  const columns = (sector & 0x0F) - (state.huntSector & 0x0F);
+  const rows = (sector >> 4) - (state.huntSector >> 4);
+  return Math.abs(columns) + Math.abs(rows);
+}
 
-    // Movement probability check
-    if (randomByte() > MOVEPROBTAB[val]) continue;
+/**
+ * Move the unit in a sector to the first free sector that is closer to the hunted starbase,
+ * or else to the first one that is as close. So units next to a starbase change places until
+ * they surround it. As in the ROM, a unit may leave the chart on its left or right side and
+ * come in on the other. Asm reference: lines 9016-9095.
+ */
+function moveZylonUnit(state: GameState, sector: number): void {
+  const map = state.galaxyMap;
+  const unit = map[sector];
+  if (unit > SectorType.Zylon4) return; // A starbase, or a unit that has moved
+  if (randomByte() >= MOVEPROBTAB[unit]) return; // Always for an empty sector
+  if (sector === state.currentSector) return;
 
-    const col = i & 0x0F;
-    const row = (i >>> 4) & 0x07;
-
-    // Current distance to hunt target
-    const curDist = Math.abs(col - huntColumn) + Math.abs(row - huntRow);
-
-    // Try all 9 directions, find the one that minimizes distance
-    let bestDir = -1;
-    let bestDist = curDist;
-
-    for (let d = 0; d < 9; d++) {
-      const offset = COMPASSOFFTAB[d];
-      const neighbor = i + offset;
-      const nCol = neighbor & 0x0F;
-      const nRow = (neighbor >>> 4) & 0x07;
-
-      // Bounds check
-      if (nCol < 0 || nCol >= GC_COLUMNS || nRow < 0 || nRow >= GC_ROWS) continue;
-      if (neighbor < 0 || neighbor >= GC_SECTORS) continue;
-
-      // Must be empty
-      if (state.galaxyMap[neighbor] !== 0) continue;
-      // Can't be player's sector
-      if (neighbor === state.currentSector) continue;
-
-      const dist = Math.abs(nCol - huntColumn) + Math.abs(nRow - huntRow);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestDir = d;
-      }
-    }
-
-    if (bestDir >= 0) {
-      const newSector = i + COMPASSOFFTAB[bestDir];
-      // Move one ship to the new sector
-      state.galaxyMap[newSector] = 1;
-      state.galaxyMap[i] = val - 1 === 0 ? 0 : val - 1;
+  const distance = huntDistance(state, sector);
+  for (const limit of [distance, distance + 1]) {
+    for (let direction = 7; direction >= 0; direction--) {
+      const newSector = sector + COMPASSOFFTAB[direction];
+      if (newSector < 0 || newSector >= GC_SECTORS) continue;
+      if (huntDistance(state, newSector) >= limit) continue;
+      if (map[newSector] !== SectorType.Empty || newSector === state.currentSector) continue;
+      map[newSector] = unit | MOVED;
+      map[sector] = SectorType.Empty;
+      return;
     }
   }
 }

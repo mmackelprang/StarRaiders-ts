@@ -9,7 +9,7 @@ import { titleText } from '../../src/display/TitleLineRenderer';
 import { processPlayerHit } from '../../src/game/Combat';
 import { toggleShields } from '../../src/game/Controls';
 import { spawnStarbase } from '../../src/game/Docking';
-import { updateGalaxyMovement } from '../../src/game/GalaxyMap';
+import { countZylons, updateGalaxyMovement } from '../../src/game/GalaxyMap';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { endMission } from '../../src/game/Mission';
 import { coordFromSigned } from '../../src/math/PositionVector';
@@ -79,12 +79,13 @@ describe('red alert (asm lines 4875-4885)', () => {
 describe('messages from a starbase (asm lines 8901-9010)', () => {
   const BASE = 0x35;
 
-  /** Put Zylons in these sectors around the only starbase, and nobody can move */
+  /** Put Zylons in these sectors around the only starbase, which they hunt */
   function chart(...zylons: number[]) {
     state.galaxyMap.fill(0);
     state.galaxyMap[BASE] = 5;
     for (const sector of zylons) state.galaxyMap[sector] = 1;
     state.huntSector = BASE;
+    state.huntTimer = 7;
   }
 
   /** Let the Zylon units move once */
@@ -97,9 +98,9 @@ describe('messages from a starbase (asm lines 8901-9010)', () => {
   const NORTH = BASE - 16, WEST = BASE - 1, SOUTH = BASE + 16, EAST = BASE + 1;
 
   it('warns first: STARBASE SURROUNDED, with twice the time', () => {
-    chart(NORTH, WEST, SOUTH, EAST + 1); // The last one moves in from the right
+    chart(NORTH - 16, WEST, SOUTH, EAST); // The first one moves in from above
     moveZylons();
-    expect(state.galaxyMap[EAST]).not.toBe(0);
+    expect(state.galaxyMap[NORTH]).not.toBe(0);
     expect(state.newTitlePhrase).toBe(0x13);
     expect(state.zylonUnitTimer).toBe(99);
     expect(state.galaxyMap[BASE]).toBe(5);
@@ -128,12 +129,33 @@ describe('messages from a starbase (asm lines 8901-9010)', () => {
     chart(NORTH, WEST, SOUTH);
     state.galaxyMap[EAST] = 5;
     moveZylons();
-    expect(state.galaxyMap[BASE]).toBe(2);
+    expect(state.starbasesDestroyed).toBe(1);
+  });
+
+  it('goes on after a siege that our ship has broken', () => {
+    chart(NORTH - 16, WEST, SOUTH, EAST);
+    moveZylons();
+    expect(state.newTitlePhrase).toBe(0x13);
+    state.galaxyMap[NORTH] = 0; // Destroyed by our ship, which stays there
+    state.currentSector = NORTH;
+    for (let turn = 0; turn < 20; turn++) moveZylons();
+    expect(state.galaxyMap[BASE]).toBe(5);
+    expect(state.galaxyMap[NORTH]).toBe(0);
+    expect(countZylons(state)).toBe(3);
+  });
+
+  it('lets the Zylons hunt the next starbase in the turn in which one is lost', () => {
+    chart(NORTH, WEST, SOUTH, EAST);
+    state.galaxyMap[0x5C] = 5;
+    moveZylons();
+    expect(state.starbasesDestroyed).toBe(1);
+    expect([state.huntSector, state.huntTimer]).toEqual([0x5C, 7]);
+    expect(countZylons(state)).toBe(4 + 2);
   });
 
   it('is silent, and gives no extra time, with a destroyed subspace radio', () => {
     state.subsystemDamage[SubSystem.SubSpaceRadio] = 2;
-    chart(NORTH, WEST, SOUTH, EAST + 1);
+    chart(NORTH - 16, WEST, SOUTH, EAST);
     moveZylons();
     expect([state.newTitlePhrase, state.zylonUnitTimer]).toEqual([0xFF, 49]);
     moveZylons();
