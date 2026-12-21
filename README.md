@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (470 tests)
+npm test              # single run (582 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -81,6 +81,7 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 | P | Pause / unpause. The title line shows PAUSED |
 | Escape | Abort mission |
 | ? or F1 | Show / hide the help |
+| V | Classic or modern graphics (works everywhere, and is remembered) |
 
 ### Gamepad
 
@@ -175,7 +176,7 @@ src/
   core/
     GameLoop.ts           # 33-phase main loop (mirrors asm GAMELOOP)
     GameState.ts          # All mutable state (mirrors zero-page $62-$E3)
-    Clock.ts              # 60 fps RAF timing
+    Clock.ts              # 60 game steps per second, drawing on every display refresh
   math/
     PositionVector.ts     # 3-byte coordinate arithmetic
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
@@ -183,6 +184,7 @@ src/
     FixedPoint.ts         # Integer helpers, LFSR random
   data/                   # ~25 tables extracted verbatim from assembly
   display/                # Canvas renderers (playfield, sprites, HUD, chart)
+    modern/               # Smooth shapes and motion for the front and aft view
   game/                   # Combat, AI, hyperwarp, docking, damage, scoring
   input/                  # Keyboard + Gamepad API
   audio/                  # Web Audio API synthesis (POKEY-style)

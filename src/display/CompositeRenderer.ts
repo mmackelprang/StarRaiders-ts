@@ -10,6 +10,7 @@
  * by the sector grid + GC status panel.
  */
 
+import { Renderer } from './Renderer';
 import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
 import { PlayerRenderer } from './PlayerRenderer';
@@ -24,11 +25,11 @@ import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
-import { FlashLimiter, panelBackground, signalColors } from './Signals';
+import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { renderHelp } from './HelpRenderer';
 
-export class CompositeRenderer {
+export class CompositeRenderer implements Renderer {
   private screen: ScreenGeometry;
   private playfield: PlayfieldRenderer;
   private playerRenderer: PlayerRenderer;
@@ -56,15 +57,25 @@ export class CompositeRenderer {
     return this.panelRenderer;
   }
 
+  /** Full-screen signals for every renderer, so that switching between them cannot add flashes */
+  signals(state: GameState): SignalColors {
+    const { background, bright } = signalColors(state);
+    return { background: this.flashLimiter.apply(background, state), bright };
+  }
+
+  /** Background of the title and status bars and of the Galactic Chart */
+  private panelColor(state: GameState): number {
+    return this.panelLimiter.apply(panelBackground(state), state);
+  }
+
   /** Render a complete frame */
   render(state: GameState): void {
     const data = this.imageData.data;
 
     // --- Fill background regions ---
-    const { background, bright } = signalColors(state);
-    const spaceColor = this.flashLimiter.apply(background, state);
+    const { background: spaceColor, bright } = this.signals(state);
     const [bgR, bgG, bgB] = atariColorToRGB(spaceColor);         // Normal BG
-    const panelColor = this.panelLimiter.apply(panelBackground(state), state);
+    const panelColor = this.panelColor(state);
     const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(panelColor); // DLI BG
 
     for (let row = 0; row < SCREEN_HEIGHT; row++) {
@@ -116,6 +127,23 @@ export class CompositeRenderer {
       this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
     }
 
+    this.renderText(state, panelColor);
+  }
+
+  /**
+   * Render only what surrounds or covers the front and aft space view: title bar, status bar,
+   * end screen text and help. The page shows through the rest.
+   */
+  renderAroundSpaceView(state: GameState): void {
+    const panelColor = this.panelColor(state);
+    this.imageData.data.fill(0);
+    this.panelRenderer.updateFromState(state);
+    this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
+    this.renderText(state, panelColor);
+  }
+
+  /** Render the text that every view has, and show the picture */
+  private renderText(state: GameState, panelColor: number): void {
     // --- Outcome of a finished mission, over the stars ---
     if (state.missionResult) {
       const canContinue = state.endScreenFrames >= END_SCREEN_DELAY;
@@ -131,6 +159,10 @@ export class CompositeRenderer {
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);
-    this.screen.present();
+    this.screen.showBuffer();
+  }
+
+  resize(): void {
+    this.screen.resize();
   }
 }

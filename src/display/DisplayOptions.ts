@@ -3,11 +3,14 @@
  * affect the game.
  */
 
+import { GraphicsMode, loadGraphicsMode, saveGraphicsMode } from './GraphicsMode';
 import { HelpScreen } from '../input/KeyBindings';
 import { GameCommand } from '../types';
 
 export class DisplayOptions {
   isHelpOpen = false;
+  /** Remembered between visits */
+  graphics: GraphicsMode = loadGraphicsMode();
   /** The help lists the gamepad's controls only if there is one */
   hasGamepad = false;
 
@@ -26,6 +29,10 @@ export class DisplayOptions {
   handle(commands: readonly GameCommand[]): void {
     for (const command of commands) {
       if (command === GameCommand.ToggleHelp) this.isHelpOpen = !this.isHelpOpen;
+      if (command === GameCommand.ToggleGraphics) {
+        this.graphics = this.graphics === 'classic' ? 'modern' : 'classic';
+        saveGraphicsMode(this.graphics);
+      }
     }
   }
 }

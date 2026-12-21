@@ -13,7 +13,7 @@ import { countZylons, updateGalaxyMovement } from '../../src/game/GalaxyMap';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { endMission } from '../../src/game/Mission';
 import { coordFromSigned } from '../../src/math/PositionVector';
-import { fakeScreen } from '../helpers/Screen';
+import { fakeScreen } from '../helpers/RecordingCanvas';
 import { HitBadness, SubSystem, ViewMode } from '../../src/types';
 
 let state: GameState;

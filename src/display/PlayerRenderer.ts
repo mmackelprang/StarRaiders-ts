@@ -12,10 +12,19 @@
 import { GameState } from '../core/GameState';
 import { PLSHAPCOLORTAB, PLSHAPBRITTAB } from '../data/ShapeMetadata';
 import { atariColorToRGB } from './AtariPalette';
-import { PF_WIDTH, PF_LINES, NUM_PLAYER_OBJECTS } from '../constants';
-import { ViewMode } from '../types';
+import { PF_WIDTH, PF_LINES } from '../constants';
+import { ShapeType, ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
 import { drawnShape } from '../game/DrawnShapes';
+import { shimmer } from './Shimmer';
+
+/**
+ * PLAYER0 is in front of PLAYER1 and so on (asm lines 2825-2829). But in the front view of a
+ * starbase sector PLAYER4, the transfer vessel, is in front of them all (asm lines 6022-6033).
+ */
+export function playersBackToFront(state: GameState): readonly number[] {
+  return state.isStarbaseSector && state.viewMode === ViewMode.Front ? [3, 2, 1, 0, 4] : [4, 3, 2, 1, 0];
+}
 
 export class PlayerRenderer {
   /**
@@ -32,7 +41,7 @@ export class PlayerRenderer {
       return;
     }
 
-    for (let i = 0; i < NUM_PLAYER_OBJECTS; i++) {
+    for (const i of playersBackToFront(state)) {
       this.renderPlayer(state, i, imageData, pfYOffset);
     }
   }
@@ -55,7 +64,9 @@ export class PlayerRenderer {
     const brightness = (colorEntry & 0x0F) ? (colorEntry & 0x0F) : PLSHAPBRITTAB[brightnessIdx];
     // Brightness pulsates in a starbase sector (asm lines 3719-3722 and 3766)
     const pulse = state.isStarbaseSector ? state.count256 & 0x0F : 0;
-    const color = (hue | brightness) ^ pulse;
+    // A basestar changes hue and brightness at random (asm lines 3760-3762)
+    const random = shapeType === ShapeType.ZylonBasestar ? Math.floor(shimmer(state.count256) * 256) : 0;
+    const color = (hue | brightness) ^ pulse ^ random;
     const [r, g, b] = atariColorToRGB(color);
 
     const data = imageData.data;

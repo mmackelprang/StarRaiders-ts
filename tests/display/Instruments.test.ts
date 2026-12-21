@@ -12,7 +12,7 @@ import { readInstruments } from '../../src/display/Instruments';
 import { panelBackground } from '../../src/display/Signals';
 import { coordFromSigned } from '../../src/math/PositionVector';
 import { ShapeType, SubSystem, ViewMode } from '../../src/types';
-import { fakeScreen } from '../helpers/Screen';
+import { fakeScreen } from '../helpers/RecordingCanvas';
 
 let state: GameState;
 
@@ -138,6 +138,14 @@ describe('colour of the status and title bars (asm lines 8792-8826)', () => {
     state.viewMode = ViewMode.GalacticChart;
     renderer.render(state);
     expect([pixel(0, 0), pixel(0, 100), pixel(0, 190), pixel(0, 223)]).toEqual([pink, pink, pink, pink]);
+  });
+
+  it('is there in modern graphics too', () => {
+    const { screen, pixel } = fakeScreen();
+    state.energyHi = 0;
+    state.count256 = 200;
+    new CompositeRenderer(screen, new DisplayOptions()).renderAroundSpaceView(state);
+    expect([pixel(0, 0), pixel(159, 223)]).toEqual([atariColorToRGB(0x44), atariColorToRGB(0x44)]);
   });
 
   it('is orange while the shields are on but fail', () => {
