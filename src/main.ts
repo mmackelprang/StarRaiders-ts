@@ -21,6 +21,7 @@ import { romCharBitmap } from './data/RomCharset';
 import { PFCOLORTAB } from './data/ColorTables';
 import { atariColorToRGB } from './display/AtariPalette';
 import { PF_WIDTH, SCREEN_HEIGHT } from './constants';
+import { installUatHook } from './dev/UatHook';
 
 // --- Bootstrap ---
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
@@ -313,3 +314,4 @@ function onFrame(): void {
 
 // Start the frame loop
 clock.start(onFrame);
+if (import.meta.env.DEV) installUatHook({ state, clock, onFrame, screen: () => appState });
