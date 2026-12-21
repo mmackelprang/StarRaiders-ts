@@ -7,7 +7,7 @@
  */
 
 import { GameState } from './GameState';
-import { ViewMode, ShapeType } from '../types';
+import { ViewMode, ShapeType, SubSystem } from '../types';
 import { rotate } from '../math/Rotation';
 import { projection } from '../math/Projection';
 import {
@@ -15,12 +15,13 @@ import {
   NUM_PLAYER_OBJECTS, NUMSPCOBJ_NORM,
 } from '../constants';
 import { Coordinate, coordAbsolute, moveCoord } from '../math/PositionVector';
-import { velToSigned } from '../math/FixedPoint';
+import { randomByte, velToSigned } from '../math/FixedPoint';
 import {
   updateTorpedoes, checkCollisions, processHit, updateExplosion,
   checkZylonHit, processPlayerHit,
   isTorpedoInFlight, isEmptyTarget,
 } from '../game/Combat';
+import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
 import { subtractEnergy } from '../game/Energy';
 import { maneuverZylons } from '../game/Maneuver';
@@ -88,6 +89,7 @@ export class GameLoop {
     updateHyperwarp(s);
 
     // Phase 20: Handle combat / collision detection
+    flickerShields(s);
     updateTorpedoes(s);
     const hitTarget = checkCollisions(s);
     if (hitTarget >= 0) {
@@ -246,6 +248,8 @@ export class GameLoop {
       s.velocityLo++;
     } else if (s.velocityLo > s.newVelocity) {
       s.velocityLo--;
+    } else if (s.warpState === 0 && s.subsystemDamage[SubSystem.Engines] !== 0) {
+      s.velocityLo = s.newVelocity & randomByte(); // asm lines 9781-9789
     }
   }
 

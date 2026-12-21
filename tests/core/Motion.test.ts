@@ -6,6 +6,7 @@ import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { spawnZylons, maneuverZylons } from '../../src/game/Maneuver';
 import { engageHyperwarp, updateHyperwarp } from '../../src/game/Hyperwarp';
 import { checkZylonHit } from '../../src/game/Combat';
+import { toggleShields } from '../../src/game/Controls';
 import { spawnStarbase } from '../../src/game/Docking';
 import { PF_WIDTH, PF_HEIGHT, NEG } from '../../src/constants';
 import { seedRandom } from '../../src/math/FixedPoint';
@@ -105,7 +106,7 @@ describe('Zylon torpedo', () => {
   it('reaches our ship and hits it, from either side', () => {
     for (const x of [200, -200]) {
       const { state, loop } = newGame();
-      state.shieldsColor = 0xA0;
+      toggleShields(state);
       place(state, 0, x, x, 0x1000, ShapeType.ZylonFighter);
       loop.tick(); // count256 = 0: fires
       const before = state.energyHi;
