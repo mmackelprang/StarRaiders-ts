@@ -24,17 +24,27 @@ async function arriveBeside(game) {
 }
 
 /**
- * How much of the picture the vessel changes. The starbase behind it flickers, so move
- * the vessel over empty space for a moment and compare that place without it
+ * The most cells `count` finds in any of five looks. In a starbase sector the brightness of everything
+ * pulsates with 16 frames, down to black for a few of them (asm 3719-3722), so one look can miss a thing
  */
+async function mostCells(game, count) {
+  let most = 0;
+  for (let look = 0; look < 5; look++) {
+    const state = await game.step(3);
+    most = Math.max(most, count(await game.picture(), state));
+  }
+  return most;
+}
+
+/** How much of the picture the vessel changes, over empty space for a moment: the starbase pulsates too */
 async function lookAtVessel(game, vessel) {
   const without = await game.picture();
   await game.set({ objects: { [VESSEL]: { x: -1500 } } });
-  const moved = (await game.step(1)).objects[VESSEL];
-  const cells = moved.column < 0 ? 0 : (await game.picture()).changedCells(without, around(moved, 12));
+  const cells = await mostCells(game, (picture, { objects }) => (
+    objects[VESSEL].column < 0 ? 0 : picture.changedCells(without, around(objects[VESSEL], 12))));
   await game.screenshot('vessel');
   await game.set({ objects: { [VESSEL]: { x: vessel.x } } });
-  return { column: moved.column, row: moved.row, cells };
+  return cells;
 }
 
 /** The player's part: steer until the starbase sits on the crosshairs, close in, stop */
@@ -62,8 +72,8 @@ export async function run(game) {
 
   const beside = await arriveBeside(game);
   const base = beside.objects[CENTER];
-  const picture = await game.picture();
-  game.expect(REST[0], picture.drawnCells(around(base, 24)) >= 20, base);
+  const drawn = await mostCells(game, picture => picture.drawnCells(around(base, 24)));
+  game.expect(REST[0], drawn >= 20, { base, drawn });
 
   const orbit = await approach(game);
   await game.screenshot('orbit');
@@ -73,8 +83,8 @@ export async function run(game) {
   }
   const underway = await game.until(s => s.objects[VESSEL].kind === 'transfer vessel' && s.objects[VESSEL].z < 2000, 600);
   const vessel = underway?.objects[VESSEL];
-  const seen = vessel && await lookAtVessel(game, vessel);
-  game.expect(REST[2], seen?.cells >= 4, { vessel, seen });
+  const cells = vessel && await lookAtVessel(game, vessel);
+  game.expect(REST[2], cells >= 4, { vessel, cells });
 
   const full = await game.until(s => s.message === 'TRANSFER COMPLETE', 1500);
   await game.screenshot('transfer');
