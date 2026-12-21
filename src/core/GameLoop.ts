@@ -11,7 +11,7 @@ import { ViewMode, ShapeType, SubSystem } from '../types';
 import { rotate } from '../math/Rotation';
 import { projection } from '../math/Projection';
 import {
-  PF_CENTER_X, PF_CENTER_Y, PF_WIDTH, PF_HEIGHT,
+  CLOCK_PERIOD, PF_CENTER_X, PF_CENTER_Y, PF_WIDTH, PF_HEIGHT,
   NUM_PLAYER_OBJECTS, NUMSPCOBJ_NORM,
 } from '../constants';
 import { Coordinate, coordAbsolute, moveCoord } from '../math/PositionVector';
@@ -260,7 +260,7 @@ export class GameLoop {
     const s = this.state;
     s.clockTimer--;
     if (s.clockTimer < 0) {
-      s.clockTimer = 40;
+      s.clockTimer = CLOCK_PERIOD;
       // Increment star date (handled by panel update)
     }
   }

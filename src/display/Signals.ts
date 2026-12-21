@@ -66,16 +66,19 @@ const MIN_LOOPS_PER_COLOR = 10;
  * recover up to 15 times a second.
  */
 export class FlashLimiter {
-  private changedAt = 0;
+  private lastLoop = 0;
+  /** Game loops since the last change. While paused there are none, so pictures count instead */
+  private age = MIN_LOOPS_PER_COLOR;
 
   /** @param color Color to start from */
   constructor(private color = 0) {}
 
   apply(color: number, state: GameState): number {
-    const age = (state.count256 - this.changedAt) & 0xFF;
-    if (color !== this.color && age >= MIN_LOOPS_PER_COLOR) {
+    this.age += state.isPaused ? 1 : (state.count256 - this.lastLoop) & 0xFF;
+    this.lastLoop = state.count256;
+    if (color !== this.color && this.age >= MIN_LOOPS_PER_COLOR) {
       this.color = color;
-      this.changedAt = state.count256;
+      this.age = 0;
     }
     return this.color;
   }
