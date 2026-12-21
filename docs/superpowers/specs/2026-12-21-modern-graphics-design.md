@@ -61,6 +61,9 @@ disagree about where something is or whether a shot hit.
 | Wrong title messages: entering hyperspace says STARBASE SURROUNDED, completing a warp says STARBASE DESTROYED, reaching orbit says HYPERSPACE, a finished transfer says nothing | Use the ROM's message codes |
 | Escape does nothing, and a finished game never returns to the title | Escape ends the mission. A finished mission shows its outcome and rank, then Space returns to the title screen |
 
+Found later: the ROM draws each space-view row two scan lines tall (asm 9458-9460). The port drew one, so
+its picture was squashed. Both modes now use a 160x224 picture: 16 title, 192 space view, 16 panel lines.
+
 ## Part 1: finish the missing instruments (both modes)
 
 These are missing or show fixed placeholder text today. Modern mode cannot redraw what does not
@@ -77,6 +80,8 @@ exist, so they come first, drawn in classic style.
 | Full-screen signals | Not drawn | Background tint while shields are up, red alert, and the flash when hit (asm 3773-3789, 4051-4063) |
 | Chart: warp energy, targets, star date, damage letters | Fixed text | Live values. Star date needs a counter driven by the existing clock timer |
 | Pause | Screen freezes, no message; firing and steering still act | "PAUSED" in the title bar; firing, steering and commands other than P, Escape and the graphics key are ignored. Unpausing restores the title bar |
+| Help overlay (owner request) | None | `?` or F1 shows every key over the running game. Semi-transparent, in both modes, on every view |
+| Sound effects | Written but never triggered | Played as in the ROM |
 
 Lock-on is display only.
 
@@ -91,7 +96,7 @@ DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs
 - Instrument values (bearings, lock-on, chart text, damage) are worked out once, outside the
   renderers, and shared by both modes.
 - The title screen moves out of `main.ts` and gets a classic and a modern version.
-- Modern mode draws on a canvas at the display's true resolution. It keeps the classic 160x128
+- Modern mode draws on a canvas at the display's true resolution. It keeps the classic 160x224
   layout as its coordinate system, including the wide 12:7 pixel shape, so everything lands in the
   same place. Circles must look round after that stretch.
 
