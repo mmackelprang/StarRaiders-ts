@@ -100,7 +100,7 @@ export function updateHyperwarp(state: GameState): void {
     for (let i = 0; i < 3; i++) removeTarget(state, i);
     state.isStarbaseSector = false;
     clearVessel(state);
-    state.newTitlePhrase = 0x13; // "HYPERSPACE"
+    state.newTitlePhrase = 0x1B; // "HYPERSPACE"
     // Expand object count for trail objects
     state.maxSpaceObjIndex = NUMSPCOBJ_ALL - 1;
     return;
@@ -208,7 +208,7 @@ function initTrail(state: GameState): void {
 
 /** Complete warp — arrive at destination sector. */
 function completeWarp(state: GameState): void {
-  state.newTitlePhrase = 0x15; // "HYPERWARP COMPLETE"
+  state.newTitlePhrase = 0x19; // "HYPERWARP COMPLETE"
 
   endWarp(state);
 

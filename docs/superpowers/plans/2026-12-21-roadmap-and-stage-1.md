@@ -94,9 +94,9 @@ block play; otherwise they are logged as GitHub issues.
 
 **Files:** Modify `src/data/PhraseTable.ts`, `src/game/Hyperwarp.ts`, `src/game/Docking.ts`. Test: `tests/data/Messages.test.ts`
 
-- [ ] Write failing tests that trigger each event and read the text through `TITLE_PHRASES`: HYPERWARP ENGAGED, HYPERSPACE ($1B), HYPERWARP COMPLETE ($19), HYPERWARP ABORTED, ORBIT ESTABLISHED ($1C), DOCKING ABORTED ($1F), TRANSFER COMPLETE ($21).
-- [ ] Remove `TITLE_PHRASES` entries whose offsets disagree with PHRASETAB (asm 10802 on).
-- [ ] Implement, run all tests, commit. Update the test counts and the sign-magnitude wording in `README.md` and `CLAUDE.md`: negative positions are two's complement with a separate sign byte.
+- [x] Write failing tests that trigger each event and read the text through `TITLE_PHRASES`: HYPERWARP ENGAGED, HYPERSPACE ($1B), HYPERWARP COMPLETE ($19), HYPERWARP ABORTED, ORBIT ESTABLISHED ($1C), DOCKING ABORTED ($1F), TRANSFER COMPLETE ($21).
+- [x] Remove `TITLE_PHRASES` entries whose offsets disagree with PHRASETAB (asm 10802 on).
+- [x] Implement, run all tests, commit. Update the test counts and the sign-magnitude wording in `README.md` and `CLAUDE.md`: negative positions are two's complement with a separate sign byte.
 
 ---
 
