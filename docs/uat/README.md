@@ -1,0 +1,162 @@
+# UAT guide
+
+How to check that Star Raiders works, by script and by playing. Written for an agent; people can use it too.
+
+Judge the game against the original ROM, not against the code of this port. The annotated source is
+`StarRaiders.source.txt` in <https://github.com/lwiest/StarRaiders> (locally `../StarRaiders/`).
+"asm 7198" means the line whose second number is 07198.
+
+## 1. Run the suite
+
+```bash
+npm run uat                          # everything, about 20 seconds
+npm run uat -- --only warp,docking   # some journeys
+npm run uat -- --stage 1             # the journeys of one project stage
+npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
+```
+
+From WSL with Windows node: `cmd.exe /c "npm run uat"`. The suite starts its own server on a free
+port. Do not pipe it: read the exit code, then `uat/results/report.md` and the screenshots next to it.
+Do not run it twice at once in one folder, because both runs write to `uat/results/`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Everything passed, apart from known failures |
+| 1 | Something needs attention |
+| 2 | The suite could not run. This says nothing about the game |
+
+| Result | Meaning | What to do |
+|---|---|---|
+| pass | Every check passed | - |
+| known failure | Only checks listed in `uat/known-failures.mjs` failed | - |
+| unexpected pass | A listed check passes now | Remove its entry, in the change that fixed it |
+| not checked | Something could not be checked | Find out why. Never report it as a pass |
+| fail | A check failed | Section 5 |
+| error | The journey stopped early | The game threw or hung, or the journey is broken |
+
+Always read "This suite does not check" at the end of the report, and look at the screenshots: the
+suite knows that something was drawn, not that it looks right.
+
+## 2. Play live
+
+Start a server on a port nobody uses (3000 may be the owner's) and open it with `?uat`:
+
+```bash
+npx vite --port 3417     # then open http://localhost:3417/?uat
+```
+
+`window.__uat` exists only with `?uat` and only in development builds.
+
+| Call | Effect |
+|---|---|
+| `__uat.snapshot()` | The game in plain values: view, energy, message, chart, objects and so on |
+| `__uat.freeze(true)`, `freeze(false)` | Stop and restart the clock |
+| `__uat.step(10)` | Run 10 frames while frozen. Keys work as usual |
+| `__uat.seed(7)` | Fix the randomness. Do it on the title screen to repeat a whole mission |
+| `__uat.set({ energyLo: 0x50, objects: { 0: { kind: 'zylon fighter', x: 0, y: 0, z: 3000 } } })` | Arrange a situation, using `GameState` field names. Energy digits are BCD |
+
+Use `set` to get somewhere quickly, never to produce the behaviour you are judging. Objects 0 and 1 are
+Zylon ships, 2 is the Zylon torpedo, 3 and 4 are your torpedoes. In a starbase sector 0 to 2 are the
+starbase. x is right, y is up, z is ahead, in KM.
+
+## 3. What correct play looks like
+
+"Stage 2" marks what is planned but missing; do not report it again. The plans are in
+`docs/superpowers/plans/`.
+
+**Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
+energy E, the tracked target T, and its bearings and range (stage 2). Speed keys 0 to 9 give 0, 1, 2, 4,
+8, 16, 32, 64, 96 and 112 (asm 10497), one step a frame. Faster flight, shields and the attack
+computer use more energy (asm 10532). Pausing shows no message yet (stage 2).
+
+**Front view (F).** Stars stream outwards. Pressing right moves everything left. Pressing up dips the
+nose, so everything moves up; this is how the original works (asm 3371-3417). Torpedoes leave
+alternately from the left and right below the centre, shrink with distance, and cost 10 energy. Each
+barrel needs 23 frames to reload (asm 6495-6566). A ship is drawn from 8192 KM ($2000) and grows as it nears.
+Crosshairs and attack computer: stage 2.
+
+**Aft view (A).** Stars shrink towards the centre. Torpedoes fly backwards.
+
+**Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
+upper half. It is upside down and shows no ships yet (stage 2).
+
+**Galactic Chart (G).** 16 by 8 sectors with Zylon groups and starbases; the arrows move the warp marker
+(asm 7534-7564). The marker itself and live values below the chart: stage 2. Zylons move towards
+starbases over time.
+
+**Combat.** A kill adds 1 to K, adds 6 points and takes one ship off the sector (asm 7030-7064). Other
+ships of the sector take its place, two at a time. Shooting a Zylon torpedo only explodes it. A hit costs 100
+energy and may damage a system, except in novice missions. Without shields it ends the mission
+(asm 3930-3966). Zylons in novice missions never shoot from behind (asm 5827).
+
+**Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
+254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
+Zylons are there. Above novice the marker drifts, and steering decides where you arrive. A speed key
+aborts for 100 energy (asm 7198, 4906). The port also lets Space abort; the original does not (asm 6503).
+
+**Docking.** Centre the starbase, slightly above the middle, nearer than 512 KM, at speed 0
+(asm 6209-6231). ORBIT ESTABLISHED, a transfer vessel comes, TRANSFER COMPLETE: energy 9999 and all
+systems repaired. Moving away first gives DOCKING ABORTED. Shooting the starbase destroys it, costs 3 points
+and is not a kill.
+
+**The end.** Last Zylon destroyed, Escape, no energy, or a hit without shields: the outcome, a rank and
+a class. Space, not in the first second, returns to the title screen, and a new press starts a clean mission.
+
+**Faithful oddities, not bugs.** Your torpedoes ignore your own speed (asm 3424). The last 3 explosion
+fragments skip their vertical motion ($A419).
+
+## 4. Exploration missions
+
+Pick two or three, about 10 minutes each. Look at the screen, not only at `snapshot()`. Watch the
+browser console throughout. Vary the mission level.
+
+1. **Combat.** Warp to a sector with 3 or 4 Zylons and clear it. Do hits land where you aim? Are the
+   explosions where the ships were? Fight in the aft view too.
+2. **Warp.** Go near and far, to the edges and corners of the chart, and to your own sector. Steer against the
+   drift as commander. Change views, pause, and press H again during the warp.
+3. **Docking.** Fly the whole approach by hand. Arrive too fast, too low, off centre. Leave half way.
+   Switch views during the transfer. Shoot the starbase.
+4. **Energy.** Run everything at speed 9 until it is gone. Run out during a warp, while firing, and while being hit.
+5. **Damage.** Set each `subsystemDamage` entry to 1 (damaged) and 2 (destroyed), in the order photons,
+   engines, shields, computer, scan, radio. Does the system behave accordingly, and does docking repair it?
+6. **Odd keys.** Hold keys, press opposite arrows, press several commands at once, type quickly,
+   press Escape and Space at every awkward moment.
+7. **Window.** Resize during play, while paused and on the end screen. Zoom the browser. Try a small, tall window.
+8. **Tabs.** Hold an arrow key and switch tab or window, then come back. Leave the game in the
+   background for some minutes: it should wait, then go on normally.
+9. **Again and again.** Play several missions without reloading. Does anything survive from the last one?
+
+## 5. Judge and report a bug
+
+1. Reproduce it from a fresh page with a fixed seed.
+2. Find the behaviour in the ROM source. If the port does the same, it is not a bug, even if it looks odd.
+3. Check `uat/known-failures.mjs`, the plans and the GitHub issues. It may be known.
+4. Report it:
+
+```
+Title:      what goes wrong, in one line
+Severity:   blocks play / wrong rule / cosmetic
+Seed:       and mission level
+Steps:      numbered, from the title screen, including any __uat.set
+Expected:   with the asm line
+Actual:     with values from snapshot()
+Screenshot: file
+```
+
+If you cannot reproduce it, say so and report what you saw. If you could not check something, say that too.
+
+**A confirmed bug becomes a failing journey or unit test before it is fixed.** Until the fix lands,
+list the check in `uat/known-failures.mjs` with the reason.
+
+## 6. Write a journey
+
+A file in `uat/journeys/` exports `name`, `stage` and `run(game)`. `uat/driver.mjs` documents what `game`
+offers; `uat/lib/play.mjs` has common manoeuvres.
+
+- Act with `press` and `hold`. Use `set` only to arrange the situation.
+- Give every check its own label that states the correct behaviour.
+- If a check cannot run, call `cannotCheck` with the reason or the label of the check that blocks it.
+- Judge the state, or whether something is drawn at a place. Do not test exact pixels or colours: later,
+  every journey also runs in modern mode, switched with V. `picture()` reduces any resolution to the
+  classic 160x128 layout, and `around(object)` finds an object in it.
+- Break the game on purpose once, and see the journey fail.

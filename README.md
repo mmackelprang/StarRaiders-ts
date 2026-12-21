@@ -42,6 +42,12 @@ npm test              # single run (207 tests)
 npm run test:watch    # watch mode
 ```
 
+**Play-testing in a real browser** (about 20 seconds; see [docs/uat/README.md](docs/uat/README.md)):
+
+```bash
+npm run uat
+```
+
 ## Controls
 
 ### Flight
