@@ -4,7 +4,7 @@ import { GameLoop } from '../../src/core/GameLoop';
 import { spawnStarbase } from '../../src/game/Docking';
 import { PlayerRenderer } from '../../src/display/PlayerRenderer';
 import { coordFromSigned } from '../../src/math/PositionVector';
-import { PF_HEIGHT, PF_WIDTH } from '../../src/constants';
+import { PF_LINES, PF_WIDTH } from '../../src/constants';
 
 let state: GameState;
 
@@ -21,11 +21,11 @@ function show(x: number, y: number, z: number) {
   state.setY(2, coordFromSigned(y));
   state.setZ(2, coordFromSigned(z));
   new GameLoop(state).tick();
-  const data = new Uint8ClampedArray(PF_WIDTH * PF_HEIGHT * 4);
+  const data = new Uint8ClampedArray(PF_WIDTH * PF_LINES * 4);
   new PlayerRenderer().renderPlayers(
-    state, { data, width: PF_WIDTH, height: PF_HEIGHT } as unknown as ImageData, 0);
+    state, { data, width: PF_WIDTH, height: PF_LINES } as unknown as ImageData, 0);
   const painted: [number, number][] = [];
-  for (let i = 0; i < PF_WIDTH * PF_HEIGHT; i++) {
+  for (let i = 0; i < PF_WIDTH * PF_LINES; i++) {
     if (data[i * 4 + 3]) painted.push([i % PF_WIDTH, Math.floor(i / PF_WIDTH)]);
   }
   return { painted, color: painted.length ? data[(painted[0][1] * PF_WIDTH + painted[0][0]) * 4] : 0 };

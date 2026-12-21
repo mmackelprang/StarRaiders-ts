@@ -40,10 +40,10 @@ export function renderEndScreen(
 
   const lines = endScreenLines(result);
   const outcomeCount = OUTCOME_LINES[result.reason].length;
-  lines.forEach((line, i) => {
+  lines.forEach((text, i) => {
     // The rank and class lines keep their place, whether the outcome takes one line or two
-    const row = i < outcomeCount ? 8 + i * 10 : 36 + (i - outcomeCount) * 12;
-    drawRomText(line, imageData, pfYOffset + row, i < outcomeCount ? bright : medium);
+    const line = i < outcomeCount ? 36 + i * 12 : 80 + (i - outcomeCount) * 16;
+    drawRomText(text, imageData, pfYOffset + line, i < outcomeCount ? bright : medium);
   });
-  if (canContinue) drawRomText('PRESS SPACE', imageData, pfYOffset + 80, bright);
+  if (canContinue) drawRomText('PRESS SPACE', imageData, pfYOffset + 148, bright);
 }

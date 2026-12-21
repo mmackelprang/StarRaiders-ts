@@ -1,10 +1,10 @@
 /**
  * Composite renderer — combines all display layers and scales to canvas.
  *
- * Screen layout (160×128 native):
- *   Rows   0-15:  Title line (GR2 double-height text, DLI colors)
- *   Rows  16-111: Playfield (GR7 2bpp graphics, normal colors)
- *   Rows 112-127: Control panel (GR1 text, DLI colors)
+ * Screen layout (160×224 native, in scan lines):
+ *   Lines   0-15:  Title line (GR2 double-height text, DLI colors)
+ *   Lines  16-207: Playfield (GR7 2bpp graphics, 2 lines per row, normal colors)
+ *   Lines 208-223: Control panel (GR1 text, DLI colors)
  *
  * In Galactic Chart view, the playfield + panel areas are replaced
  * by the sector grid + GC status panel.
