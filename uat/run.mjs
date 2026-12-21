@@ -87,6 +87,10 @@ async function runJourney(browser, url, journey, seed) {
 }
 
 async function main() {
+  // Before anything can go wrong: a run that cannot start must not leave an older report behind
+  await rm(RESULTS, { recursive: true, force: true });
+  await mkdir(RESULTS, { recursive: true });
+
   const { values: options } = parseArgs({
     options: {
       only: { type: 'string' }, stage: { type: 'string' },
@@ -103,17 +107,16 @@ async function main() {
   // The game's random generator holds one byte, and 0 means 1
   if (!Number.isInteger(seed) || seed < 1 || seed > 255) throw new Error(`--seed needs 1 to 255, got ${options.seed}`);
 
-  await rm(RESULTS, { recursive: true, force: true });
-  await mkdir(RESULTS, { recursive: true });
-
+  // Our own server, because Vite takes port 0 to mean its fixed default port. Vite's websocket
+  // must use it too: on its own fixed port, a second run in another folder could not start
+  const server = createHttpServer();
   // No file watching: an edit must not reload a page mid-journey
   const vite = await createServer({
     root: ROOT,
     logLevel: 'error',
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: { server }, watch: null },
   });
-  // Our own server, because Vite takes port 0 to mean its fixed default port
-  const server = createHttpServer(vite.middlewares);
+  server.on('request', vite.middlewares);
   let browser;
   const results = [];
   try {
