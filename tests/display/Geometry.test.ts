@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { initExplosion } from '../../src/game/Combat';
 import { placeStarbaseWings } from '../../src/game/Docking';
@@ -6,7 +6,7 @@ import { PlayerRenderer } from '../../src/display/PlayerRenderer';
 import { PlayfieldRenderer } from '../../src/display/PlayfieldRenderer';
 import { LongRangeScanRenderer } from '../../src/display/LongRangeScanRenderer';
 import { GalacticChartRenderer } from '../../src/display/GalacticChartRenderer';
-import { ScreenGeometry } from '../../src/display/ScreenGeometry';
+import { pictureSize } from '../../src/display/ScreenGeometry';
 import { PLSHAP1TAB, PLSHAP2TAB } from '../../src/data/ShapeTables';
 import { PLSHAPOFFTAB, SHAPE_USES_TABLE1 } from '../../src/data/ShapeMetadata';
 import {
@@ -186,24 +186,40 @@ describe('Galactic Chart', () => {
 });
 
 describe('size on the page', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  const WINDOWS = [
+    [1366, 650], [1920, 1080], [1280, 720], [400, 900], [1000, 200], [200, 600], [100, 100],
+  ];
+  const CASES = WINDOWS.flatMap(([w, h]) => [1, 1.25, 2].map(ratio => [w, h, ratio]));
 
-  function sizeIn(innerWidth: number, innerHeight: number) {
-    vi.stubGlobal('window', { innerWidth, innerHeight });
-    const canvas = { style: {} as Record<string, string>, getContext: () => ({}) };
-    new ScreenGeometry(canvas as unknown as HTMLCanvasElement);
-    return { width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) };
-  }
-
-  it('is a whole number of screen pixels per line where it fits', () => {
-    expect(sizeIn(1920, 1080)).toEqual({ width: 1097, height: 896 });
+  it('fills the height of a 1366x650 window', () => {
+    expect(pictureSize(1366, 650, 1)).toEqual({
+      cssWidth: 795, cssHeight: 650, canvasWidth: 5 * 160, canvasHeight: 3 * 224,
+    });
   });
 
-  it.each([[1920, 1080], [600, 400], [400, 900], [1000, 200], [200, 600]])(
-    'fits a %ix%i window in its proper shape', (w, h) => {
-      const { width, height } = sizeIn(w, h);
-      expect(width).toBeLessThanOrEqual(w);
-      expect(height).toBeLessThanOrEqual(h);
-      expect(width / height).toBeCloseTo((PF_WIDTH * 12 / 7) / SCREEN_HEIGHT, 1);
-    });
+  it('does not enlarge further when the size on screen is a whole multiple', () => {
+    expect(pictureSize(4000, 448, 2)).toMatchObject({ cssHeight: 448, canvasHeight: 4 * 224 });
+  });
+
+  it.each(CASES)('touches two edges of a %ix%i window at pixel ratio %f, in its proper shape', (w, h, ratio) => {
+    const { cssWidth, cssHeight } = pictureSize(w, h, ratio);
+    expect(cssWidth).toBeLessThanOrEqual(w + 1e-6);
+    expect(cssHeight).toBeLessThanOrEqual(h + 1e-6);
+    expect(Math.min(w - cssWidth, h - cssHeight)).toBeLessThan(1 / ratio);
+    // Each side is rounded down to a device pixel
+    expect(Math.abs(cssWidth - cssHeight * (160 * 12 / 7) / 224)).toBeLessThanOrEqual(1.3 / ratio);
+  });
+
+  it.each(CASES)('covers every device pixel of a %ix%i window at pixel ratio %f from whole steps', (w, h, ratio) => {
+    const size = pictureSize(w, h, ratio);
+    for (const [canvas, css, native] of [
+      [size.canvasWidth, size.cssWidth, 160], [size.canvasHeight, size.cssHeight, 224],
+    ]) {
+      const device = css * ratio;
+      expect(device).toBeCloseTo(Math.round(device), 6);
+      expect(canvas % native).toBe(0);
+      expect(canvas).toBeGreaterThanOrEqual(Math.round(device));
+      expect(canvas - native).toBeLessThan(Math.round(device));
+    }
+  });
 });

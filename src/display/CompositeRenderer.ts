@@ -1,5 +1,5 @@
 /**
- * Composite renderer — combines all display layers and scales to canvas.
+ * Composite renderer — combines all display layers.
  *
  * Screen layout (160×224 native, in scan lines):
  *   Lines   0-15:  Title line (GR2 double-height text, DLI colors)
@@ -118,11 +118,6 @@ export class CompositeRenderer {
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);
-  }
-
-  /** Handle window resize */
-  resize(): void {
-    this.screen.resize();
-    this.imageData = this.screen.ctx.createImageData(PF_WIDTH, SCREEN_HEIGHT);
+    this.screen.present();
   }
 }

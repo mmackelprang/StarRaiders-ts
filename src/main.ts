@@ -112,6 +112,7 @@ function renderTitleScreen(): void {
   drawRomText('ATARI 1979', imageData, 188, dim);
 
   screen.ctx.putImageData(imageData, 0, 0);
+  screen.present();
 }
 
 /** Handle title screen input */
