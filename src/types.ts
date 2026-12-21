@@ -118,6 +118,7 @@ export const enum GameCommand {
   ToggleHelp = 21,
   /** A letter key that does nothing */
   Unknown = 22,
+  ToggleGraphics = 23,
 }
 
 /** Why a mission ended */

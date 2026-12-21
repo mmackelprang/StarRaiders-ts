@@ -45,6 +45,7 @@ const STEER = { keyLabel: 'ARROWS IJKN', action: 'STEER', group: 'FLIGHT' } as c
 const PICK_LEVEL = { title: { keyLabel: 'LEFT RIGHT J K', action: 'LEVEL' } };
 const START: HelpLine = { keyLabel: 'SPACE ENTER', action: 'START' };
 const HELP: HelpLine = { keyLabel: 'F1 ?', action: 'CLOSE' };
+const GRAPHICS: HelpLine = { keyLabel: 'V', action: 'GRAPHICS' };
 
 /** KEYTAB at asm line 10508, plus the port's own keys */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
@@ -76,6 +77,10 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { codes: ['Escape'], command: GameCommand.AbortMission, keyLabel: 'ESC', action: 'END MISSION', group: 'GAME' },
   { codes: ['KeyP'], command: GameCommand.Pause, keyLabel: 'P', action: 'PAUSE', group: 'GAME' },
   { codes: ['Enter'], command: 'start', ...START, group: 'GAME', inMission: false, elsewhere: { title: START } },
+  {
+    codes: ['KeyV'], command: GameCommand.ToggleGraphics, ...GRAPHICS, group: 'GAME',
+    elsewhere: { title: GRAPHICS, end: GRAPHICS },
+  },
   {
     codes: ['F1', 'Slash'], command: GameCommand.ToggleHelp, ...HELP, group: 'GAME',
     elsewhere: { title: HELP, end: HELP },

@@ -80,6 +80,7 @@ describe('help content', () => {
     expect(helpGroups('title', false)[0]).toEqual({ name: 'START', lines: [
       { keyLabel: 'LEFT RIGHT J K', action: 'LEVEL' },
       { keyLabel: 'SPACE ENTER', action: 'START' },
+      { keyLabel: 'V', action: 'GRAPHICS' },
       { keyLabel: 'F1 ?', action: 'CLOSE' },
     ] });
     for (const hasGamepad of [false, true]) {
@@ -95,6 +96,7 @@ describe('help content', () => {
   it('lists only what works on the end screen', () => {
     expect(linesOn('end')).toEqual([
       { keyLabel: 'SPACE', action: 'CONTINUE' },
+      { keyLabel: 'V', action: 'GRAPHICS' },
       { keyLabel: 'F1 ?', action: 'CLOSE' },
     ]);
   });
@@ -220,11 +222,11 @@ describe('help panel', () => {
     }
   });
 
-  it('does not touch the middle of the view during a mission, with room for one more row', () => {
+  it('does not touch the middle of the view during a mission', () => {
     const scene = picture([200, 200, 200]);
     renderHelp(scene, 'mission', true);
     const middle = PF_Y_OFFSET + PF_LINES / 2;
-    for (let line = middle - 30; line < middle + 30; line++) {
+    for (let line = middle - 26; line < middle + 26; line++) {
       for (let col = 0; col < PF_WIDTH; col++) expect(pixel(scene, col, line)).toEqual([200, 200, 200]);
     }
   });
@@ -263,6 +265,25 @@ describe('help panel', () => {
       if (background.some(v => v > 0)) expect(behind).not.toEqual(background);
       for (const { color, text } of helpLayout('mission', true)) {
         expect(contrast(color, behind), `${text} on ${background}`).toBeGreaterThanOrEqual(minimum);
+      }
+    }
+  });
+
+  it('dims and covers modern graphics, which show through a transparent picture, just as much', () => {
+    const over = (img: ImageData, column: number, line: number, behind: number) => {
+      const opacity = img.data[(line * PF_WIDTH + column) * 4 + 3] / 255;
+      return pixel(img, column, line).map(c => Math.round(c * opacity + behind * (1 - opacity)));
+    };
+    for (const screen of ['mission', 'end'] as const) {
+      const classic = picture([200, 200, 200]);
+      const modern = { ...picture([0, 0, 0]), data: new Uint8ClampedArray(PF_WIDTH * SCREEN_HEIGHT * 4) } as ImageData;
+      renderHelp(classic, screen, false);
+      renderHelp(modern, screen, false);
+      for (let line = PF_Y_OFFSET; line < PANEL_Y_OFFSET; line++) {
+        for (let col = 0; col < PF_WIDTH; col++) {
+          const [a, b] = [pixel(classic, col, line), over(modern, col, line, 200)];
+          if (a.some((c, i) => Math.abs(c - b[i]) > 1)) expect(b, `${screen} ${col},${line}`).toEqual(a);
+        }
       }
     }
   });
