@@ -1,4 +1,5 @@
 import { around } from '../driver.mjs';
+import { centreStarbase } from '../lib/pilot.mjs';
 import { isAbout, nearestSector, warpTo } from '../lib/play.mjs';
 
 export const name = 'docking';
@@ -6,10 +7,11 @@ export const stage = 1;
 
 const THERE = 'a starbase is waiting in its sector';
 const REST = [
-  'the starbase can be seen', 'stopping beside it establishes an orbit', 'the transfer completes',
+  'the starbase can be seen', 'stopping beside it establishes an orbit', 'the transfer vessel can be seen', 'the transfer completes',
   'the transfer refills the energy', 'the transfer repairs all systems', 'leaving during the transfer aborts it',
 ];
 const CENTER = 2; // The starbase centre is object 2 (asm 6129-6134)
+const VESSEL = 4;
 const isStarbase = o => o.active && o.kind.startsWith('starbase');
 
 /** Beside the starbase, just below the crosshairs, with something to repair */
@@ -21,20 +23,25 @@ async function arriveBeside(game) {
   return game.step(1);
 }
 
+/** The starbase is behind the vessel, so compare with the same picture once the vessel is elsewhere */
+async function lookAtVessel(game, vessel) {
+  const region = around(vessel, 12);
+  const picture = await game.picture();
+  await game.set({ objects: { [VESSEL]: { x: 20000 } } });
+  await game.step(1);
+  const without = await game.picture();
+  await game.set({ objects: { [VESSEL]: { x: vessel.x } } });
+  return { drawn: picture.drawnCells(region), moved: picture.changedCells(without, region) };
+}
+
 /** The player's part: steer until the starbase sits on the crosshairs, close in, stop */
 async function approach(game) {
   await game.press('4'); // 8 KM a frame
   let state = await game.until(s => s.objects[CENTER].z < 480, 300);
   if (!state) return null;
   await game.press('0');
-  for (let tries = 0; tries < 80; tries++) {
-    const base = state.objects[CENTER];
-    if (state.message === 'ORBIT ESTABLISHED') return state;
-    if (base.column > 84) state = await game.hold('ArrowRight', 1);
-    else if (base.column < 76) state = await game.hold('ArrowLeft', 1);
-    else if (base.row > 44) state = await game.hold('ArrowUp', 1);
-    else if (base.row < 34) state = await game.hold('ArrowDown', 1);
-    else state = await game.step(1);
+  for (let tries = 0; tries < 80 && state.message !== 'ORBIT ESTABLISHED'; tries++) {
+    state = await centreStarbase(game, state.objects[CENTER]);
   }
   return state;
 }
@@ -61,13 +68,19 @@ export async function run(game) {
     game.cannotCheck(REST.slice(2), REST[1]);
     return;
   }
+  const underway = await game.until(s => s.objects[VESSEL].kind === 'transfer vessel' && s.objects[VESSEL].z < 2000, 600);
+  const vessel = underway?.objects[VESSEL];
+  await game.screenshot('vessel');
+  const { drawn, moved } = vessel ? await lookAtVessel(game, vessel) : {};
+  game.expect(REST[2], drawn >= 4 && moved >= 4, { vessel, drawn, moved });
+
   const full = await game.until(s => s.message === 'TRANSFER COMPLETE', 1500);
   await game.screenshot('transfer');
-  if (game.expect(REST[2], full !== null)) {
-    game.expect(REST[3], isAbout(full.energy, 9999, 1), full.energy);
-    game.expect(REST[4], full.damage.every(d => d === 0), full.damage);
+  if (game.expect(REST[3], full !== null)) {
+    game.expect(REST[4], isAbout(full.energy, 9999, 1), full.energy);
+    game.expect(REST[5], full.damage.every(d => d === 0), full.damage);
   } else {
-    game.cannotCheck(REST.slice(3, 5), REST[2]);
+    game.cannotCheck(REST.slice(4, 6), REST[3]);
   }
 
   // Dock again and leave half way
@@ -75,11 +88,11 @@ export async function run(game) {
   await game.step(30);
   await arriveBeside(game);
   if ((await approach(game))?.message !== 'ORBIT ESTABLISHED') {
-    game.cannotCheck(REST[5], 'the second docking did not establish an orbit');
+    game.cannotCheck(REST[6], 'the second docking did not establish an orbit');
     return;
   }
   await game.step(120);
   await game.press('9');
   const left = await game.until(s => s.message === 'DOCKING ABORTED', 60);
-  game.expect(REST[5], left !== null && left.energy < 9000, left?.energy);
+  game.expect(REST[6], left !== null && left.energy < 9000, left?.energy);
 }
