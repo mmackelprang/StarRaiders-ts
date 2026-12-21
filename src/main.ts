@@ -13,10 +13,10 @@ import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
 import { GamepadInput } from './input/GamepadInput';
 import { GameCommand, ViewMode, MissionLevel } from './types';
-import { VELOCITYTAB, DRAINRATETAB } from './data/VelocityTables';
 import { seedRandom } from './math/FixedPoint';
 import { fireTorpedo } from './game/Combat';
-import { engageHyperwarp, abortHyperwarp, selectWarp } from './game/Hyperwarp';
+import { setSpeed, toggleShields } from './game/Controls';
+import { engageHyperwarp, selectWarp } from './game/Hyperwarp';
 import { endMission, updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
 import { PFCOLORTAB } from './data/ColorTables';
@@ -176,12 +176,9 @@ function processCommands(): void {
     case GameCommand.Speed6:
     case GameCommand.Speed7:
     case GameCommand.Speed8:
-    case GameCommand.Speed9: {
-      const speedKey = input.command - GameCommand.Speed0;
-      state.newVelocity = VELOCITYTAB[speedKey];
-      state.drainEngines = DRAINRATETAB[speedKey];
+    case GameCommand.Speed9:
+      setSpeed(state, input.command - GameCommand.Speed0);
       break;
-    }
     case GameCommand.FrontView:
       state.viewMode = ViewMode.Front;
       state.initStars();
@@ -205,15 +202,7 @@ function processCommands(): void {
       state.newTitlePhrase = 0xF3; // "GALACTIC CHART"
       break;
     case GameCommand.Shields:
-      if (state.drainShields === 0) {
-        state.drainShields = 8;
-        state.shieldsColor = 0xA0;
-        state.newTitlePhrase = 0x07; // "SHIELDS ON"
-      } else {
-        state.drainShields = 0;
-        state.shieldsColor = 0;
-        state.newTitlePhrase = 0x09; // "SHIELDS OFF"
-      }
+      toggleShields(state);
       break;
     case GameCommand.Computer:
       if (state.drainAttComp === 0) {
@@ -248,13 +237,7 @@ function controlShip(): void {
   if (state.isGameOver) return; // Aborted
 
   // Fire torpedo on trigger press (edge-triggered)
-  if (input.trigger && state.oldTrig0 === 1) {
-    if (state.warpState !== 0) {
-      abortHyperwarp(state);
-    } else {
-      fireTorpedo(state);
-    }
-  }
+  if (input.trigger && state.oldTrig0 === 1) fireTorpedo(state);
   state.oldTrig0 = input.trigger ? 0 : 1;
 
   // Move warp marker on Galactic Chart, or rotate star field

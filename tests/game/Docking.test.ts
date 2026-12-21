@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
 import { spawnStarbase, updateDocking } from '../../src/game/Docking';
-import { processHit } from '../../src/game/Combat';
+import { isEmptyTarget, processHit } from '../../src/game/Combat';
 import { abortHyperwarp, engageHyperwarp } from '../../src/game/Hyperwarp';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { seedRandom } from '../../src/math/FixedPoint';
@@ -79,7 +79,7 @@ describe('starbase sector (asm lines 4839-4873)', () => {
     expect(state.hitBadness).toBe(0);
   });
 
-  it('is left behind in hyperspace', () => {
+  it('is left behind on arrival in another sector', () => {
     atStarbase();
     tick(2);
     expect(state.dockState).toBe(DockState.OrbitEstablished);
@@ -87,11 +87,24 @@ describe('starbase sector (asm lines 4839-4873)', () => {
     state.velocityLo = 254;
     loop.tick();
     expect(state.warpState).toBe(0xFF);
-    expect(state.isStarbaseSector).toBe(false);
     expect(state.dockState).toBe(DockState.NotDocked);
-    for (const i of [0, 1, 2]) expect(state.obj.zHi[i]).toBe(0);
     arrive(0);
     expect(state.isStarbaseSector).toBe(false);
+    for (const i of [0, 1, 2]) expect(isEmptyTarget(state, i)).toBe(true);
+  });
+
+  it('is still there after hyperspace is aborted (asm line 4843)', () => {
+    atStarbase();
+    engageHyperwarp(state);
+    state.velocityLo = 254;
+    tick(5);
+    expect(state.warpState).toBe(0xFF);
+    abortHyperwarp(state);
+    tick(600);
+    expect(state.isStarbaseSector).toBe(true);
+    expect(isEmptyTarget(state, BASE)).toBe(false);
+    expect(state.shapeType[BASE]).toBe(ShapeType.StarbaseCenter);
+    expect(state.galaxyMap[state.currentSector]).toBe(5);
   });
 
   it('stays when hyperwarp is aborted', () => {

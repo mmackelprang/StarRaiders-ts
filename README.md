@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (277 tests)
+npm test              # single run (305 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -120,8 +120,8 @@ Enemy hits can damage or destroy any of six subsystems:
 | Subsystem | Effect when damaged/destroyed |
 |-----------|------------------------------|
 | Photon Torpedoes | Can't fire (or single barrel only) |
-| Engines | Speed capped |
-| Shields | Forced off — next hit is fatal |
+| Engines | When destroyed: at most speed 5 |
+| Shields | When destroyed: no protection, even if switched on — next hit is fatal |
 | Attack Computer | Forced off, no targeting display |
 | Long-Range Scan | LRS view blank |
 | Sub-Space Radio | No starbase warnings |
@@ -137,7 +137,7 @@ From the Galactic Chart, move the arrival marker with the joystick and press **H
 3. **Hyperspace** — energy is consumed based on distance
 4. **Deceleration** — you arrive at the destination sector
 
-On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Press **Space** during warp to abort (costs 100 energy).
+On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Press any speed key (**0-9**) during warp to abort (costs 100 energy). You cannot fire during warp.
 
 ### Scoring and Rank
 

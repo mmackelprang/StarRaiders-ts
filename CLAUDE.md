@@ -11,7 +11,7 @@ TypeScript port of Star Raiders (Atari, 1979) — a faithful line-by-line transl
 ```bash
 npm run dev          # Vite dev server on localhost:3000
 npm run build        # Type-check (tsc) then bundle to dist/
-npm test             # Single run, 277 tests (vitest run)
+npm test             # Single run, 305 tests (vitest run)
 npm run test:watch   # Watch mode (vitest)
 ```
 
@@ -29,7 +29,7 @@ Run a single test file: `npx vitest run tests/math/FixedPoint.test.ts`
 - **`math/`** — Integer-only arithmetic: `PositionVector` (3-byte coordinates), `Rotation` (Minsky/HAKMEM-149), `Projection` (8-iteration binary division), `FixedPoint` (helpers + 8-bit LFSR RNG)
 - **`data/`** — ~14 read-only lookup tables extracted verbatim from the disassembled ROM. Comments cite assembly line numbers.
 - **`display/`** — Pure renderers (read `GameState`, write to `ImageData`). Native resolution 160×128. Screen rows: 0-15 title bar, 16-111 playfield, 112-127 control panel. CSS scales with `image-rendering: pixelated` and NTSC 12:7 pixel aspect ratio.
-- **`game/`** — Combat, Damage, Docking, GalaxyMap, Hyperwarp, Maneuver, Energy, Scoring, Mission (`endMission` is the only code that ends a mission)
+- **`game/`** — Combat, Damage, Docking, GalaxyMap, Controls, Hyperwarp, Maneuver, Energy, Scoring, Mission (`endMission` is the only code that ends a mission)
 - **`input/`** — `KeyboardInput` + `GamepadInput` both write to shared `InputState` struct
 - **`audio/`** — POKEY emulation via Web Audio API (4 channels: square wave oscillators + noise buffers)
 
