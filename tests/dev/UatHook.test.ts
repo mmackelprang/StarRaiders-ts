@@ -86,6 +86,9 @@ describe('snapshot', () => {
     });
     expect(s.objects[0]).toMatchObject({ kind: 'zylon fighter', x: -300, y: 20, z: 4000, active: true });
     expect(s.objects[1].active).toBe(false);
+    expect(s.nextBarrel).toBe('left');
+    state.barrelNr = 1;
+    expect(api.snapshot().nextBarrel).toBe('right');
     expect(JSON.parse(JSON.stringify(s))).toEqual(s);
   });
 

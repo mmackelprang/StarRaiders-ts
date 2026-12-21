@@ -7,8 +7,7 @@ const AT_REST = { newVelocity: 0, velocityLo: 0, velocityHi: 0, count256: 1 };
 
 /** A spot on the path of the next torpedo. It leaves 256 KM to the side of and below the centre */
 export const inSights = (state, z = 2048) => {
-  const isRightBarrel = state.objects[4].x > 0 ? false : state.objects[3].active;
-  return { x: isRightBarrel ? 256 : -256, y: -256, z };
+  return { x: state.nextBarrel === 'right' ? 256 : -256, y: -256, z };
 };
 
 const STILL = { vx: 0, vy: 0, vz: 0 };
@@ -93,7 +92,6 @@ export async function warpTo(game, sector) {
   return game.until(s => s.warp === 'off', 400);
 }
 
-/** Losing a few units while waiting is normal: life support, engines, shields */
 /**
  * Check that the outcome of the mission is written across the space view. Call it once the mission
  * is over, with a picture from before. Text changes far more of the picture than debris and stars do
@@ -106,4 +104,5 @@ export async function expectOutcomeShown(game, before) {
   game.expect('the outcome is shown on the screen', cells >= 400, `${cells} cells`);
 }
 
+/** Losing a few units while waiting is normal: life support, engines, shields */
 export const isAbout = (value, expected, tolerance = 2) => Math.abs(value - expected) <= tolerance;

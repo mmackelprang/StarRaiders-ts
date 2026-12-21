@@ -92,6 +92,8 @@ function takeSnapshot({ state: s, screen }: UatTarget) {
     kills: s.killCount,
     score: s.score,
     exploding: s.explLife > 0,
+    /** The side the next torpedo leaves from */
+    nextBarrel: s.barrelNr === 1 ? 'right' : 'left',
     sector: s.currentSector,
     /** 128 sectors: 0 empty, 1-4 Zylons, 5 starbase */
     chart,
