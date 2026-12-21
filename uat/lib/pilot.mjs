@@ -32,7 +32,8 @@ async function setSpeed(game, state, key) {
 }
 
 /**
- * Warp to a sector, keeping the target marker in the middle. `fidget` runs now and then on the way.
+ * Warp to a sector, keeping the target marker in the middle. `fidget` runs all the time on the way.
+ * The marker can only be steered in the front view, so after a change of view the ship may end up elsewhere.
  * Returns the state on arrival, or null if the warp did not take the ship there.
  */
 export async function warp(game, sector, { maxFrames, fidget = async () => {} }) {
@@ -41,9 +42,9 @@ export async function warp(game, sector, { maxFrames, fidget = async () => {} })
   let state = await game.press('h');
   const giveUp = game.frames + maxFrames;
   while (canFly(state) && state.warp !== 'off' && game.frames < giveUp) {
-    await fidget();
+    state = await fidget() ?? state;
     const marker = state.objects[3];
-    if (state.warp !== 'engaged' || marker.column < 0) state = await game.step(8);
+    if (state.warp !== 'engaged' || state.view !== 'front' || marker.column < 0) state = await game.step(8);
     else if (marker.column > 82) state = await game.hold('ArrowRight', 1);
     else if (marker.column < 78) state = await game.hold('ArrowLeft', 1);
     else if (marker.row > 49) state = await game.hold('ArrowUp', 1);

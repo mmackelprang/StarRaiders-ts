@@ -15,9 +15,10 @@ const KEYS = [
   'Enter',
 ];
 /** Keys that must not disturb a warp. Speed keys abort it, and Escape and P end or stop it */
-const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'a', 'l', 'g', 'x'];
+const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'x'];
+const OTHER_VIEWS = ['a', 'l', 'g'];
 /** Well below what any seed reached: less means that something keeps the game from being played */
-const AT_LEAST = { warps: 8, kills: 4, dockings: 1, missions: 2 };
+const AT_LEAST = { warps: 8, blindWarps: 2, kills: 4, dockings: 1, missions: 2 };
 
 /** A player who sometimes hits any key, and in between travels, fights and docks on purpose */
 export async function run(game) {
@@ -78,12 +79,21 @@ export async function run(game) {
     const starbase = nearestSector(state, c => c === 5);
     const sector = wantsStarbase && starbase !== undefined ? starbase : nearestSector(state, c => c >= 1 && c <= 4);
     log.push(`${game.frames} warp to ${sector}`);
+    // Every other trip looks elsewhere from some moment on until the arrival
+    let lookAway = trip % 2 === 1 ? null : Infinity;
+    let isAway = false;
     await warp(game, sector, {
       maxFrames: LONGEST_WARP + 100,
       fidget: async () => {
-        if (random(8) > 0) return;
-        await game.press(HARMLESS[random(HARMLESS.length)]);
-        await game.press('f');
+        lookAway ??= game.frames + random(250);
+        if (!isAway && game.frames >= lookAway) {
+          isAway = true;
+          return game.press(OTHER_VIEWS[(trip >> 1) % 3]);
+        }
+        if (random(8) > 0) return null;
+        if (isAway || random(2) === 0) return game.press(HARMLESS[random(HARMLESS.length)]);
+        await game.press(OTHER_VIEWS[random(3)]);
+        return game.press('f');
       },
     });
     await mash(random(150));

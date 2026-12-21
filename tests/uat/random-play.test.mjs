@@ -41,10 +41,11 @@ describe('the logbook of a session', () => {
     see({ ...playing, view: 'aft', kills: 2 }, 10);
     see({ ...playing, sector: 73, kills: 3 }, 10);
     see({ ...playing, sector: 73, kills: 3, docking: 1 }, 10);
+    see({ ...playing, sector: 74, view: 'scan' }, 10);
     see({ ...playing, screen: 'title' }, 10);
     see(playing, 10);
     expect(played).toEqual({
-      frames: 55, paused: 5, missions: 2, warps: 1, kills: 3, dockings: 1, views: { front: 30, aft: 10 },
+      frames: 65, paused: 5, missions: 2, warps: 2, blindWarps: 1, kills: 3, dockings: 1, views: { front: 30, aft: 10, scan: 10 },
     });
   });
 

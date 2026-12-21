@@ -52,7 +52,7 @@ export function createLogbook(first) {
   let previous = first;
   let warpFrames = 0;
   const problemsFound = new Map();
-  const played = { frames: 0, paused: 0, missions: 1, warps: 0, kills: 0, dockings: 0, views: {} };
+  const played = { frames: 0, paused: 0, missions: 1, warps: 0, blindWarps: 0, kills: 0, dockings: 0, views: {} };
 
   return {
     played,
@@ -66,7 +66,10 @@ export function createLogbook(first) {
           played.views[state.view] = (played.views[state.view] ?? 0) + frames;
           warpFrames = state.warp === 'off' ? 0 : warpFrames + frames;
         }
-        if (previous.screen === 'playing' && state.sector !== previous.sector) played.warps++;
+        if (previous.screen === 'playing' && state.sector !== previous.sector) {
+          played.warps++;
+          if (state.view !== 'front') played.blindWarps++;
+        }
         if (previous.docking !== 1 && state.docking === 1) played.dockings++;
       } else warpFrames = 0;
       if (previous.screen === 'title' && state.screen === 'playing') played.missions++;
