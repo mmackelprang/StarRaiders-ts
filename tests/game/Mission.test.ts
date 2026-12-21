@@ -128,6 +128,7 @@ describe('endMission (asm lines 7434-7493)', () => {
   it('still shows the explosion when our ship is destroyed during hyperwarp', () => {
     engageHyperwarp(state);
     for (const set of ['setX', 'setY', 'setZ'] as const) state[set](2, coordFromSigned(50));
+    state.zylonTorpedoLife = 62;
     loop.tick();
     expect(state.missionResult?.reason).toBe('destroyed');
     expect(state.maxSpaceObjIndex).toBe(48);

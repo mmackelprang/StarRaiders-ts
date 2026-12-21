@@ -146,5 +146,6 @@ function fireZylonTorpedo(state: GameState): void {
   state.obj.zVel[i] = isBehind ? 80 : NEG | 80;
 
   state.shapeType[i] = ShapeType.PhotonTorpedo;
+  state.zylonTorpedoLife = 62; // Game loops (asm line 5843)
   homeZylonTorpedo(state);
 }

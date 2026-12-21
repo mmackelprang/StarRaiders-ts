@@ -15,6 +15,7 @@ import {
   NUMSPCOBJ_ALL,
 } from '../constants';
 import { ShapeType, ViewMode, HitBadness } from '../types';
+import { coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
 import { applyDamage } from './Damage';
 import { subtractEnergy } from './Energy';
@@ -37,7 +38,7 @@ const HIT_PIXEL_PROXIMITY = 8;
  * @returns true if a torpedo was launched
  */
 export function fireTorpedo(state: GameState): boolean {
-  if (state.isGameOver) return false;
+  if (state.isGameOver || state.warpState !== 0) return false; // asm lines 6503-6504
 
   // Check if photon torpedoes subsystem is destroyed
   if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
@@ -106,8 +107,8 @@ export function viewRangeHi(state: GameState, i: number): number {
 }
 
 /**
- * Update torpedo lifetimes and handle expiry.
- * Called each frame.
+ * Update lifetimes of our torpedoes and the Zylon torpedo, and handle expiry.
+ * Called each frame. Asm reference: lines 8829-8840.
  */
 export function updateTorpedoes(state: GameState): void {
   for (let t = 0; t < 2; t++) {
@@ -120,6 +121,10 @@ export function updateTorpedoes(state: GameState): void {
         state.pixelRow[objIdx] = -1;
       }
     }
+  }
+  if (state.zylonTorpedoLife > 0 && state.shapeType[2] === ShapeType.PhotonTorpedo) {
+    state.zylonTorpedoLife--;
+    if (state.zylonTorpedoLife === 0) removeTarget(state, 2);
   }
 }
 
@@ -202,6 +207,7 @@ export function removeTarget(state: GameState, i: number): void {
   state.obj.zLo[i] = 0;
   state.pixelColumn[i] = -1;
   state.pixelRow[i] = -1;
+  if (i === 2) state.zylonTorpedoLife = 0;
 }
 
 /**
@@ -273,13 +279,14 @@ export function updateExplosion(state: GameState): void {
 export function checkZylonHit(state: GameState): boolean {
   // PLAYER2 is the Zylon torpedo, except in a starbase sector (asm line 3909)
   if (state.isStarbaseSector) return false;
-  const zHi = state.obj.zHi[2];
-  const zLo = state.obj.zLo[2];
-  if (zHi === 0 && zLo === 0) return false; // Inactive
+  if (state.zylonTorpedoLife === 0) return false; // asm line 3912
 
-  // Hit if all coordinates are in -256..+255 KM, i.e. their high byte is $FF or $00
-  // (asm lines 3915-3928)
-  return [zHi, state.obj.xHi[2], state.obj.yHi[2]].every(hi => ((hi + 1) & 0xFF) < 2);
+  // The ROM tests only the high bytes for $FF or $00 (asm lines 3915-3928). Without the
+  // sign, a torpedo at the negative edge of space, -65536..-65281 KM, would count as a hit.
+  return [state.getX(2), state.getY(2), state.getZ(2)].every(coord => {
+    const km = coordToSigned(coord);
+    return km >= -256 && km < 256;
+  });
 }
 
 /**

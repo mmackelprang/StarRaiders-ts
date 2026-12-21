@@ -132,6 +132,7 @@ describe('Zylon torpedo', () => {
       [[0, -300, 10], false], [[0, 0, -200], true], [[0, 0, 256], false],
     ] as const) {
       place(state, 2, p[0], p[1], p[2]);
+      state.zylonTorpedoLife = 1;
       expect(checkZylonHit(state), p.join()).toBe(hit);
     }
   });

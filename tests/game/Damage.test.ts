@@ -70,6 +70,9 @@ describe('Damage', () => {
     it('detects hit when torpedo is close to player', () => {
       const state = new GameState();
       state.reset();
+      state.zylonTorpedoLife = 1;
+      state.obj.xSign[2] = POS_SIGN_POS;
+      state.obj.ySign[2] = POS_SIGN_POS;
       state.obj.zSign[2] = POS_SIGN_POS;
       state.obj.zHi[2] = 0; // Within 256 KM (asm lines 3915-3918)
       state.obj.zLo[2] = 0x50;
@@ -82,6 +85,7 @@ describe('Damage', () => {
     it('misses when torpedo is far away', () => {
       const state = new GameState();
       state.reset();
+      state.zylonTorpedoLife = 1;
       state.obj.zHi[2] = 0x20;
       state.obj.zLo[2] = 0x50;
       state.obj.xHi[2] = 0;

@@ -90,6 +90,8 @@ export class GameState {
   // === Torpedoes ===
   /** Lifetime of player torpedoes (index 0=PLAYER3, 1=PLAYER4), 0=inactive */
   torpedoLife: [number, number] = [0, 0];
+  /** Lifetime of the Zylon torpedo (PLAYER2), 0=inactive ($EB) */
+  zylonTorpedoLife = 0;
   /** Game loops the torpedo that last hit a target had been under way ($E2) */
   hitTorpedoAge = 0;
 
@@ -219,6 +221,8 @@ export class GameState {
     this.isTrackCompOn = false;
     this.drainShields = 0;
     this.drainAttComp = 0;
+    // As in the ROM, engines use no energy until a speed key is pressed: it clears
+    // this in asm lines 2877-2890 and then sets only the velocity (lines 2933-2934)
     this.drainEngines = 0;
     this.energyCount = 0;
     this.shieldsColor = 0;
@@ -242,6 +246,7 @@ export class GameState {
     this.pl3Hit = 0;
     this.pl4Hit = 0;
     this.torpedoLife = [0, 0];
+    this.zylonTorpedoLife = 0;
     this.hitTorpedoAge = 0;
     this.oldTrig0 = 1;
     this.isTracking = 0;
