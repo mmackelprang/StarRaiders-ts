@@ -14,7 +14,7 @@
  */
 
 import { GameState } from '../core/GameState';
-import { DockState, ShapeType, ViewMode } from '../types';
+import { BeepPattern, DockState, NoisePattern, ShapeType, ViewMode } from '../types';
 import { POS_SIGN_POS, NEG } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
@@ -160,6 +160,7 @@ function isInDockingRange(state: GameState): boolean {
 /** The whole starbase explodes, wherever it was hit */
 function destroyStarbase(state: GameState): void {
   initExplosion(state, CENTER);
+  state.soundQueue.push({ type: 'noise', pattern: NoisePattern.ShieldExplosion });
   for (let i = 0; i <= CENTER; i++) removeTarget(state, i);
   state.isStarbaseSector = false;
   state.dockState = DockState.NotDocked;
@@ -167,7 +168,8 @@ function destroyStarbase(state: GameState): void {
 
 /** Launch transfer vessel from starbase. */
 function launchTransferVessel(state: GameState): void {
-  // Wait for title to clear before launching
+  // Wait until "ORBIT ESTABLISHED" and "STANDBY" were shown (asm lines 6257-6261)
+  state.queuedTitlePhrase = 0;
   if (state.titleLifetime > 0) return;
 
   // Position behind starbase
@@ -198,4 +200,5 @@ function completeTransfer(state: GameState): void {
   state.obj.zVel[VESSEL] = 7;
 
   state.newTitlePhrase = 0x21; // "TRANSFER COMPLETE"
+  state.soundQueue.push({ type: 'beep', pattern: BeepPattern.Acknowledge });
 }

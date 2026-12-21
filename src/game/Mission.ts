@@ -46,6 +46,7 @@ export function endMission(state: GameState, reason: MissionEndReason): void {
   state.titlePhrase = 0xFF;
   state.newTitlePhrase = 0xFF;
   state.titleLifetime = 0;
+  state.queuedTitlePhrase = 0;
 
   if (state.warpState !== 0) {
     state.warpState = 0;

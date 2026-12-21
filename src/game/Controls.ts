@@ -6,6 +6,7 @@
 
 import { GameState } from '../core/GameState';
 import { DRAINRATETAB, VELOCITYTAB } from '../data/VelocityTables';
+import { randomByte } from '../math/FixedPoint';
 import { SubSystem } from '../types';
 import { abortHyperwarp } from './Hyperwarp';
 
@@ -46,6 +47,17 @@ export function toggleShields(state: GameState): void {
     state.newTitlePhrase = 0x09; // "SHIELDS OFF"
   }
   updateShieldsColor(state);
+}
+
+/**
+ * Every 4 game loops damaged shields fail with a probability of 22%, until the next
+ * try (asm lines 8803-8825).
+ */
+export function flickerShields(state: GameState): void {
+  if ((state.count8 & 3) !== 0) return;
+  updateShieldsColor(state);
+  const isDamaged = state.subsystemDamage[SubSystem.Shields] === 1;
+  if (state.shieldsColor !== 0 && isDamaged && randomByte() >= 200) state.shieldsColor = 0;
 }
 
 /** Shields protect our ship while their color is not black */

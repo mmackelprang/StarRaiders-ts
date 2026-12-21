@@ -75,12 +75,20 @@ describe('input devices', () => {
   it('gives one command for a key that is held down', () => {
     const { send, poll } = keyboard();
     send('keydown', 'KeyS');
-    expect(poll().command).toBe(GameCommand.Shields);
+    expect(poll().commands).toEqual([GameCommand.Shields]);
     send('keydown', 'KeyS', true);
-    expect(poll().command).toBe(GameCommand.None);
+    expect(poll().commands).toEqual([]);
     send('keyup', 'KeyS');
     send('keydown', 'KeyS');
-    expect(poll().command).toBe(GameCommand.Shields);
+    expect(poll().commands).toEqual([GameCommand.Shields]);
+  });
+
+  it('gives every command key pressed within one frame, in order', () => {
+    const { send, poll } = keyboard();
+    send('keydown', 'KeyS');
+    send('keydown', 'KeyC');
+    expect(poll().commands).toEqual([GameCommand.Shields, GameCommand.Computer]);
+    expect(poll().commands).toEqual([]);
   });
 
   it('releases all keys when the window loses focus', () => {
