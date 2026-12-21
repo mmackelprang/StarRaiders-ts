@@ -6,6 +6,7 @@ import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { spawnZylons, maneuverZylons } from '../../src/game/Maneuver';
 import { engageHyperwarp, updateHyperwarp } from '../../src/game/Hyperwarp';
 import { checkZylonHit } from '../../src/game/Combat';
+import { spawnStarbase } from '../../src/game/Docking';
 import { PF_WIDTH, PF_HEIGHT, NEG } from '../../src/constants';
 import { seedRandom } from '../../src/math/FixedPoint';
 
@@ -220,8 +221,9 @@ describe('hyperwarp at original speed', () => {
 describe('docking', () => {
   it('completes the transfer at the vessel\'s real speed', () => {
     const { state, loop } = newGame();
-    state.isStarbaseSector = true;
-    state.dockState = DockState.OrbitEstablished;
+    state.galaxyMap[state.currentSector] = 5;
+    spawnStarbase(state);
+    place(state, 2, 0, 10, 300);
     state.energyHi = 0x10;
     for (let f = 0; f < 700; f++) loop.tick();
     expect(state.dockState).toBe(DockState.TransferComplete);

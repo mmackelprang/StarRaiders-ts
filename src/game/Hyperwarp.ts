@@ -17,7 +17,9 @@ import { VEERMASKTAB, VICINITYMASKTAB, WARPSTARXTAB, WARPSTARYTAB } from '../dat
 import { NUMSPCOBJ_ALL, POS_SIGN_POS } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
-import { ViewMode, ShapeType } from '../types';
+import { DockState, ViewMode, ShapeType } from '../types';
+import { removeTarget } from './Combat';
+import { spawnStarbase } from './Docking';
 import { spawnZylons } from './Maneuver';
 
 /** Engage hyperwarp from Galactic Chart (keyboard 'H'). */
@@ -93,11 +95,10 @@ export function updateHyperwarp(state: GameState): void {
     state.warpState = 0xFF;
     state.velocityHi = 1;
     calcWarp(state);
-    // Leave the old sector's Zylon ships and torpedo behind (asm lines 4969-4972)
-    for (let i = 0; i < 3; i++) {
-      state.obj.zHi[i] = 0;
-      state.obj.zLo[i] = 0;
-    }
+    // Leave the old sector's Zylon ships, torpedo or starbase behind (asm lines 4969-4975)
+    for (let i = 0; i < 3; i++) removeTarget(state, i);
+    state.isStarbaseSector = false;
+    clearVessel(state);
     state.newTitlePhrase = 0x13; // "HYPERSPACE"
     // Expand object count for trail objects
     state.maxSpaceObjIndex = NUMSPCOBJ_ALL - 1;
@@ -224,7 +225,7 @@ function completeWarp(state: GameState): void {
   // Check sector contents
   const sectorVal = state.galaxyMap[state.currentSector];
   if (sectorVal === 5) {
-    state.isStarbaseSector = true;
+    spawnStarbase(state);
   } else if (sectorVal > 0 && sectorVal <= 4) {
     // Zylon sector — spawn enemies and red alert
     spawnZylons(state);
@@ -243,6 +244,14 @@ function endWarp(state: GameState): void {
   // Remove the Hyperwarp Target Marker (asm lines 4964, 4973)
   state.shapeType[3] = ShapeType.PhotonTorpedo;
   state.torpedoLife[0] = 0;
+  clearVessel(state);
+}
+
+/** Remove the transfer vessel, or torpedo 1, and stop docking (asm lines 4974-4975) */
+function clearVessel(state: GameState): void {
+  state.shapeType[4] = ShapeType.PhotonTorpedo;
+  state.torpedoLife[1] = 0;
+  state.dockState = DockState.NotDocked;
 }
 
 /** Subtract BCD energy (decimal amount). */

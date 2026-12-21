@@ -21,7 +21,7 @@ import {
   checkZylonHit, processPlayerHit,
   isTorpedoInFlight, isEmptyTarget,
 } from '../game/Combat';
-import { updateDocking } from '../game/Docking';
+import { placeStarbaseWings, updateDocking } from '../game/Docking';
 import { maneuverZylons } from '../game/Maneuver';
 import { updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
@@ -62,6 +62,7 @@ export class GameLoop {
 
     // Phase 10: Project all visible objects to screen coordinates
     this.projectAllObjects();
+    placeStarbaseWings(s);
 
     // Phase 10b: Replace stars that left the view
     this.recycleStars();

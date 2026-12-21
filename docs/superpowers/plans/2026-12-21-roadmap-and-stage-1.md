@@ -74,10 +74,10 @@ block play; otherwise they are logged as GitHub issues.
 
 **Interfaces:** Produces: `spawnStarbase(state): void` in `Docking.ts`. Slot 2 is the starbase centre; slots 0 and 1 are the wings and follow slot 2 on screen (asm 3701-3717).
 
-- [ ] Write failing tests, following DOCKING (asm 6160-6330): arriving at a starbase sector shows a three-part starbase; leaving clears `isStarbaseSector` and `dockState`; docking needs slot 2 centred, z below $0200, in the upper half, and speed 0; breaking the conditions mid-transfer gives DOCKING ABORTED; the starbase is never closer than 32 KM; the transfer refills energy to 9999 and repairs all six subsystems, then the vessel flies back; Zylons neither spawn nor fire in the sector.
-- [ ] Convert the ROM's screen ranges (columns 120-135, rows 104-119 in player/missile pixels) to the port's playfield pixels, and state the conversion in a comment.
-- [ ] Update existing docking tests that put the starbase in slot 1.
-- [ ] Implement, run all tests, commit.
+- [x] Write failing tests, following DOCKING (asm 6160-6330): arriving at a starbase sector shows a three-part starbase; leaving clears `isStarbaseSector` and `dockState`; docking needs slot 2 centred, z below $0200, in the upper half, and speed 0; breaking the conditions mid-transfer gives DOCKING ABORTED; the starbase is never closer than 32 KM; the transfer refills energy to 9999 and repairs all six subsystems, then the vessel flies back; Zylons neither spawn nor fire in the sector.
+- [x] Convert the ROM's screen ranges (columns 120-135, rows 104-119 in player/missile pixels) to the port's playfield pixels, and state the conversion in a comment.
+- [x] Update existing docking tests that put the starbase in slot 1.
+- [x] Implement, run all tests, commit.
 
 ### Task 4: Ending a mission
 

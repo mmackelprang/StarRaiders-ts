@@ -264,7 +264,8 @@ export function updateExplosion(state: GameState): void {
  * z-coordinate is near 0 and x/y are within ±256 KM.
  */
 export function checkZylonHit(state: GameState): boolean {
-  // PLAYER2 is the Zylon torpedo
+  // PLAYER2 is the Zylon torpedo, except in a starbase sector (asm line 3909)
+  if (state.isStarbaseSector) return false;
   const zHi = state.obj.zHi[2];
   const zLo = state.obj.zLo[2];
   if (zHi === 0 && zLo === 0) return false; // Inactive
