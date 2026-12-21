@@ -3,6 +3,7 @@ import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
 import { CompositeRenderer } from '../../src/display/CompositeRenderer';
 import { loadGraphicsMode, saveGraphicsMode } from '../../src/display/GraphicsMode';
+import { DisplayOptions } from '../../src/display/DisplayOptions';
 import { ModernRenderer } from '../../src/display/modern/ModernRenderer';
 import { Motion } from '../../src/display/modern/Motion';
 import { Renderer } from '../../src/display/Renderer';
@@ -11,6 +12,7 @@ import { fireTorpedo } from '../../src/game/Combat';
 import { setSpeed } from '../../src/game/Controls';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { InputState } from '../../src/input/InputState';
+import { helpGroups } from '../../src/input/KeyBindings';
 import { KeyboardInput } from '../../src/input/KeyboardInput';
 import { seedRandom, randomByte } from '../../src/math/FixedPoint';
 import { GameCommand, ViewMode } from '../../src/types';
@@ -48,19 +50,30 @@ describe('saved graphics mode', () => {
   });
 });
 
-it('the V key asks for the other graphics mode once per press', () => {
-  const listeners = new Map<string, (e: unknown) => void>();
-  const target = { addEventListener: (type: string, listener: (e: unknown) => void) => listeners.set(type, listener) };
-  vi.stubGlobal('window', target);
-  vi.stubGlobal('document', target);
-  const keyboard = new KeyboardInput();
-  const input = new InputState();
-  listeners.get('keydown')!({ code: 'KeyV', repeat: false, preventDefault() {} });
-  keyboard.poll(input);
-  expect(input.command).toBe(GameCommand.ToggleGraphics);
-  input.resetFrame();
-  keyboard.poll(input);
-  expect(input.command).toBe(GameCommand.None);
+describe('the V key', () => {
+  function press(...events: object[]): GameCommand[] {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    const keyboard = new KeyboardInput();
+    for (const e of events) target.dispatchEvent(Object.assign(new Event('keydown'), { repeat: false }, e));
+    const input = new InputState();
+    keyboard.poll(input);
+    return [...input.commands];
+  }
+
+  it('does not swallow another key of the same step, and leaves Ctrl+V to the browser', () => {
+    expect(press({ code: 'KeyV' })).toEqual([GameCommand.ToggleGraphics]);
+    expect(press({ code: 'KeyS' }, { code: 'KeyV' }, { code: 'KeyH' }))
+      .toEqual([GameCommand.Shields, GameCommand.ToggleGraphics, GameCommand.Hyperwarp]);
+    expect(press({ code: 'KeyV', ctrlKey: true })).toEqual([]);
+    expect(press({ code: 'KeyV', repeat: true })).toEqual([]);
+  });
+
+  it('is in the help of every screen', () => {
+    for (const screen of ['title', 'mission', 'end'] as const) {
+      expect(helpGroups(screen, false).flatMap(g => g.lines)).toContainEqual({ keyLabel: 'V', action: 'GRAPHICS' });
+    }
+  });
 });
 
 describe('drawing', () => {
@@ -78,7 +91,7 @@ describe('drawing', () => {
     const state = new GameState();
     const loop = new GameLoop(state);
     const motion = new Motion();
-    const classic = new CompositeRenderer(screen);
+    const classic = new CompositeRenderer(screen, new DisplayOptions());
     const renderers: Record<string, Renderer> = { classic, modern: new ModernRenderer(screen, classic, motion) };
     state.galaxyMap[state.currentSector] = 3;
     motion.capture(state);

@@ -34,7 +34,7 @@ export class ModernRenderer implements Renderer {
     const scaleX = pageCtx.canvas.width / (PF_WIDTH * PIXEL_ASPECT);
     const scaleY = pageCtx.canvas.height / SCREEN_HEIGHT;
     pageCtx.setTransform(scaleX, 0, 0, scaleY, 0, PF_Y_OFFSET * scaleY);
-    this.spaceView.draw(pageCtx, state, alpha);
+    this.spaceView.draw(pageCtx, state, alpha, this.classic.signals(state));
     this.classic.renderAroundSpaceView(state);
   }
 

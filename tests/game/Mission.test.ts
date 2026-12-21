@@ -164,8 +164,7 @@ describe('a new game after a finished one', () => {
     updateEndScreen(state, true);
     tick(10);
     seedRandom(9);
-    state.reset();
-    state.missionLevel = MissionLevel.Novice;
+    state.reset(MissionLevel.Novice);
     expect(state.missionResult).toBeNull();
     expect(state).toEqual(start());
   });

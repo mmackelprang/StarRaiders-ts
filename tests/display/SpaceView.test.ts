@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PF_WIDTH, SCREEN_HEIGHT } from '../../src/constants';
 import { GameState } from '../../src/core/GameState';
 import { CompositeRenderer } from '../../src/display/CompositeRenderer';
+import { PFCOLORTAB } from '../../src/data/ColorTables';
+import { atariColorToRGB } from '../../src/display/AtariPalette';
+import { DisplayOptions } from '../../src/display/DisplayOptions';
 import { ModernRenderer } from '../../src/display/modern/ModernRenderer';
 import { Motion } from '../../src/display/modern/Motion';
 import { shapeColumns } from '../../src/display/modern/Shapes';
@@ -9,7 +12,7 @@ import { ScreenGeometry } from '../../src/display/ScreenGeometry';
 import { initExplosion } from '../../src/game/Combat';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { coordFromSigned } from '../../src/math/PositionVector';
-import { ShapeType, ViewMode } from '../../src/types';
+import { HitBadness, ShapeType, ViewMode } from '../../src/types';
 import { RecordingCanvas, stubPage } from '../helpers/RecordingCanvas';
 
 /** Canvas pixels per scan line and per column: the canvas is 1280x1045 */
@@ -30,7 +33,7 @@ beforeEach(() => {
   state = new GameState();
   for (let i = 5; i < 17; i++) put(i, 0, 0, -1000); // No stars in front of us
   motion = new Motion();
-  renderer = new ModernRenderer(screen, new CompositeRenderer(screen), motion);
+  renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion);
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -178,7 +181,7 @@ it('covers the whole space view and leaves the bars to the classic picture', () 
     vi.unstubAllGlobals();
     ({ page, created } = stubPage({ innerWidth, innerHeight, devicePixelRatio }));
     screen = new ScreenGeometry(page as unknown as HTMLCanvasElement);
-    renderer = new ModernRenderer(screen, new CompositeRenderer(screen), motion);
+    renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion);
     page.context.marks = [];
     renderer.render(state, 1);
 
@@ -196,5 +199,62 @@ it('covers the whole space view and leaves the bars to the classic picture', () 
       const isBar = line < 16 || line >= 208;
       for (let column = 0; column < PF_WIDTH; column++) expect(pixels[(line * PF_WIDTH + column) * 4 + 3]).toBe(isBar ? 255 : 0);
     }
+  }
+});
+
+describe('full-screen signals', () => {
+  const background = () => {
+    page.context.marks = [];
+    renderer.render(state, 1);
+    const { style } = page.context.marks[0];
+    return /rgba\((\d+),(\d+),(\d+),1\)/.exec(String(style))!.slice(1).map(Number);
+  };
+
+  it('fade in within a sixth of a second to the classic colour', () => {
+    for (let n = 0; n < 20; n++) { step(); background(); }
+    state.shieldsColor = 0xA0;
+    const colors = Array.from({ length: 15 }, () => { step(); return background(); });
+    expect(colors[14]).toEqual(atariColorToRGB(0xA0));
+    const changes = colors.slice(1).map((c, i) => Math.max(...c.map((v, axis) => Math.abs(v - colors[i][axis]))));
+    expect(Math.max(...changes)).toBeLessThanOrEqual(Math.ceil(Math.max(...atariColorToRGB(0xA0)) / 10) + 1);
+  });
+
+  it('flash at most three times a second, also while the player switches graphics', () => {
+    const classicShown = () => { classic.render(state); return buffer().pixel(159, 100); };
+    const buffer = () => created.map(c => c.context).find(c => c.pixels.length > 0)!;
+    const classic = new CompositeRenderer(screen, new DisplayOptions());
+    renderer = new ModernRenderer(screen, classic, motion);
+    const light: number[] = [];
+    for (let f = 0; f < 1500; f++) {
+      if (f % 300 === 0) state.redAlertLife = 255;
+      state.hitBadness = f % 40 < 17 ? HitBadness.ShieldsHit : HitBadness.NoHit;
+      state.shieldsColor = f % 8 < 4 ? 0xA0 : 0;
+      if (state.redAlertLife > 0) state.redAlertLife--;
+      step();
+      light.push((f % 14 < 7 ? background() : classicShown()).reduce((a, b) => a + b));
+    }
+    // Turning points of the brightness: a flash is one up and one down. Rounding within a fade is none
+    const turns: number[] = [];
+    let [direction, extreme] = [0, light[0]];
+    light.forEach((l, f) => {
+      const change = l - extreme;
+      if (Math.sign(change) === direction) extreme = l;
+      else if (Math.abs(change) > 6) { turns.push(f); direction = Math.sign(change); extreme = l; }
+    });
+    expect(turns.length).toBeGreaterThan(10);
+    for (const start of turns) expect(turns.filter(f => f >= start && f < start + 60).length).toBeLessThanOrEqual(6);
+  });
+
+  it('colour the nearest stars during a red alert', () => {
+    put(5, 100, 0, 200);
+    state.redAlertLife = 0x1F;
+    for (let n = 0; n < 15; n++) { step(); drawn(); }
+    expect(String(drawn().find(m => m.kind === 'dot')!.style)).toBe(`rgba(${near(0x4F, 200)},1)`);
+  });
+
+  /** Mix of the near and the middle star colour */
+  function near(color: number, distance: number): string {
+    const [a, b] = [atariColorToRGB(color), atariColorToRGB(PFCOLORTAB[1])];
+    return a.map((c, i) => Math.round(c + (b[i] - c) * distance / 0x800)).join();
   }
 });

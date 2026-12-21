@@ -1,4 +1,6 @@
 import { vi } from 'vitest';
+import { PF_WIDTH } from '../../src/constants';
+import { ScreenGeometry } from '../../src/display/ScreenGeometry';
 
 type Matrix = [sx: number, sy: number, x: number, y: number];
 
@@ -49,6 +51,11 @@ export class RecordingContext {
   arc(x: number, y: number, radius: number): void { check('arc', [x, y, radius]); if (radius < 0) throw new Error('arc: negative radius'); this.arcs.push([x, y, radius]); }
   moveTo(x: number, y: number): void { check('moveTo', [x, y]); this.points.push([x, y]); }
   lineTo(x: number, y: number): void { check('lineTo', [x, y]); }
+  /** RGB in the 160x224 buffer */
+  pixel(column: number, line: number): number[] {
+    const i = (line * PF_WIDTH + column) * 4;
+    return Array.from(this.pixels.slice(i, i + 3));
+  }
   stroke(): void { for (const [x, y] of this.points) this.mark('line', x, y, 0, 0, this.strokeStyle); }
   fillRect(x: number, y: number, w: number, h: number): void { check('fillRect', [x, y, w, h]); this.mark('rect', x + w / 2, y + h / 2, w, h, this.fillStyle); }
   fill(path?: RecordingPath): void {
@@ -113,4 +120,11 @@ export function stubPage(size: { innerWidth: number; innerHeight: number; device
   vi.stubGlobal('document', doc);
   vi.stubGlobal('Path2D', RecordingPath);
   return { page, created, win, doc };
+}
+
+/** A screen that keeps the classic picture and shows it nowhere */
+export function fakeScreen() {
+  const ctx = recordingCanvas().context;
+  const screen = { ctx, showBuffer() {} } as unknown as ScreenGeometry;
+  return { screen, pixel: (column: number, line: number) => ctx.pixel(column, line) };
 }

@@ -15,16 +15,22 @@ import { PFCOLORTAB } from '../data/ColorTables';
 import { atariColorToRGB } from './AtariPalette';
 import { TITLE_PHRASES } from '../data/PhraseTable';
 import { PF_WIDTH, TITLE_HEIGHT } from '../constants';
+import { GameState } from '../core/GameState';
+
+/** What the title bar says now, '' for nothing */
+export function titleText(state: GameState): string {
+  return state.isPaused ? 'PAUSED' : TITLE_PHRASES[state.titlePhrase] ?? '';
+}
 
 export class TitleLineRenderer {
   /**
    * Render the title line into an ImageData buffer.
    *
-   * @param titlePhrase Current phrase ID (0xFF = no title)
+   * @param text Text to show, '' for none
    * @param imageData Target image buffer
    * @param yOffset Y offset in the image where the title starts (usually 0)
    */
-  renderToImageData(titlePhrase: number, imageData: ImageData, yOffset: number): void {
+  renderToImageData(text: string, imageData: ImageData, yOffset: number): void {
     const data = imageData.data;
     const imgWidth = imageData.width;
 
@@ -42,13 +48,6 @@ export class TitleLineRenderer {
         data[idx + 3] = 255;
       }
     }
-
-    // If no title to display, just show background
-    if (titlePhrase === 0xFF) return;
-
-    // Look up phrase text
-    const text = TITLE_PHRASES[titlePhrase];
-    if (!text) return;
 
     // Center text: 20 char slots, 8px each = 160px
     const maxChars = 20;

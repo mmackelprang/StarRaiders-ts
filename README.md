@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Open the URL shown in the terminal (typically `http://localhost:3000`). Press any key or click the window to initialize audio.
+Open the URL shown in the terminal (typically `http://localhost:3000`). Browsers allow sound only after a key press or click in the window.
 
 **Production build:**
 
@@ -38,21 +38,21 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (396 tests)
+npm test              # single run (570 tests)
 npm run test:watch    # watch mode
 ```
 
 ## Controls
 
+Press **?** or **F1** at any time, also on the title screen and while paused, to show the keys. The title screen lists all of them. The same key hides them. During a mission the keys stand at the top and bottom of the view, so you can go on fighting. Gamepad controls are listed once the browser has seen the gamepad: press one of its buttons.
+
 ### Flight
 
 | Key | Action |
 |-----|--------|
-| Arrow keys | Steer (joystick) |
+| Arrow keys, or I J K N | Steer (joystick) |
 | Space | Fire photon torpedoes |
 | 0-9 | Set speed (0 = stop, 9 = maximum) |
-| P | Pause / unpause |
-| V | Classic or modern graphics (works everywhere, and is remembered) |
 
 ### Views
 
@@ -71,11 +71,20 @@ npm run test:watch    # watch mode
 | C | Toggle attack computer (targeting display) |
 | T | Toggle tracking computer (auto-target follow) |
 | H | Engage hyperwarp (from Galactic Chart) |
+
+### Game
+
+| Key | Action |
+|-----|--------|
+| Enter or Space | Start the mission (title screen) |
+| P | Pause / unpause. The title line shows PAUSED |
 | Escape | Abort mission |
+| ? or F1 | Show / hide the help |
+| V | Classic or modern graphics (works everywhere, and is remembered) |
 
 ### Gamepad
 
-The game also supports standard gamepads. The left stick or d-pad steers, and the primary face button fires.
+The game also supports standard gamepads. The left stick or d-pad steers, and the A or B button fires.
 
 ## How to Play
 
@@ -93,15 +102,15 @@ Press **G** to view the strategic map. The chart is a 16x8 grid of sectors. Each
 
 Use the joystick (arrow keys) to move the hyperwarp destination marker, then press **H** to engage hyperwarp. The further you warp, the more energy it costs.
 
-Zylons will gradually advance toward your starbases. If they fully surround one, the starbase is destroyed.
+Zylons will gradually advance toward your starbases. When they occupy the sectors to the north, east, south and west of one, the title line warns STARBASE SURROUNDED. Destroy one of the four units before they move again, or the starbase is lost.
 
 ### Combat
 
-When you enter a sector with Zylons, you'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
+When you enter a sector with Zylons, the title line shows RED ALERT and the background flashes. You'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
 
 Turn on the **attack computer** (C) to see a targeting display with range and bearing information. The **tracking computer** (T) will automatically keep tracked targets in view.
 
-Zylons fire back. If your shields are up (S), a torpedo hit will flash your screen and may damage a subsystem. If shields are down, a direct hit destroys your ship.
+Zylons fire back. While your shields are up (S), space is tinted. A torpedo hit then flashes your screen once and may damage a subsystem, which the title line reports. If shields are down, a direct hit destroys your ship.
 
 ### Energy Management
 
@@ -121,11 +130,11 @@ Enemy hits can damage or destroy any of six subsystems:
 | Subsystem | Effect when damaged/destroyed |
 |-----------|------------------------------|
 | Photon Torpedoes | Can't fire (or single barrel only) |
-| Engines | When destroyed: at most speed 5 |
-| Shields | When destroyed: no protection, even if switched on — next hit is fatal |
+| Engines | Speed drops at random. When destroyed: also at most speed 5 |
+| Shields | When damaged: fail for short moments. When destroyed: no protection, even if switched on — next hit is fatal |
 | Attack Computer | Forced off, no targeting display |
 | Long-Range Scan | LRS view blank |
-| Sub-Space Radio | No starbase warnings |
+| Sub-Space Radio | When destroyed: no starbase warnings, and no extra time to save one |
 
 Dock at a starbase to repair everything.
 

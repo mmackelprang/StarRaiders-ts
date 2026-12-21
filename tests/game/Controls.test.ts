@@ -68,6 +68,7 @@ describe('speed keys', () => {
   it('leave a running hyperwarp alone when the engines are destroyed by a hit', () => {
     state.missionLevel = MissionLevel.Commander;
     engageHyperwarp(state);
+    state.zylonTorpedoLife = 60; // Enough to destroy (asm line 6794)
     for (let i = 0; i < 500; i++) applyDamage(state);
     expect(state.subsystemDamage[SubSystem.Engines]).toBe(2);
     expect(state.newVelocity).toBe(255);

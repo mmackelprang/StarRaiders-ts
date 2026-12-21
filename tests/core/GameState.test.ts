@@ -41,8 +41,7 @@ describe('GameState', () => {
       if (s.galaxyMap[i] === 5) starbases++;
     }
     expect(nonZero).toBeGreaterThan(10);
-    expect(starbases).toBeGreaterThanOrEqual(2);
-    expect(starbases).toBeLessThanOrEqual(3);
+    expect(starbases).toBe(3); // Novice
   });
 
   it('stars are initialized with positive z', () => {

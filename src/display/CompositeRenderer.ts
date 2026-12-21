@@ -15,7 +15,7 @@ import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
 import { PlayerRenderer } from './PlayerRenderer';
 import { ControlPanelRenderer } from './ControlPanelRenderer';
-import { TitleLineRenderer } from './TitleLineRenderer';
+import { TitleLineRenderer, titleText } from './TitleLineRenderer';
 import { GalacticChartRenderer } from './GalacticChartRenderer';
 import { LongRangeScanRenderer } from './LongRangeScanRenderer';
 import { GameState } from '../core/GameState';
@@ -25,6 +25,9 @@ import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
+import { FlashLimiter, SignalColors, signalColors } from './Signals';
+import { DisplayOptions } from './DisplayOptions';
+import { renderHelp } from './HelpRenderer';
 
 export class CompositeRenderer implements Renderer {
   private screen: ScreenGeometry;
@@ -34,9 +37,10 @@ export class CompositeRenderer implements Renderer {
   private titleRenderer: TitleLineRenderer;
   private gcRenderer: GalacticChartRenderer;
   private lrsRenderer: LongRangeScanRenderer;
+  private flashLimiter = new FlashLimiter();
   private imageData: ImageData;
 
-  constructor(screen: ScreenGeometry) {
+  constructor(screen: ScreenGeometry, private options: DisplayOptions) {
     this.screen = screen;
     this.playfield = new PlayfieldRenderer();
     this.playerRenderer = new PlayerRenderer();
@@ -52,12 +56,19 @@ export class CompositeRenderer implements Renderer {
     return this.panelRenderer;
   }
 
+  /** Full-screen signals for every renderer, so that switching between them cannot add flashes */
+  signals(state: GameState): SignalColors {
+    const { background, bright } = signalColors(state);
+    return { background: this.flashLimiter.apply(background, state), bright };
+  }
+
   /** Render a complete frame */
   render(state: GameState): void {
     const data = this.imageData.data;
 
     // --- Fill background regions ---
-    const [bgR, bgG, bgB] = atariColorToRGB(PFCOLORTAB[4]);      // Normal BG
+    const { background: spaceColor, bright } = this.signals(state);
+    const [bgR, bgG, bgB] = atariColorToRGB(spaceColor);         // Normal BG
     const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(PFCOLORTAB[9]); // DLI BG
 
     for (let row = 0; row < SCREEN_HEIGHT; row++) {
@@ -88,7 +99,7 @@ export class CompositeRenderer implements Renderer {
     } else if (state.viewMode === ViewMode.LongRangeScan) {
       // Long Range Scan: z-x plane map in playfield area
       const fgColor = atariColorToRGB(PFCOLORTAB[0]);  // PF0 for blips
-      const brightColor = atariColorToRGB(PFCOLORTAB[2]); // PF2 for starship
+      const brightColor = atariColorToRGB(bright); // PF2 for starship
       this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET, fgColor, brightColor);
 
       // Normal control panel with live values
@@ -97,6 +108,7 @@ export class CompositeRenderer implements Renderer {
 
     } else {
       // Front / Aft view: playfield stars + PLAYER sprites
+      this.playfield.setSignalColors(spaceColor, bright);
       this.playfield.clear();
       this.playfield.drawStars(state);
       this.playfield.renderToImageData(this.imageData, PF_Y_OFFSET);
@@ -112,8 +124,8 @@ export class CompositeRenderer implements Renderer {
   }
 
   /**
-   * Render only what surrounds or covers the front and aft space view: title bar, status bar
-   * and end screen text. The page shows through the rest.
+   * Render only what surrounds or covers the front and aft space view: title bar, status bar,
+   * end screen text and help. The page shows through the rest.
    */
   renderAroundSpaceView(state: GameState): void {
     this.imageData.data.fill(0);
@@ -130,8 +142,12 @@ export class CompositeRenderer implements Renderer {
       renderEndScreen(state.missionResult, canContinue, this.imageData, PF_Y_OFFSET);
     }
 
+    if (this.options.isHelpOpen) {
+      renderHelp(this.imageData, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
+    }
+
     // --- Render title line (always, rows 0-15) ---
-    this.titleRenderer.renderToImageData(state.titlePhrase, this.imageData, 0);
+    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0);
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);

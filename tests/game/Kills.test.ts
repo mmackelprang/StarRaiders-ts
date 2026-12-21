@@ -184,7 +184,7 @@ describe('start of a mission (asm lines 8515-8518 and 8576)', () => {
       seedRandom(seed);
       state.reset();
       expect(state.galaxyMap[START]).toBe(0);
-      expect(countZylons(state)).toBe(48);
+      expect(countZylons(state)).toBe(27); // Novice
     }
   });
 });
