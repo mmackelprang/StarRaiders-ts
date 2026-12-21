@@ -86,7 +86,6 @@ export const enum NoisePattern {
 
 /** Keyboard command actions — derived from KEYTAB, asm line 10508 */
 export const enum GameCommand {
-  None = -1,
   Speed0 = 0,
   Speed1 = 1,
   Speed2 = 2,

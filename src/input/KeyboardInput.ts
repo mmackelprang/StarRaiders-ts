@@ -38,7 +38,7 @@ const KEY_MAP: Record<string, GameCommand> = {
 
 export class KeyboardInput {
   private keysDown = new Set<string>();
-  private pendingCommand: GameCommand = GameCommand.None;
+  private pendingCommands: GameCommand[] = [];
   /** Space was pressed since the last poll, so that short taps are not lost */
   private pendingTrigger = false;
 
@@ -54,7 +54,7 @@ export class KeyboardInput {
     // Map to command (only on initial press)
     const cmd = KEY_MAP[e.code];
     if (cmd !== undefined) {
-      if (!e.repeat) this.pendingCommand = cmd;
+      if (!e.repeat) this.pendingCommands.push(cmd);
       e.preventDefault();
     }
 
@@ -88,11 +88,8 @@ export class KeyboardInput {
     input.trigger = this.keysDown.has('Space') || this.pendingTrigger;
     this.pendingTrigger = false;
 
-    // Command (consume pending)
-    if (this.pendingCommand !== GameCommand.None) {
-      input.command = this.pendingCommand;
-      this.pendingCommand = GameCommand.None;
-    }
+    input.commands = this.pendingCommands;
+    this.pendingCommands = [];
   }
 
   destroy(): void {

@@ -14,12 +14,12 @@ export class InputState {
   joystickY = 0;
   /** Trigger (fire button) pressed this frame */
   trigger = false;
-  /** Command from keyboard this frame */
-  command: GameCommand = GameCommand.None;
+  /** Commands of this frame, in the order in which their keys were pressed */
+  commands: GameCommand[] = [];
 
   /** Reset per-frame transient state */
   resetFrame(): void {
-    this.command = GameCommand.None;
+    this.commands = [];
     this.trigger = false;
   }
 }

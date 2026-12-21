@@ -14,7 +14,7 @@ import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
 import { PlayerRenderer } from './PlayerRenderer';
 import { ControlPanelRenderer } from './ControlPanelRenderer';
-import { TitleLineRenderer } from './TitleLineRenderer';
+import { TitleLineRenderer, titleText } from './TitleLineRenderer';
 import { GalacticChartRenderer } from './GalacticChartRenderer';
 import { LongRangeScanRenderer } from './LongRangeScanRenderer';
 import { GameState } from '../core/GameState';
@@ -114,7 +114,7 @@ export class CompositeRenderer {
     }
 
     // --- Render title line (always, rows 0-15) ---
-    this.titleRenderer.renderToImageData(state.titlePhrase, this.imageData, 0);
+    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0);
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);

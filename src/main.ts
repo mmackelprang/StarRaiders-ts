@@ -12,12 +12,10 @@ import { drawRomText } from './display/RomText';
 import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
 import { GamepadInput } from './input/GamepadInput';
-import { GameCommand, ViewMode, MissionLevel } from './types';
+import { MissionLevel } from './types';
 import { seedRandom } from './math/FixedPoint';
-import { fireTorpedo } from './game/Combat';
-import { setSpeed, toggleShields } from './game/Controls';
-import { engageHyperwarp, selectWarp } from './game/Hyperwarp';
-import { endMission, updateEndScreen } from './game/Mission';
+import { controlShip } from './game/Commands';
+import { updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
 import { PFCOLORTAB } from './data/ColorTables';
 import { atariColorToRGB } from './display/AtariPalette';
@@ -164,89 +162,6 @@ function returnToTitle(): void {
   appState = 'title';
 }
 
-// --- Process input commands ---
-function processCommands(): void {
-  switch (input.command) {
-    case GameCommand.Speed0:
-    case GameCommand.Speed1:
-    case GameCommand.Speed2:
-    case GameCommand.Speed3:
-    case GameCommand.Speed4:
-    case GameCommand.Speed5:
-    case GameCommand.Speed6:
-    case GameCommand.Speed7:
-    case GameCommand.Speed8:
-    case GameCommand.Speed9:
-      setSpeed(state, input.command - GameCommand.Speed0);
-      break;
-    case GameCommand.FrontView:
-      state.viewMode = ViewMode.Front;
-      state.initStars();
-      state.shipView = 0;
-      state.newTitlePhrase = 0xF0; // "FRONT VIEW"
-      break;
-    case GameCommand.AftView:
-      state.viewMode = ViewMode.Aft;
-      state.initStars();
-      state.shipView = 1;
-      state.newTitlePhrase = 0xF1; // "AFT VIEW"
-      break;
-    case GameCommand.LongRangeScanView:
-      state.viewMode = ViewMode.LongRangeScan;
-      state.initStars();
-      state.newTitlePhrase = 0xF2; // "LONG RANGE SCAN"
-      break;
-    case GameCommand.GalacticChartView:
-      state.viewMode = ViewMode.GalacticChart;
-      state.initStars();
-      state.newTitlePhrase = 0xF3; // "GALACTIC CHART"
-      break;
-    case GameCommand.Shields:
-      toggleShields(state);
-      break;
-    case GameCommand.Computer:
-      if (state.drainAttComp === 0) {
-        state.drainAttComp = 2;
-        state.newTitlePhrase = 0x01; // "ATTACK COMPUTER ON"
-      } else {
-        state.drainAttComp = 0;
-        state.newTitlePhrase = 0x04; // "ATTACK COMPUTER OFF"
-      }
-      break;
-    case GameCommand.Tracking:
-      state.isTrackCompOn = !state.isTrackCompOn;
-      state.newTitlePhrase = state.isTrackCompOn ? 0x0B : 0x0E;
-      break;
-    case GameCommand.Hyperwarp:
-      engageHyperwarp(state);
-      break;
-    case GameCommand.Pause:
-      state.isPaused = !state.isPaused;
-      break;
-    case GameCommand.AbortMission:
-      endMission(state, 'aborted');
-      break;
-    default:
-      break;
-  }
-}
-
-/** Apply commands, trigger and joystick to our ship */
-function controlShip(): void {
-  processCommands();
-  if (state.isGameOver) return; // Aborted
-
-  // Fire torpedo on trigger press (edge-triggered)
-  if (input.trigger && state.oldTrig0 === 1) fireTorpedo(state);
-  state.oldTrig0 = input.trigger ? 0 : 1;
-
-  // Move warp marker on Galactic Chart, or rotate star field
-  if (input.joystickX !== 0 || input.joystickY !== 0) {
-    selectWarp(state, input.joystickX, input.joystickY);
-    gameLoop.rotateField(input.joystickX, input.joystickY);
-  }
-}
-
 // --- Main frame callback ---
 function onFrame(): void {
   if (appState === 'title') {
@@ -266,7 +181,7 @@ function onFrame(): void {
       return;
     }
   } else {
-    controlShip();
+    controlShip(state, gameLoop, input);
   }
 
   // Run game logic
