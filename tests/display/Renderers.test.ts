@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { romCharBitmap } from '../../src/data/RomCharset';
 import { CHARSET } from '../../src/data/CharacterSet';
-import { PLSHAPOFFTAB, PLSHAPHEIGHTTAB, PLSHAPCOLORTAB, PLSHAPBRITTAB } from '../../src/data/ShapeMetadata';
+import { PLSHAPOFFTAB, PLSHAPCOLORTAB, PLSHAPBRITTAB, shapeLines } from '../../src/data/ShapeMetadata';
 import { PLSHAP1TAB, PLSHAP2TAB } from '../../src/data/ShapeTables';
 import { PANELTXTTAB } from '../../src/data/PanelLayout';
 import { TITLE_PHRASES } from '../../src/data/PhraseTable';
@@ -11,16 +11,16 @@ import { SCREEN_HEIGHT, PF_Y_OFFSET, PANEL_Y_OFFSET, TITLE_HEIGHT, PANEL_HEIGHT 
 
 describe('Screen Layout Constants', () => {
   it('screen height = title + playfield + panel', () => {
-    expect(SCREEN_HEIGHT).toBe(128);
+    expect(SCREEN_HEIGHT).toBe(224);
     expect(PF_Y_OFFSET).toBe(16);
-    expect(PANEL_Y_OFFSET).toBe(112);
+    expect(PANEL_Y_OFFSET).toBe(208);
     expect(PF_Y_OFFSET).toBe(TITLE_HEIGHT);
     expect(PANEL_Y_OFFSET + PANEL_HEIGHT).toBe(SCREEN_HEIGHT);
   });
 
   it('playfield fits between title and panel', () => {
     const pfHeight = PANEL_Y_OFFSET - PF_Y_OFFSET;
-    expect(pfHeight).toBe(96); // 96 GR7 rows
+    expect(pfHeight).toBe(192); // 96 GR7 rows of 2 lines
   });
 });
 
@@ -82,8 +82,7 @@ describe('Shape Metadata', () => {
     for (let type = 0; type < PLSHAPOFFTAB.length; type++) {
       for (let cell = 0; cell < 8; cell++) {
         const offset = PLSHAPOFFTAB[type][cell];
-        const height = PLSHAPHEIGHTTAB[type][cell];
-        if (height === 0) continue;
+        const height = shapeLines(type, cell);
 
         // Check shape data is accessible
         const table = [true, false, false, true, false, true, true, false, false, true][type]

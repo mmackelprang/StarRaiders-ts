@@ -8,12 +8,16 @@
 export const PF_WIDTH = 160;
 /** Native PLAYFIELD height in pixels (96 rows of GR7 visible) */
 export const PF_HEIGHT = 96;
-/** Total screen height: 16 title + 96 playfield + 16 panel */
-export const SCREEN_HEIGHT = 128;
+/** Scan lines per PLAYFIELD row (a GR7 row is 2 lines tall, a PLAYER shape row 1: asm lines 9458-9460) */
+export const LINES_PER_ROW = 2;
+/** PLAYFIELD height in scan lines */
+export const PF_LINES = PF_HEIGHT * LINES_PER_ROW; // 192
+/** Total screen height in scan lines: 16 title + 192 playfield + 16 panel */
+export const SCREEN_HEIGHT = 224;
 /** Y offset where playfield starts (after title) */
 export const PF_Y_OFFSET = 16;
 /** Y offset where control panel starts */
-export const PANEL_Y_OFFSET = 112;
+export const PANEL_Y_OFFSET = 208;
 /** Height of title area in scan lines (GR2 = 16 scan lines) */
 export const TITLE_HEIGHT = 16;
 /** Height of control panel area in scan lines (2 GR1 rows × 8) */

@@ -247,9 +247,9 @@ export function initExplosion(state: GameState, sourceIdx: number): void {
     state.obj.yHi[i] = srcYHi;
     state.obj.yLo[i] = srcYLo;
 
-    // Scatter pixel positions around source
+    // Scatter over a near ship's shape: 16 pixels wide, 16 lines = 8 rows tall (asm lines 5895-5897)
     state.pixelColumn[i] = srcCol - 8 + (randomByte() & 15);
-    state.pixelRow[i] = srcRow - 8 + (randomByte() & 15);
+    state.pixelRow[i] = srcRow - 4 + (randomByte() & 7);
 
     // Random velocities ±7
     state.obj.xVel[i] = randomByte() & 0x87; // Sign bit + 3 bits magnitude

@@ -81,27 +81,28 @@ function renderTitleScreen(): void {
   const dim: [number, number, number] = atariColorToRGB(PFCOLORTAB[5]);     // PF0
 
   // Title: "STAR RAIDERS" in double-height
-  drawRomText('STAR RAIDERS', imageData, 10, bright, true);
+  drawRomText('STAR RAIDERS', imageData, 32, bright, true);
 
   // Subtitle
-  drawRomText('TYPESCRIPT PORT', imageData, 32, medium);
+  drawRomText('TYPESCRIPT PORT', imageData, 60, medium);
 
   // Difficulty selection
-  drawRomText('MISSION LEVEL:', imageData, 52, dim);
+  drawRomText('MISSION LEVEL:', imageData, 96, dim);
   const blink = titleBlink < 30;
   const diffColor: [number, number, number] = blink ? bright : medium;
-  drawRomText('< ' + DIFFICULTY_NAMES[selectedDifficulty] + ' >', imageData, 64, diffColor);
+  drawRomText('< ' + DIFFICULTY_NAMES[selectedDifficulty] + ' >', imageData, 112, diffColor);
 
   // Instructions
-  drawRomText('PRESS SPACE TO START', imageData, 84, medium);
-  drawRomText('? OR F1 FOR HELP', imageData, 94, medium);
+  drawRomText('PRESS SPACE TO START', imageData, 140, medium);
+  drawRomText('? OR F1 FOR HELP', imageData, 154, medium);
 
   // Credits
-  drawRomText('ORIGINAL: D.NEUBAUER', imageData, 104, dim);
-  drawRomText('ATARI 1979', imageData, 114, dim);
+  drawRomText('ORIGINAL: D.NEUBAUER', imageData, 176, dim);
+  drawRomText('ATARI 1979', imageData, 188, dim);
 
   if (options.isHelpOpen) renderHelp(imageData);
   screen.ctx.putImageData(imageData, 0, 0);
+  screen.present();
 }
 
 /** Handle title screen input */

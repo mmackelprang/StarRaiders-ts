@@ -6,7 +6,7 @@ import { spawnZylons } from '../../src/game/Maneuver';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { PlayerRenderer } from '../../src/display/PlayerRenderer';
 import { ViewMode, ShapeType } from '../../src/types';
-import { PF_WIDTH, PF_HEIGHT } from '../../src/constants';
+import { PF_WIDTH, PF_HEIGHT, PF_LINES } from '../../src/constants';
 
 function newGame(viewMode: ViewMode = ViewMode.Front, speed = 0) {
   const state = new GameState();
@@ -20,16 +20,16 @@ function tick(loop: GameLoop, frames: number) {
   for (let f = 0; f < frames; f++) loop.tick();
 }
 
-/** Height in rows of whatever the PLAYER renderer actually paints */
-function paintedRows(state: GameState): number {
-  const data = new Uint8ClampedArray(PF_WIDTH * PF_HEIGHT * 4);
-  const image = { data, width: PF_WIDTH, height: PF_HEIGHT } as unknown as ImageData;
+/** Height in scan lines of whatever the PLAYER renderer actually paints */
+function paintedLines(state: GameState): number {
+  const data = new Uint8ClampedArray(PF_WIDTH * PF_LINES * 4);
+  const image = { data, width: PF_WIDTH, height: PF_LINES } as unknown as ImageData;
   new PlayerRenderer().renderPlayers(state, image, 0);
-  let rows = 0;
-  for (let r = 0; r < PF_HEIGHT; r++) {
-    if (data.subarray(r * PF_WIDTH * 4, (r + 1) * PF_WIDTH * 4).some(v => v !== 0)) rows++;
+  let lines = 0;
+  for (let r = 0; r < PF_LINES; r++) {
+    if (data.subarray(r * PF_WIDTH * 4, (r + 1) * PF_WIDTH * 4).some(v => v !== 0)) lines++;
   }
-  return rows;
+  return lines;
 }
 
 describe('player torpedo flight', () => {
@@ -49,20 +49,20 @@ describe('player torpedo flight', () => {
         expect(state.pixelRow[i]).toBeGreaterThan(48);
         expect(state.pixelRow[i]).toBeLessThan(PF_HEIGHT);
       }
-      expect(paintedRows(state)).toBeGreaterThan(0);
+      expect(paintedLines(state)).toBeGreaterThan(0);
     });
 
     it(`shrinks with distance in ${name} view and disappears beyond $2000`, () => {
       const { state, loop } = newGame(view);
       fireTorpedo(state);
       tick(loop, 10);
-      const near = paintedRows(state);
+      const near = paintedLines(state);
       tick(loop, 25);
-      const far = paintedRows(state);
+      const far = paintedLines(state);
       expect(far).toBeGreaterThan(0);
       expect(far).toBeLessThan(near);
       tick(loop, 55); // 90 * 102 > $2000
-      expect(paintedRows(state)).toBe(0);
+      expect(paintedLines(state)).toBe(0);
     });
   }
 

@@ -3,9 +3,10 @@
  *
  * Asm reference: DRAWGC at lines 8595-8642, GCTXTTAB at lines 10718-10785.
  *
- * Display layout (in the playfield area, 160×96):
- *   Rows  0-71:  Sector grid (9 char rows × 8px each: 1 border + 8 sector rows)
- *   Rows 72-95:  GC panel (3 char rows × 8px each: warp energy, targets, star date)
+ * Display layout, in scan lines below the title bar. As in the ROM's display list (asm
+ * lines 2731-2748) the grid is GR2 text, 16 lines tall, and the panel GR1 text, 8 lines tall:
+ *   Lines   0-143: Sector grid (9 char rows: 1 border + 8 sector rows)
+ *   Lines 160-183: GC panel (3 char rows: warp energy, targets, star date)
  *
  * Each sector is one custom charset character showing its contents:
  *   Empty → bordered cell, 1-2 Zylons → pattern, 3 Zylons → pattern,
@@ -28,6 +29,8 @@ const CHAR_W = 8;
 const CHAR_H = 8;
 const GRID_COLS = 20;  // 20 chars per row (border + 16 sectors + padding)
 const GRID_ROWS = 9;   // 1 top border + 8 sector rows
+const GRID_LINES_PER_DOT = 2; // GR2 characters are 16 lines tall
+const PANEL_LINE = 160; // First line of the panel text
 const PANEL_ROWS = 3;  // 3 panel text rows
 
 export class GalacticChartRenderer {
@@ -53,14 +56,14 @@ export class GalacticChartRenderer {
     // Build the 20×9 character grid
     const grid = this.buildGrid(state);
 
-    // Render sector grid (rows 0-71 of playfield)
+    // Render sector grid (lines 0-143)
     this.renderCharGrid(grid, GRID_ROWS, fgColors, bgColor, imageData, pfYOffset);
 
     // Build GC panel text (3 rows × 20 chars)
     const panelBuf = this.buildPanel(state);
 
-    // Render GC panel (rows 72-95 of playfield) — uses ROM charset
-    this.renderRomCharGrid(panelBuf, PANEL_ROWS, fgColors, bgColor, imageData, pfYOffset + GRID_ROWS * CHAR_H);
+    // Render GC panel (lines 160-183) — uses ROM charset
+    this.renderRomCharGrid(panelBuf, PANEL_ROWS, fgColors, bgColor, imageData, pfYOffset + PANEL_LINE);
   }
 
   /** Build the 20×9 character grid from galaxy map data */
@@ -132,7 +135,7 @@ export class GalacticChartRenderer {
     return buf;
   }
 
-  /** Render a character grid using custom charset into the image data */
+  /** Render a double-height character grid using custom charset into the image data */
   private renderCharGrid(
     charBuf: number[],
     rows: number,
@@ -158,11 +161,12 @@ export class GalacticChartRenderer {
 
         const [fgR, fgG, fgB] = fgColors[colorMod];
 
-        for (let line = 0; line < CHAR_H; line++) {
-          const byte = charBitmap[line];
+        const charLines = CHAR_H * GRID_LINES_PER_DOT;
+        for (let line = 0; line < charLines; line++) {
+          const byte = charBitmap[Math.floor(line / GRID_LINES_PER_DOT)];
           for (let bit = 0; bit < CHAR_W; bit++) {
             const pixCol = charCol * CHAR_W + bit;
-            const pixRow = yOffset + charRow * CHAR_H + line;
+            const pixRow = yOffset + charRow * charLines + line;
 
             if (pixCol >= imgWidth || pixRow >= imageData.height) continue;
 
