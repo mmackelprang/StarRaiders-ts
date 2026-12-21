@@ -9,7 +9,7 @@ Judge the game against the original ROM, not against the code of this port. The 
 ## 1. Run the suite
 
 ```bash
-npm run uat                          # everything, about 30 seconds
+npm run uat                          # everything, about 35 seconds
 npm run uat -- --only warp,docking   # some journeys
 npm run uat -- --stage 1             # the journeys of one project stage
 npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
@@ -68,8 +68,23 @@ starbase. x is right, y is up, z is ahead, in KM.
 **Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
 energy E, the tracked target T, and its bearings and range (stage 2). Speed keys 0 to 9 give 0, 1, 2, 4,
 8, 16, 32, 64, 96 and 112 (asm 10497), one step a frame. Destroyed engines stop at key 5; damaged ones
-do not have this limit (asm 7202-7206). Faster flight, shields and the attack
-computer use more energy (asm 10532). Pausing shows no message yet (stage 2).
+do not have this limit (asm 7202-7206), but any damage makes the speed jump about below the chosen
+one (asm 9784-9789). Faster flight, shields and the attack
+computer use more energy (asm 10532). A letter without a meaning shows WHATS WRONG?.
+
+**Pause (P).** PAUSED in the title bar, and silence. Only P, Escape and the help keys work. A key pressed
+during the pause does nothing later either.
+
+**Help (? or F1).** Lists the keys, on every screen; `src/input/KeyBindings.ts` defines them. During a mission
+it stays at the top and bottom, the game goes on behind it, and all keys work. The end of a mission closes it.
+
+**Colours of space.** Greenish while the shields are up, flashing red during RED ALERT, and flashing after a
+hit (asm 3773-3789, 4051-4063). Unlike the original, never more than three flashes a second.
+
+**Sound.** The suite only sees which pitch and volume the game asks the browser for. **It cannot judge how
+anything sounds, so somebody has to listen**: engines that rise with the speed, torpedo, explosions, and beeps
+for S, C and T, hyperspace, red alert, damage, starbase messages and a finished transfer. Silent while
+paused, after a mission and while the window is hidden.
 
 **Front view (F).** Stars stream outwards. Pressing right moves everything left. Pressing up dips the
 nose, so everything moves up; this is how the original works (asm 3371-3417). Torpedoes leave
@@ -85,11 +100,13 @@ upper half. It is upside down and shows no ships yet (stage 2).
 **Galactic Chart (G).** 16 by 8 sectors with Zylon groups and starbases; the arrows move the warp marker
 (asm 7534-7564). The marker itself and live values below the chart: stage 2. Whole
 groups of Zylons move towards starbases, one sector a turn: first after 70 seconds, then about every 35
-(asm 8883-9095).
+(asm 8883-9095). A starbase with Zylons on all four sides gives STARBASE SURROUNDED, and is destroyed a turn
+later (asm 8901-9010). A mission starts with 27, 36, 45 or 54 Zylon ships and 3, 4, 5 or 6 starbases, by level
+(asm 8515-8558).
 
 **Combat.** A kill adds 1 to K, adds 6 points and takes one ship off the sector (asm 7030-7064). Other
 ships of the sector take its place, two at a time. Shooting a Zylon torpedo only explodes it. A hit costs 100
-energy and may damage a system, except in novice missions. Without shields it ends the mission
+energy and may damage a system, except in novice missions; DAMAGE CONTROL and the system's name follow. Without shields it ends the mission
 (asm 3930-3966). Zylons in novice missions never shoot from behind (asm 5827).
 
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
@@ -161,5 +178,7 @@ offers; `uat/lib/play.mjs` has common manoeuvres.
 - If a check cannot run, call `cannotCheck` with the reason or the label of the check that blocks it.
 - Judge the state, or whether something is drawn at a place. Do not test exact pixels or colours: later,
   every journey also runs in modern mode, switched with V. `picture()` reduces any resolution to the
-  classic 160x224 layout, and `around(object)` finds an object in it.
+  classic 160x224 layout, and `around(object)` finds an object in it. Shields, a red alert or a hit colour the
+  whole space view: compare pictures only when these are the same, about 20 frames after a hit.
+- To check sound, call `listen()` before `start()`, then `sounds()`.
 - Break the game on purpose once, and see the journey fail.
