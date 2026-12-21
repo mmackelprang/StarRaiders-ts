@@ -1,6 +1,6 @@
 # Modern graphics mode: design
 
-Status: draft, awaiting approval. Date: 2026-12-21.
+Status: approved by the owner 2026-12-21, with a UAT suite added. Plan: `../plans/2026-12-21-roadmap-and-stage-1.md`.
 
 ## Intent
 
@@ -137,9 +137,9 @@ fallback. Digits are equal width so readouts do not jitter.
 ## Order of work
 
 1. Torpedo and movement speed fixes (done).
-2. Part 0.
+2. Part 0, with the UAT suite built alongside it.
 3. Part 1, starting with pause.
-4. Modern renderer: switching, space view and smooth motion.
+4. In parallel with step 3, in its own working copy: modern renderer: switching, space view and smooth motion.
 5. Modern title and status bars, attack computer, chart, scan, warp, title screen.
 
 The game stays playable after each step.
@@ -151,6 +151,15 @@ The game stays playable after each step.
 - A test runs the same inputs in both modes and confirms the game state is identical.
 - Every screen is checked in a real browser in both modes, with side-by-side screenshots for the owner.
 - Modern mode holds 60 frames per second at 1920x1080 on the owner's machine.
+
+## UAT suite
+
+A repeatable suite that drives the real game in a real browser, for an agent to run at every stage.
+
+- Scripted journeys with pass/fail results and screenshots, runnable with one command.
+- An exploration guide for an agent: what to try, what correct play looks like, how to report a bug.
+- Each bug found becomes a failing journey or unit test before it is fixed.
+- Once modern mode exists, every journey runs in both modes.
 
 ## Left to the builder
 

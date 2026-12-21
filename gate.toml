@@ -1,0 +1,12 @@
+# What `gate` runs here. https://github.com/mmackelprang/agent-gate
+#
+# node_modules is installed by Windows npm, so from WSL the steps go through
+# cmd.exe. Linux node cannot load the Windows builds of rollup and esbuild.
+[gate]
+base = "origin/main"
+
+[full]
+steps = [
+  { name = "type-check", run = 'cmd.exe /d /c "npx tsc --noEmit"', run_windows = "npx tsc --noEmit" },
+  { name = "unit tests", run = 'cmd.exe /d /c "npm test"', run_windows = "npm test" },
+]
