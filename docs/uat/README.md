@@ -9,7 +9,7 @@ Judge the game against the original ROM, not against the code of this port. The 
 ## 1. Run the suite
 
 ```bash
-npm run uat                          # everything, about 30 seconds
+npm run uat                          # everything, about 25 seconds
 npm run uat -- --only warp,docking   # some journeys
 npm run uat -- --stage 1             # the journeys of one project stage
 npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
@@ -24,7 +24,7 @@ are fine. Every run first deletes the old results, so without a report nothing w
 |---|---|
 | 0 | Everything passed, apart from known failures |
 | 1 | Something needs attention |
-| 2 | The suite could not run. The console says why. Often the setup is wrong, but code the page server cannot load ends up here too |
+| 2 | The suite could not run, so nothing was checked. The console says why. Usually it is the setup, but a broken `vite.config.ts` of the game ends up here too |
 
 | Result | Meaning | What to do |
 |---|---|---|

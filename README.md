@@ -38,11 +38,11 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (305 tests)
+npm test              # single run (336 tests)
 npm run test:watch    # watch mode
 ```
 
-**Play-testing in a real browser** (about 20 seconds; see [docs/uat/README.md](docs/uat/README.md)):
+**Play-testing in a real browser** (about 25 seconds; see [docs/uat/README.md](docs/uat/README.md)):
 
 ```bash
 npm run uat
