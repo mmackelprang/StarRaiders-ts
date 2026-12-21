@@ -10,20 +10,28 @@ export type InputAction = 'left' | 'right' | 'up' | 'down' | 'fire' | 'start';
 
 export type HelpGroupName = 'FLIGHT' | 'VIEWS' | 'SYSTEMS' | 'GAME' | 'GAMEPAD';
 
-interface Binding {
-  command: GameCommand | InputAction;
-  /** Name of the key in the help. Bindings with the same label and action share a line */
+/** Screens with different keys. A paused mission counts as a mission */
+export type HelpScreen = 'title' | 'mission' | 'end';
+
+export interface HelpLine {
+  /** Name of the key. Bindings with the same line in a group share it */
   keyLabel: string;
-  /** What it does, in the words of the help */
+  /** What it does, in as few letters as possible: the classic help has two columns of 10 */
   action: string;
+}
+
+interface Binding extends HelpLine {
+  command: GameCommand | InputAction;
   group: HelpGroupName;
+  /** False for a key that does nothing during a mission */
+  inMission?: false;
+  /** Help for the screens around a mission, where the key works too */
+  elsewhere?: Partial<Record<'title' | 'end', HelpLine>>;
 }
 
 export interface KeyBinding extends Binding {
   /** KeyboardEvent.code values. 'Slash' also stands for any key that types a question mark */
   codes: readonly string[];
-  /** False for a key of the original that has no effect in the port yet */
-  isListed?: false;
 }
 
 export interface GamepadBinding extends Binding {
@@ -32,62 +40,79 @@ export interface GamepadBinding extends Binding {
 }
 
 const STEER = { keyLabel: 'ARROWS IJKN', action: 'STEER', group: 'FLIGHT' } as const;
+const PICK_LEVEL = { title: { keyLabel: 'LEFT RIGHT J K', action: 'LEVEL' } };
+const START: HelpLine = { keyLabel: 'SPACE ENTER', action: 'START' };
+const HELP: HelpLine = { keyLabel: 'F1 ?', action: 'CLOSE' };
 
 /** KEYTAB at asm line 10508, plus the port's own keys */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
-  { codes: ['ArrowLeft', 'KeyJ'], command: 'left', ...STEER },
-  { codes: ['ArrowRight', 'KeyK'], command: 'right', ...STEER },
+  { codes: ['ArrowLeft', 'KeyJ'], command: 'left', ...STEER, elsewhere: PICK_LEVEL },
+  { codes: ['ArrowRight', 'KeyK'], command: 'right', ...STEER, elsewhere: PICK_LEVEL },
   { codes: ['ArrowUp', 'KeyI'], command: 'up', ...STEER },
   { codes: ['ArrowDown', 'KeyN'], command: 'down', ...STEER },
-  { codes: ['Space'], command: 'fire', keyLabel: 'SPACE', action: 'FIRE', group: 'FLIGHT' },
+  {
+    codes: ['Space'], command: 'fire', keyLabel: 'SPACE', action: 'FIRE', group: 'FLIGHT',
+    elsewhere: { title: START, end: { keyLabel: 'SPACE', action: 'CONTINUE' } },
+  },
   ...Array.from({ length: 10 }, (_, speed): KeyBinding => ({
     codes: [`Digit${speed}`], command: GameCommand.Speed0 + speed,
     keyLabel: '0-9', action: 'SPEED', group: 'FLIGHT',
   })),
 
-  { codes: ['KeyF'], command: GameCommand.FrontView, keyLabel: 'F', action: 'FRONT VIEW', group: 'VIEWS' },
-  { codes: ['KeyA'], command: GameCommand.AftView, keyLabel: 'A', action: 'AFT VIEW', group: 'VIEWS' },
-  { codes: ['KeyL'], command: GameCommand.LongRangeScanView, keyLabel: 'L', action: 'LONG RANGE SCAN', group: 'VIEWS' },
-  { codes: ['KeyG'], command: GameCommand.GalacticChartView, keyLabel: 'G', action: 'GALACTIC CHART', group: 'VIEWS' },
+  { codes: ['KeyF'], command: GameCommand.FrontView, keyLabel: 'F', action: 'FRONT', group: 'VIEWS' },
+  { codes: ['KeyA'], command: GameCommand.AftView, keyLabel: 'A', action: 'AFT', group: 'VIEWS' },
+  { codes: ['KeyL'], command: GameCommand.LongRangeScanView, keyLabel: 'L', action: 'SCAN', group: 'VIEWS' },
+  { codes: ['KeyG'], command: GameCommand.GalacticChartView, keyLabel: 'G', action: 'CHART', group: 'VIEWS' },
 
   { codes: ['KeyS'], command: GameCommand.Shields, keyLabel: 'S', action: 'SHIELDS', group: 'SYSTEMS' },
-  { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'ATTACK COMPUTER', group: 'SYSTEMS' },
-  { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING COMPUTER', group: 'SYSTEMS' },
-  { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'HYPERWARP', group: 'SYSTEMS' },
-  { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'SWITCH TARGET', group: 'SYSTEMS', isListed: false },
+  { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'COMPUTER', group: 'SYSTEMS' },
+  { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING', group: 'SYSTEMS' },
+  { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'WARP', group: 'SYSTEMS' },
+  // Has no effect in the port yet
+  { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'TARGET', group: 'SYSTEMS', inMission: false },
 
-  { codes: ['Enter'], command: 'start', keyLabel: 'ENTER', action: 'START MISSION', group: 'GAME' },
   { codes: ['Escape'], command: GameCommand.AbortMission, keyLabel: 'ESC', action: 'END MISSION', group: 'GAME' },
   { codes: ['KeyP'], command: GameCommand.Pause, keyLabel: 'P', action: 'PAUSE', group: 'GAME' },
-  { codes: ['F1', 'Slash'], command: GameCommand.ToggleHelp, keyLabel: 'F1 ?', action: 'CLOSE HELP', group: 'GAME' },
+  { codes: ['Enter'], command: 'start', ...START, group: 'GAME', inMission: false, elsewhere: { title: START } },
+  {
+    codes: ['F1', 'Slash'], command: GameCommand.ToggleHelp, ...HELP, group: 'GAME',
+    elsewhere: { title: HELP, end: HELP },
+  },
 ];
 
 const PAD_STEER = { keyLabel: 'STICK D-PAD', action: 'STEER', group: 'GAMEPAD' } as const;
+const PAD_LEVEL = { title: { keyLabel: 'STICK D-PAD', action: 'LEVEL' } };
 
 /** The left stick steers as well */
 export const GAMEPAD_BINDINGS: readonly GamepadBinding[] = [
-  { buttons: [14], command: 'left', ...PAD_STEER },
-  { buttons: [15], command: 'right', ...PAD_STEER },
+  { buttons: [14], command: 'left', ...PAD_STEER, elsewhere: PAD_LEVEL },
+  { buttons: [15], command: 'right', ...PAD_STEER, elsewhere: PAD_LEVEL },
   { buttons: [12], command: 'up', ...PAD_STEER },
   { buttons: [13], command: 'down', ...PAD_STEER },
-  { buttons: [0, 1], command: 'fire', keyLabel: 'A B', action: 'FIRE', group: 'GAMEPAD' },
+  {
+    buttons: [0, 1], command: 'fire', keyLabel: 'A B', action: 'FIRE', group: 'GAMEPAD',
+    elsewhere: { title: { keyLabel: 'A B', action: 'START' }, end: { keyLabel: 'A B', action: 'CONTINUE' } },
+  },
 ];
 
 export interface HelpGroup {
   name: HelpGroupName;
-  lines: { keyLabel: string; action: string }[];
+  lines: HelpLine[];
 }
 
-/** The content of the help, for every renderer */
-export const HELP_GROUPS: readonly HelpGroup[] = (() => {
+/** The content of the help on a screen, for every renderer: only what works there */
+export function helpGroups(screen: HelpScreen, hasGamepad: boolean): HelpGroup[] {
   const groups: HelpGroup[] = [];
-  for (const { group, keyLabel, action } of
-    [...KEY_BINDINGS.filter(b => b.isListed !== false), ...GAMEPAD_BINDINGS]) {
-    let entry = groups.find(g => g.name === group);
-    if (!entry) groups.push(entry = { name: group, lines: [] });
-    if (!entry.lines.some(l => l.keyLabel === keyLabel && l.action === action)) {
-      entry.lines.push({ keyLabel, action });
-    }
+  for (const binding of [...KEY_BINDINGS, ...(hasGamepad ? GAMEPAD_BINDINGS : [])]) {
+    const shown = screen !== 'mission' ? binding.elsewhere?.[screen]
+      : binding.inMission === false ? undefined : binding;
+    if (!shown) continue;
+    const { keyLabel, action } = shown;
+    // Two keys of different groups may share a line on the title screen
+    if (groups.some(g => g.lines.some(l => l.keyLabel === keyLabel && l.action === action))) continue;
+    let group = groups.find(g => g.name === binding.group);
+    if (!group) groups.push(group = { name: binding.group, lines: [] });
+    group.lines.push({ keyLabel, action });
   }
   return groups;
-})();
+}

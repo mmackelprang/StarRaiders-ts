@@ -100,7 +100,7 @@ function renderTitleScreen(): void {
   drawRomText('ORIGINAL: D.NEUBAUER', imageData, 176, dim);
   drawRomText('ATARI 1979', imageData, 188, dim);
 
-  if (options.isHelpOpen) renderHelp(imageData);
+  if (options.isHelpOpen) renderHelp(imageData, 'title', options.hasGamepad);
   screen.ctx.putImageData(imageData, 0, 0);
   screen.present();
 }
@@ -150,6 +150,7 @@ function pollInput(): void {
   keyboard.poll(input);
   gamepad.poll(input);
   options.handle(input.commands);
+  options.hasGamepad = gamepad.isConnected;
 }
 
 // --- Main frame callback ---

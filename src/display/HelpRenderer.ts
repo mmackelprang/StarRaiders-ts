@@ -1,68 +1,114 @@
 /**
- * Help overlay in classic style: the keys in the ROM font over the space view, which
- * stays visible behind them. The content comes from HELP_GROUPS.
+ * Help overlay in classic style. During a mission the keys stand at the top and bottom of
+ * the space view, and only the picture right behind them is dimmed, so that the player can
+ * go on fighting. The other screens show no game and get a solid panel.
+ * The content comes from helpGroups().
  */
 
 import { PANEL_Y_OFFSET, PF_WIDTH, PF_Y_OFFSET } from '../constants';
 import { PFCOLORTAB } from '../data/ColorTables';
-import { HELP_GROUPS } from '../input/KeyBindings';
+import { HelpLine, HelpScreen, helpGroups } from '../input/KeyBindings';
 import { atariColorToRGB } from './AtariPalette';
 import { drawRomTextAt } from './RomText';
 
 const CHAR = 8;
-/** Extra space above each group but the first, in lines */
-const GROUP_GAP = 3;
-/** The panel makes the game darker, down to this brightness at most, so that letters stand out */
-const MAX_BRIGHTNESS = 110;
-/** Added to the darkened game, so that the panel can be seen over black space */
-const TINT = [0, 6, 22];
+const ROW = 9;
+const COLUMNS = PF_WIDTH / CHAR;
+/** Lines between the text and the title or status bar */
+const MARGIN = 2;
 
 const HEADING_COLOR = atariColorToRGB(0x5E);          // Light pink, as PF3 of the title bar
 const KEY_COLOR = atariColorToRGB(PFCOLORTAB[7]);     // Light orange, as title text
 const ACTION_COLOR = atariColorToRGB(PFCOLORTAB[2]);  // Very light green, as bright stars
+const SOLID_COLOR = atariColorToRGB(PFCOLORTAB[9]);   // As the title and status bars
 
-export interface HelpRow {
+/** Brightness that is left of the game behind the text: ships can still be seen, letters still read */
+const BRIGHTNESS = 0.45;
+/** The game is dimmed this many pixels around a text */
+const PADDING = CHAR / 2; // Closes the gap between two words
+
+/** Text on the grid of 20 columns, at a line below the title bar */
+export interface HelpText {
   text: string;
-  /** Characters at the start of the text that name the key, 0 for a heading */
-  keyLength: number;
+  column: number;
+  line: number;
+  color: [number, number, number];
 }
 
-/** The help as lines of text, with the actions of a group below each other */
-export function helpRows(): HelpRow[] {
-  return HELP_GROUPS.flatMap(({ name, lines }) => {
-    const width = Math.max(...lines.map(l => l.keyLabel.length));
-    return [
-      { text: name, keyLength: 0 },
-      ...lines.map(l => ({ text: `${l.keyLabel.padEnd(width)} ${l.action}`, keyLength: width })),
-    ];
-  });
+function entry({ keyLabel, action }: HelpLine, column: number, line: number, keyWidth = keyLabel.length): HelpText[] {
+  return [
+    { text: keyLabel, column, line, color: KEY_COLOR },
+    { text: action, column: column + keyWidth + 1, line, color: ACTION_COLOR },
+  ];
 }
 
-/** Lines of the picture that the text takes */
-export const HELP_HEIGHT = helpRows().length * CHAR + (HELP_GROUPS.length - 1) * GROUP_GAP;
+/** Views and systems side by side at the top, everything else at the bottom */
+function missionLayout(hasGamepad: boolean): HelpText[] {
+  const texts: HelpText[] = [];
+  const bottomRows: HelpText[][] = [];
+  for (const { name, lines } of helpGroups('mission', hasGamepad)) {
+    if (name === 'VIEWS' || name === 'SYSTEMS') {
+      const column = name === 'VIEWS' ? 0 : COLUMNS / 2;
+      texts.push({ text: name, column, line: MARGIN, color: HEADING_COLOR });
+      lines.forEach((l, i) => texts.push(...entry(l, column, MARGIN + (i + 1) * ROW)));
+      continue;
+    }
+    let column = COLUMNS; // Each group starts a new row
+    for (const l of lines) {
+      const width = l.keyLabel.length + 1 + l.action.length;
+      if (column + width > COLUMNS) {
+        bottomRows.push([]);
+        column = 0;
+      }
+      bottomRows[bottomRows.length - 1].push(...entry(l, column, 0));
+      column += width + 1;
+    }
+  }
+  const top = PANEL_Y_OFFSET - PF_Y_OFFSET - bottomRows.length * ROW - MARGIN;
+  bottomRows.forEach((row, i) => texts.push(...row.map(t => ({ ...t, line: top + i * ROW }))));
+  return texts;
+}
 
-/** Darken a colour value: dim objects keep most of their brightness, bright ones are held back */
-const DIMMED = Uint8Array.from({ length: 256 }, (_, v) =>
-  Math.round(MAX_BRIGHTNESS * (1 - Math.exp(-v / MAX_BRIGHTNESS))));
+/** One entry per row, in the middle */
+function listLayout(screen: HelpScreen, hasGamepad: boolean): HelpText[] {
+  const lines = helpGroups(screen, hasGamepad).flatMap(g => g.lines);
+  const keyWidth = Math.max(...lines.map(l => l.keyLabel.length));
+  const width = keyWidth + 1 + Math.max(...lines.map(l => l.action.length));
+  const top = Math.floor((PANEL_Y_OFFSET - PF_Y_OFFSET) / 2) - lines.length * CHAR;
+  return lines.flatMap((l, i) => entry(l, Math.floor((COLUMNS - width) / 2), top + i * 2 * CHAR, keyWidth));
+}
+
+/** Where the help writes what */
+export function helpLayout(screen: HelpScreen, hasGamepad: boolean): HelpText[] {
+  return screen === 'mission' ? missionLayout(hasGamepad) : listLayout(screen, hasGamepad);
+}
 
 /** Draw the help over the space view of a finished picture */
-export function renderHelp(imageData: ImageData): void {
+export function renderHelp(imageData: ImageData, screen: HelpScreen, hasGamepad: boolean): void {
   const { data, width } = imageData;
-  for (let i = PF_Y_OFFSET * width * 4; i < PANEL_Y_OFFSET * width * 4; i += 4) {
-    for (let c = 0; c < 3; c++) data[i + c] = DIMMED[data[i + c]] + TINT[c];
-  }
+  const texts = helpLayout(screen, hasGamepad);
 
-  const rows = helpRows();
-  const left = Math.floor((PF_WIDTH - Math.max(...rows.map(r => r.text.length)) * CHAR) / 2);
-  let line = PF_Y_OFFSET + Math.floor((PANEL_Y_OFFSET - PF_Y_OFFSET - HELP_HEIGHT) / 2);
-  rows.forEach(({ text, keyLength }, i) => {
-    if (keyLength === 0) {
-      if (i > 0) line += GROUP_GAP;
-      drawRomTextAt(text, imageData, left, line, HEADING_COLOR);
-    } else {
-      drawRomTextAt(text.slice(0, keyLength), imageData, left, line, KEY_COLOR);
-      drawRomTextAt(text.slice(keyLength), imageData, left + keyLength * CHAR, line, ACTION_COLOR);
-    }
-    line += CHAR;
+  if (screen === 'mission') {
+    dimBehind(texts, imageData);
+  } else {
+    for (let i = PF_Y_OFFSET * width * 4; i < PANEL_Y_OFFSET * width * 4; i += 4) data.set(SOLID_COLOR, i);
+  }
+  for (const { text, column, line, color } of texts) {
+    drawRomTextAt(text, imageData, column * CHAR, PF_Y_OFFSET + line, color);
+  }
+}
+
+/** Dim the picture behind the texts, once where they overlap */
+function dimBehind(texts: readonly HelpText[], { data, width }: ImageData): void {
+  const isDimmed = new Uint8Array(width * PANEL_Y_OFFSET);
+  for (const { text, column, line } of texts) {
+    const left = Math.max(0, column * CHAR - PADDING);
+    const right = Math.min(width, (column + text.length) * CHAR + PADDING);
+    const top = Math.max(PF_Y_OFFSET, PF_Y_OFFSET + line - PADDING);
+    const bottom = Math.min(PANEL_Y_OFFSET, PF_Y_OFFSET + line + CHAR + PADDING);
+    for (let row = top; row < bottom; row++) isDimmed.fill(1, row * width + left, row * width + right);
+  }
+  isDimmed.forEach((dim, i) => {
+    if (dim) for (let c = i * 4; c < i * 4 + 3; c++) data[c] *= BRIGHTNESS;
   });
 }

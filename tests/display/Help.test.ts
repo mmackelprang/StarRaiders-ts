@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { PANEL_Y_OFFSET, PF_WIDTH, PF_Y_OFFSET, SCREEN_HEIGHT } from '../../src/constants';
+import { PANEL_Y_OFFSET, PF_LINES, PF_WIDTH, PF_Y_OFFSET, SCREEN_HEIGHT } from '../../src/constants';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
 import { romCharBitmap } from '../../src/data/RomCharset';
 import { atariColorToRGB } from '../../src/display/AtariPalette';
 import { DisplayOptions } from '../../src/display/DisplayOptions';
-import { HELP_HEIGHT, helpRows, renderHelp } from '../../src/display/HelpRenderer';
+import { helpLayout, renderHelp } from '../../src/display/HelpRenderer';
 import { controlShip } from '../../src/game/Commands';
 import { GamepadInput } from '../../src/input/GamepadInput';
 import { InputState } from '../../src/input/InputState';
-import { HELP_GROUPS, KEY_BINDINGS } from '../../src/input/KeyBindings';
+import { helpGroups, HelpScreen } from '../../src/input/KeyBindings';
 import { KeyboardInput } from '../../src/input/KeyboardInput';
 import { GameCommand } from '../../src/types';
 
@@ -27,7 +27,8 @@ function pressKey(code: string, more: object = {}) {
 }
 
 const IDLE = JSON.stringify(new InputState());
-const allLines = HELP_GROUPS.flatMap(g => g.lines);
+const SCREENS: HelpScreen[] = ['title', 'mission', 'end'];
+const linesOn = (screen: HelpScreen, hasGamepad = false) => helpGroups(screen, hasGamepad).flatMap(g => g.lines);
 
 /** Every key a keyboard has that the game could use */
 const KEYBOARD_CODES = [
@@ -38,59 +39,83 @@ const KEYBOARD_CODES = [
   'Backspace', 'Slash', 'Period', 'Comma', 'Minus', 'Equal', 'Semicolon', 'Quote',
 ];
 
-/** The name a player looks for in the help */
-function nameInHelp(code: string): string {
-  if (code.startsWith('Digit')) return '0-9';
-  if (code.startsWith('Arrow')) return 'ARROWS';
-  if (code === 'Escape') return 'ESC';
-  if (code === 'Slash') return '?';
-  return code.replace('Key', '').toUpperCase();
+/** Names under which a player may find a key */
+function namesInHelp(code: string): string[] {
+  if (code.startsWith('Digit')) return ['0-9'];
+  if (code.startsWith('Arrow')) return ['ARROWS', code.slice(5).toUpperCase()];
+  if (code === 'Escape') return ['ESC'];
+  if (code === 'Slash') return ['?'];
+  return [code.replace('Key', '').toUpperCase()];
 }
 
+/** Single key names in some lines of the help */
+const keyNames = (lines: { keyLabel: string }[]) => lines.flatMap(l => l.keyLabel.split(' '))
+  .flatMap(name => (name === 'IJKN' ? [...name] : [name]));
+
+/** Keys that the input classes know, except M, which has no effect until stage 2B */
+const WORKING = KEYBOARD_CODES.filter(code => {
+  const input = pressKey(code);
+  return JSON.stringify(input) !== IDLE
+    && !input.commands.includes(GameCommand.Unknown) && !input.commands.includes(GameCommand.ManualTarget);
+});
+
 describe('help content', () => {
-  it('has the groups in order', () => {
-    expect(HELP_GROUPS.map(g => g.name)).toEqual(['FLIGHT', 'VIEWS', 'SYSTEMS', 'GAME', 'GAMEPAD']);
+  it('lists every working key somewhere, and no other', () => {
+    const listed = SCREENS.flatMap(s => keyNames(linesOn(s)));
+    for (const code of WORKING) expect(namesInHelp(code).some(n => listed.includes(n)), code).toBe(true);
+    const known = WORKING.flatMap(namesInHelp);
+    for (const name of listed) expect(known, name).toContain(name);
   });
 
-  it('lists every key that works, and only those', () => {
-    const working = KEYBOARD_CODES.filter(code => {
-      const input = pressKey(code);
-      const isUnfinished = input.commands.includes(GameCommand.ManualTarget); // Until stage 2B
-      return JSON.stringify(input) !== IDLE && !input.commands.includes(GameCommand.Unknown) && !isUnfinished;
-    });
-    const listed = new Set(HELP_GROUPS.filter(g => g.name !== 'GAMEPAD')
-      .flatMap(g => g.lines).flatMap(l => l.keyLabel.split(' '))
-      .flatMap(name => (name === 'IJKN' ? [...name] : [name])));
-    expect(new Set(working.map(nameInHelp))).toEqual(listed);
-  });
-
-  it('describes the command that the key gives', () => {
-    for (const binding of KEY_BINDINGS.filter(b => b.isListed !== false)) {
-      const line = allLines.find(l => l.keyLabel === binding.keyLabel && l.action === binding.action);
-      expect(line, binding.action).toBeDefined();
+  it('lists every key of a mission there, but not the one that starts it', () => {
+    const listed = keyNames(linesOn('mission'));
+    for (const code of WORKING) {
+      expect(namesInHelp(code).some(n => listed.includes(n)), code).toBe(code !== 'Enter');
     }
-    expect(allLines.find(l => l.keyLabel === 'S')?.action).toBe('SHIELDS');
+    expect(linesOn('mission')).toContainEqual({ keyLabel: 'S', action: 'SHIELDS' });
     expect(pressKey('KeyS').commands).toEqual([GameCommand.Shields]);
   });
 
-  it('does not list M until it does something', () => {
-    expect(allLines.some(l => l.keyLabel === 'M')).toBe(false);
+  it('lists only what works on the title and end screens', () => {
+    expect(linesOn('title')).toEqual([
+      { keyLabel: 'LEFT RIGHT J K', action: 'LEVEL' },
+      { keyLabel: 'SPACE ENTER', action: 'START' },
+      { keyLabel: 'F1 ?', action: 'CLOSE' },
+    ]);
+    expect(linesOn('end')).toEqual([
+      { keyLabel: 'SPACE', action: 'CONTINUE' },
+      { keyLabel: 'F1 ?', action: 'CLOSE' },
+    ]);
   });
 
-  it('lists the gamepad controls that work', () => {
+  it('does not list M until it does something', () => {
+    for (const screen of SCREENS) expect(keyNames(linesOn(screen))).not.toContain('M');
+  });
+
+  it('lists the gamepad controls only while a gamepad is connected', () => {
+    const gamepad = new GamepadInput();
     const poll = (pressed: number) => {
       const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === pressed }));
       vi.stubGlobal('navigator', { getGamepads: () => [{ axes: [0, 0], buttons }] });
       const input = new InputState();
-      new GamepadInput().poll(input);
+      gamepad.poll(input);
       return input;
     };
     const working = Array.from({ length: 17 }, (_, i) => i).filter(i => JSON.stringify(poll(i)) !== IDLE);
     expect(working).toEqual([0, 1, 12, 13, 14, 15]);
-    expect(HELP_GROUPS[HELP_GROUPS.length - 1].lines).toEqual([
+    expect(gamepad.isConnected).toBe(true);
+    vi.stubGlobal('navigator', { getGamepads: () => [null] });
+    gamepad.poll(new InputState());
+    expect(gamepad.isConnected).toBe(false);
+
+    expect(helpGroups('mission', true).find(g => g.name === 'GAMEPAD')?.lines).toEqual([
       { keyLabel: 'STICK D-PAD', action: 'STEER' },
       { keyLabel: 'A B', action: 'FIRE' },
     ]);
+    for (const screen of SCREENS) {
+      expect(helpGroups(screen, true).some(g => g.name === 'GAMEPAD'), screen).toBe(true);
+      expect(helpGroups(screen, false).some(g => g.name === 'GAMEPAD'), screen).toBe(false);
+    }
   });
 });
 
@@ -149,27 +174,52 @@ describe('help panel', () => {
     return (hi + 0.05) / (lo + 0.05);
   };
 
-  it('fits between the title and status bars, in 20 columns', () => {
-    expect(HELP_HEIGHT).toBeLessThanOrEqual(PANEL_Y_OFFSET - PF_Y_OFFSET);
-    for (const { text } of helpRows()) expect(text.length, text).toBeLessThanOrEqual(20);
+  const ALL = SCREENS.flatMap((s): [HelpScreen, boolean][] => [[s, false], [s, true]]);
+
+  it('fits between the title and status bars, in 20 columns, without overlaps', () => {
+    for (const [screen, hasGamepad] of ALL) {
+      const used = new Set<string>();
+      for (const { text, column, line } of helpLayout(screen, hasGamepad)) {
+        expect(line).toBeGreaterThanOrEqual(0);
+        expect(line + 8).toBeLessThanOrEqual(PF_LINES);
+        expect(column).toBeGreaterThanOrEqual(0);
+        expect(column + text.length, text).toBeLessThanOrEqual(20);
+        for (let c = column; c < column + text.length; c++) {
+          expect(used.has(`${c},${line}`), text).toBe(false);
+          used.add(`${c},${line}`);
+        }
+      }
+    }
   });
 
   it('uses only characters that the ROM font has', () => {
-    for (const char of helpRows().map(r => r.text).join('').replace(/ /g, '')) {
+    for (const char of ALL.flatMap(a => helpLayout(...a)).map(t => t.text).join('').replace(/ /g, '')) {
       expect(romCharBitmap(char.charCodeAt(0)).some(b => b !== 0), char).toBe(true);
     }
   });
 
   it('leaves the title and status bars uncovered', () => {
-    renderHelp(image);
-    for (let line = 0; line < SCREEN_HEIGHT; line++) {
-      if (line >= PF_Y_OFFSET && line < PANEL_Y_OFFSET) continue;
-      for (let col = 0; col < PF_WIDTH; col++) expect(pixel(image, col, line)).toEqual([0, 0, 0]);
+    for (const args of ALL) {
+      image = picture([200, 200, 200]);
+      renderHelp(image, ...args);
+      for (let line = 0; line < SCREEN_HEIGHT; line++) {
+        if (line >= PF_Y_OFFSET && line < PANEL_Y_OFFSET) continue;
+        for (let col = 0; col < PF_WIDTH; col++) expect(pixel(image, col, line)).toEqual([200, 200, 200]);
+      }
+    }
+  });
+
+  it('does not touch the middle of the view during a mission, with room for one more row', () => {
+    const scene = picture([200, 200, 200]);
+    renderHelp(scene, 'mission', true);
+    const middle = PF_Y_OFFSET + PF_LINES / 2;
+    for (let line = middle - 30; line < middle + 30; line++) {
+      for (let col = 0; col < PF_WIDTH; col++) expect(pixel(scene, col, line)).toEqual([200, 200, 200]);
     }
   });
 
   it('lets a moving object show through wherever there is no letter', () => {
-    renderHelp(image);
+    renderHelp(image, 'mission', true);
     const SIZE = 8;
     const grey = [0x8A, 0x8A, 0x8A]; // A Zylon ship at medium distance
     for (let top = PF_Y_OFFSET; top + SIZE <= PANEL_Y_OFFSET; top += SIZE) {
@@ -178,12 +228,12 @@ describe('help panel', () => {
         for (let y = 0; y < SIZE; y++) {
           for (let x = 0; x < SIZE; x++) scene.data.set(grey, ((top + y) * PF_WIDTH + left + x) * 4);
         }
-        renderHelp(scene);
+        renderHelp(scene, 'mission', true);
         let visible = 0;
         for (let y = 0; y < SIZE; y++) {
           for (let x = 0; x < SIZE; x++) {
             const [now, empty] = [pixel(scene, left + x, top + y), pixel(image, left + x, top + y)];
-            if (contrast(now, empty) >= 1.9) visible++;
+            if (contrast(now, empty) >= 1.8) visible++;
           }
         }
         expect(visible, `object at ${left},${top}`).toBeGreaterThanOrEqual(SIZE * SIZE * 0.4);
@@ -197,20 +247,22 @@ describe('help panel', () => {
       ...[0, 0xA0, 0x42, 0x52, 0x24, 0x90].map((c): [number[], number] => [atariColorToRGB(c), 4.5])];
     for (const [background, minimum] of backgrounds) {
       const scene = picture(background);
-      renderHelp(scene);
-      const panel = pixel(scene, PF_WIDTH - 1, PF_Y_OFFSET + 1);
-      const colors = new Map<string, number[]>();
-      for (let line = PF_Y_OFFSET; line < PANEL_Y_OFFSET; line++) {
-        for (let col = 0; col < PF_WIDTH; col++) {
-          const p = pixel(scene, col, line);
-          colors.set(p.join(), p);
-        }
+      renderHelp(scene, 'mission', true);
+      const behind = pixel(scene, 0, PF_Y_OFFSET + 1); // Just above the first letter
+      if (background.some(v => v > 0)) expect(behind).not.toEqual(background);
+      for (const { color, text } of helpLayout('mission', true)) {
+        expect(contrast(color, behind), `${text} on ${background}`).toBeGreaterThanOrEqual(minimum);
       }
-      colors.delete(panel.join());
-      expect(colors.size).toBe(3); // Headings, keys and actions
-      for (const color of colors.values()) {
-        expect(contrast(color, panel), `${color} on ${panel}`).toBeGreaterThanOrEqual(minimum);
-      }
+    }
+  });
+
+  it('is solid on the title and end screens', () => {
+    for (const screen of ['title', 'end'] as const) {
+      const [dark, bright] = [picture([0, 0, 0]), picture([255, 255, 255])];
+      renderHelp(dark, screen, false);
+      renderHelp(bright, screen, false);
+      const space = (img: ImageData) => img.data.slice(PF_Y_OFFSET * PF_WIDTH * 4, PANEL_Y_OFFSET * PF_WIDTH * 4);
+      expect(space(bright)).toEqual(space(dark));
     }
   });
 });

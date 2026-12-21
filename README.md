@@ -38,13 +38,13 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (438 tests)
+npm test              # single run (440 tests)
 npm run test:watch    # watch mode
 ```
 
 ## Controls
 
-Press **?** or **F1** at any time, also on the title screen and while paused, to show the keys over the game. The same key hides them.
+Press **?** or **F1** at any time, also on the title screen and while paused, to show the keys that work there. The same key hides them. During a mission the keys stand at the top and bottom of the view, so you can go on fighting. Gamepad controls are listed once the browser has seen the gamepad: press one of its buttons.
 
 ### Flight
 

@@ -120,7 +120,9 @@ export class CompositeRenderer {
       renderEndScreen(state.missionResult, canContinue, this.imageData, PF_Y_OFFSET);
     }
 
-    if (this.options.isHelpOpen) renderHelp(this.imageData);
+    if (this.options.isHelpOpen) {
+      renderHelp(this.imageData, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
+    }
 
     // --- Render title line (always, rows 0-15) ---
     this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0);

@@ -6,9 +6,13 @@ import { InputState } from './InputState';
 import { GAMEPAD_BINDINGS } from './KeyBindings';
 
 export class GamepadInput {
+  /** Browsers report a gamepad only after one of its buttons was pressed */
+  isConnected = false;
+
   poll(input: InputState): void {
     const gamepads = navigator.getGamepads();
     const gp = gamepads[0];
+    this.isConnected = !!gp;
     if (!gp) return;
 
     // Left stick for joystick
