@@ -105,3 +105,25 @@ export async function expectOutcomeShown(game, before) {
 
 /** Losing a few units while waiting is normal: life support, engines, shields */
 export const isAbout = (value, expected, tolerance = 2) => Math.abs(value - expected) <= tolerance;
+
+/** Skip the waiting for the Zylons' next turn, but not the turn. A clock tick is 41 frames */
+export async function nextTurn(game, message) {
+  await game.set({ zylonUnitTimer: 0 });
+  return game.until(s => s.message === message, 45);
+}
+
+/**
+ * Leave one starbase, with Zylons on three sides and a unit about to take the fourth. Returns the
+ * state when STARBASE SURROUNDED appears, or null. A unit rests in 1 of 256 turns (asm 11485), and the
+ * others then break up the siege, so there is a second try.
+ */
+export async function besiege(game, starbase) {
+  const { chart } = await game.state();
+  const siege = { [starbase]: 5, [starbase - 1]: 2, [starbase + 1]: 2, [starbase + 16]: 2, [starbase - 32]: 1 };
+  let surrounded = null;
+  for (let i = 0; i < 2 && !surrounded; i++) {
+    await game.set({ huntTimer: 0, galaxyMap: Object.fromEntries(chart.map((_, sector) => [sector, siege[sector] ?? 0])) });
+    surrounded = await nextTurn(game, 'STARBASE SURROUNDED');
+  }
+  return surrounded;
+}

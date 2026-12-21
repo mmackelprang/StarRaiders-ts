@@ -1,5 +1,5 @@
 import { dock } from '../lib/pilot.mjs';
-import { faceAttacker, inSights, isAbout, nearestSector, placeZylon, sectorAt, shootDown, takeHits, warpTo } from '../lib/play.mjs';
+import { besiege, faceAttacker, inSights, isAbout, nearestSector, nextTurn, placeZylon, sectorAt, shootDown, takeHits, warpTo } from '../lib/play.mjs';
 
 export const name = 'sound';
 export const stage = 2;
@@ -127,18 +127,12 @@ export async function run(game) {
   await warpTo(game, zylons);
   expectMessage('red alert', await during(() => game.step(1), 150), 'redAlert');
 
-  // --- Messages from a starbase: the same arrangement as in the alerts journey ---
-  await game.set({
-    huntTimer: 0, objects: { 0: { z: 0 }, 1: { z: 0 } },
-    galaxyMap: Object.fromEntries(state.chart.map((_, i) => [i, {
-      [LOST]: 5, [LOST - 1]: 2, [LOST + 1]: 2, [LOST + 16]: 2, [LOST - 32]: 1,
-    }[i] ?? 0])),
-  });
+  // --- Messages from a starbase ---
+  await game.set({ objects: { 0: { z: 0 }, 1: { z: 0 } } });
   await game.step(300);
-  for (const what of ['surrounded starbase', 'lost starbase']) {
-    await game.set({ zylonUnitTimer: 0 });
-    expectMessage(what, await during(() => game.step(45), 200), 'starbase');
-  }
+  expectMessage('surrounded starbase', await during(() => besiege(game, LOST), 200), 'starbase');
+  await game.step(60);
+  expectMessage('lost starbase', await during(() => nextTurn(game, 'STARBASE DESTROYED'), 200), 'starbase');
 
   // --- Damage and the end of our ship, in a new mission: novices take no damage ---
   await game.start({ level: 'commander' });

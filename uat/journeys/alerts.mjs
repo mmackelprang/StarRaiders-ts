@@ -1,5 +1,5 @@
 import { SPACE_VIEW } from '../driver.mjs';
-import { faceAttacker, sectorAt, takeHits } from '../lib/play.mjs';
+import { besiege, faceAttacker, nextTurn, sectorAt, takeHits } from '../lib/play.mjs';
 
 export const name = 'alerts';
 export const stage = 2;
@@ -10,7 +10,7 @@ const LOST = sectorAt(4, 2);
 
 /** RED ALERT is part of the warp journey */
 export async function run(game) {
-  const start = await game.start({ level: 'warrior' });
+  await game.start({ level: 'warrior' });
   await game.press('0');
   let state = await game.press('x');
   game.expect('a key without a meaning shows WHATS WRONG?', state.message === 'WHATS WRONG?', state.message);
@@ -60,26 +60,15 @@ export async function run(game) {
   }
 
   // --- A starbase under siege, asm 8901-8936 and 8991-9008 ---
-  // Three sides are taken. The last group is processed first and takes the fourth
-  await game.set({
-    subsystemDamage: { 5: 0 }, huntTimer: 0,
-    galaxyMap: Object.fromEntries(start.chart.map((_, i) => [i, {
-      [LOST]: 5, [LOST - 1]: 2, [LOST + 1]: 2, [LOST + 16]: 2, [LOST - 32]: 1,
-    }[i] ?? 0])),
-  });
-  /** Skip the waiting for the Zylons' next turn, not the turn. 41 frames is one clock tick */
-  const nextTurn = async message => {
-    await game.set({ zylonUnitTimer: 0 });
-    return game.until(s => s.message === message, 45);
-  };
-  const surrounded = await nextTurn('STARBASE SURROUNDED');
+  await game.set({ subsystemDamage: { 5: 0 } });
+  const surrounded = await besiege(game, LOST);
   const lost = 'a surrounded starbase is reported as destroyed one turn later';
   if (!game.expect('STARBASE SURROUNDED is announced', surrounded?.chart[LOST] === 5, surrounded?.message)) {
     game.cannotCheck(lost, 'STARBASE SURROUNDED is announced');
     return;
   }
   await game.step(300); // The message stays for 254 frames
-  const destroyed = await nextTurn('STARBASE DESTROYED');
+  const destroyed = await nextTurn(game, 'STARBASE DESTROYED');
   game.expect(lost, destroyed !== null && destroyed.chart[LOST] !== 5 && destroyed.starbases === 0,
     { message: destroyed?.message, sector: destroyed?.chart[LOST] });
 }
