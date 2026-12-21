@@ -126,8 +126,8 @@ describe('torpedo targets', () => {
       state.obj.zSign[2] = zSign;
       state.obj.zHi[2] = zHi;
       state.obj.zLo[2] = 0x80;
-      state.obj.xSign[2] = 1; // x = y = 0
-      state.obj.ySign[2] = 1;
+      state.obj.xHi[2] = 0xFF; // x = y = -256: in the path of the left torpedo
+      state.obj.yHi[2] = 0xFF;
       state.shapeType[2] = ShapeType.ZylonFighter;
       fireTorpedo(state);
       tick(loop, 60);
@@ -135,6 +135,7 @@ describe('torpedo targets', () => {
       expect(state.torpedoLife[0]).toBe(0);
       expect(state.pixelColumn[2]).toBe(-1);
 
+      state.barrelNr = 0;
       fireTorpedo(state);
       tick(loop, 60);
       expect(state.killCount).toBe(1);

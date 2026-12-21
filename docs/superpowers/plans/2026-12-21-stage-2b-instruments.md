@@ -56,8 +56,8 @@
 
 **Files:** Modify `src/game/Combat.ts`. Test: `tests/game/Contact.test.ts`
 
-- [ ] A hit needs the torpedo's drawn shape to touch the target's drawn shape, like the ROM's collision register (asm 6967), plus the existing range rules. Work from shape tables, not from drawn pixels, so both graphics modes give the same result.
-- [ ] Measure shots to hit with a simulated player who aims with the crosshairs, before and after, at near, middle and far range. If far targets become practically impossible, compare with the ROM's rules before changing anything, and report it.
+- [x] A hit needs the torpedo's drawn shape to touch the target's drawn shape, like the ROM's collision register (asm 6967), plus the existing range rules. Work from shape tables, not from drawn pixels, so both graphics modes give the same result.
+- [x] Measure shots to hit with a simulated player who aims with the crosshairs, before and after, at near, middle and far range. If far targets become practically impossible, compare with the ROM's rules before changing anything, and report it.
 
 ### Task 5: Long-Range Scan
 

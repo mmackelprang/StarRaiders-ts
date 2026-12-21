@@ -10,28 +10,12 @@
  */
 
 import { GameState } from '../core/GameState';
-import { PLSHAP1TAB, PLSHAP2TAB } from '../data/ShapeTables';
-import {
-  PLSHAPOFFTAB, PLSHAPCOLORTAB, PLSHAPBRITTAB, SHAPE_USES_TABLE1, shapeLines,
-} from '../data/ShapeMetadata';
+import { PLSHAPCOLORTAB, PLSHAPBRITTAB } from '../data/ShapeMetadata';
 import { atariColorToRGB } from './AtariPalette';
-import { PF_WIDTH, PF_LINES, LINES_PER_ROW, NUM_PLAYER_OBJECTS } from '../constants';
-import { ShapeType, ViewMode } from '../types';
+import { PF_WIDTH, PF_LINES, NUM_PLAYER_OBJECTS } from '../constants';
+import { ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
-
-/** Starbase wings start this many lines below the top of the centre (asm line 3714) */
-const WING_LINES_DOWN = 4;
-
-/**
- * First scan line of a shape, relative to the top of the space view. Shapes are centred
- * on their object's row; the wings of a starbase hang from the top of its centre.
- */
-function topLine(shapeType: ShapeType, cell: number, row: number): number {
-  const isWing = shapeType === ShapeType.StarbaseLeft || shapeType === ShapeType.StarbaseRight;
-  const lines = shapeLines(isWing ? ShapeType.StarbaseCenter : shapeType, cell);
-  const top = row * LINES_PER_ROW + 1 - (lines >> 1);
-  return isWing ? top + WING_LINES_DOWN : top;
-}
+import { drawnShape } from '../game/DrawnShapes';
 
 export class PlayerRenderer {
   /**
@@ -57,26 +41,12 @@ export class PlayerRenderer {
     state: GameState, index: number,
     imageData: ImageData, pfYOffset: number,
   ): void {
-    const col = state.pixelColumn[index];
-    const row = state.pixelRow[index];
-
-    // Skip if off-screen
-    if (col < 0 || row < 0) return;
-
     const shapeType = state.shapeType[index];
-    if (shapeType >= PLSHAPOFFTAB.length) return;
+    const shape = drawnShape(state, index);
+    if (!shape) return;
 
-    // Range index: ABS(z) high byte limited to 0..15; invisible at >= $2000 KM.
-    // It selects brightness and shape cell (asm lines 3731-3751).
-    const range = viewRangeHi(state, index);
-    if (range >= 0x20) return;
-    const brightnessIdx = Math.min(range, 15);
-    const cell = brightnessIdx >> 1; // 0=closest, 7=farthest
-
-    // Look up shape metadata
-    const height = shapeLines(shapeType, cell);
-    const offset = PLSHAPOFFTAB[shapeType][cell];
-    const table = SHAPE_USES_TABLE1[shapeType] ? PLSHAP1TAB : PLSHAP2TAB;
+    // Range index: ABS(z) high byte limited to 0..15 selects the brightness (asm lines 3731-3751)
+    const brightnessIdx = Math.min(viewRangeHi(state, index), 15);
 
     // Color: hue from color table, brightness from distance
     const colorEntry = PLSHAPCOLORTAB[shapeType];
@@ -88,20 +58,19 @@ export class PlayerRenderer {
     const color = (hue | brightness) ^ pulse;
     const [r, g, b] = atariColorToRGB(color);
 
-    const startLine = topLine(shapeType, cell, row);
     const data = imageData.data;
     const imgWidth = imageData.width;
 
-    for (let line = 0; line < height; line++) {
-      const scanLine = startLine + line;
+    for (let line = 0; line < shape.bytes.length; line++) {
+      const scanLine = shape.top + line;
       if (scanLine < 0 || scanLine >= PF_LINES) continue;
 
-      const shapeByte = table[offset + line] ?? 0;
+      const shapeByte = shape.bytes[line];
 
       // 8 pixels per byte, MSB = leftmost
       for (let bit = 0; bit < 8; bit++) {
         if (shapeByte & (0x80 >> bit)) {
-          const pixCol = col - 4 + bit; // Center horizontally (8px wide)
+          const pixCol = shape.left + bit;
           if (pixCol < 0 || pixCol >= PF_WIDTH) continue;
 
           const canvasIdx = ((scanLine + pfYOffset) * imgWidth + pixCol) * 4;
