@@ -18,6 +18,8 @@ export interface HelpLine {
   keyLabel: string;
   /** What it does, in as few letters as possible: the classic help has two columns of 10 */
   action: string;
+  /** The full name, for a help with more room */
+  longAction?: string;
 }
 
 interface Binding extends HelpLine {
@@ -59,15 +61,15 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     keyLabel: '0-9', action: 'SPEED', group: 'FLIGHT',
   })),
 
-  { codes: ['KeyF'], command: GameCommand.FrontView, keyLabel: 'F', action: 'FRONT', group: 'VIEWS' },
-  { codes: ['KeyA'], command: GameCommand.AftView, keyLabel: 'A', action: 'AFT', group: 'VIEWS' },
-  { codes: ['KeyL'], command: GameCommand.LongRangeScanView, keyLabel: 'L', action: 'SCAN', group: 'VIEWS' },
-  { codes: ['KeyG'], command: GameCommand.GalacticChartView, keyLabel: 'G', action: 'CHART', group: 'VIEWS' },
+  { codes: ['KeyF'], command: GameCommand.FrontView, keyLabel: 'F', action: 'FRONT', longAction: 'FRONT VIEW', group: 'VIEWS' },
+  { codes: ['KeyA'], command: GameCommand.AftView, keyLabel: 'A', action: 'AFT', longAction: 'AFT VIEW', group: 'VIEWS' },
+  { codes: ['KeyL'], command: GameCommand.LongRangeScanView, keyLabel: 'L', action: 'SCAN', longAction: 'LONG RANGE SCAN', group: 'VIEWS' },
+  { codes: ['KeyG'], command: GameCommand.GalacticChartView, keyLabel: 'G', action: 'CHART', longAction: 'GALACTIC CHART', group: 'VIEWS' },
 
   { codes: ['KeyS'], command: GameCommand.Shields, keyLabel: 'S', action: 'SHIELDS', group: 'SYSTEMS' },
-  { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'COMPUTER', group: 'SYSTEMS' },
-  { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING', group: 'SYSTEMS' },
-  { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'WARP', group: 'SYSTEMS' },
+  { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'COMPUTER', longAction: 'ATTACK COMPUTER', group: 'SYSTEMS' },
+  { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING', longAction: 'TRACKING COMPUTER', group: 'SYSTEMS' },
+  { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'WARP', longAction: 'HYPERWARP', group: 'SYSTEMS' },
   // Has no effect in the port yet
   { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'TARGET', group: 'SYSTEMS', inMission: false },
 
@@ -96,23 +98,41 @@ export const GAMEPAD_BINDINGS: readonly GamepadBinding[] = [
 ];
 
 export interface HelpGroup {
-  name: HelpGroupName;
+  /** START holds the keys of the title screen itself */
+  name: HelpGroupName | 'START';
   lines: HelpLine[];
 }
 
-/** The content of the help on a screen, for every renderer: only what works there */
+const ALL_BINDINGS: readonly Binding[] = [...KEY_BINDINGS, ...GAMEPAD_BINDINGS];
+
+/** Collect lines into groups, each line once */
+function addLine(groups: HelpGroup[], name: HelpGroup['name'], { keyLabel, action, longAction }: HelpLine): void {
+  if (groups.some(g => g.lines.some(l => l.keyLabel === keyLabel && l.action === action))) return;
+  let group = groups.find(g => g.name === name);
+  if (!group) groups.push(group = { name, lines: [] });
+  group.lines.push({ keyLabel, action, ...(longAction && { longAction }) });
+}
+
+/**
+ * The content of the help on a screen, for every renderer. The end screen and a mission
+ * show only what works there; the title screen also teaches the keys of a mission.
+ */
 export function helpGroups(screen: HelpScreen, hasGamepad: boolean): HelpGroup[] {
   const groups: HelpGroup[] = [];
-  for (const binding of [...KEY_BINDINGS, ...(hasGamepad ? GAMEPAD_BINDINGS : [])]) {
-    const shown = screen !== 'mission' ? binding.elsewhere?.[screen]
-      : binding.inMission === false ? undefined : binding;
-    if (!shown) continue;
-    const { keyLabel, action } = shown;
-    // Two keys of different groups may share a line on the title screen
-    if (groups.some(g => g.lines.some(l => l.keyLabel === keyLabel && l.action === action))) continue;
-    let group = groups.find(g => g.name === binding.group);
-    if (!group) groups.push(group = { name: binding.group, lines: [] });
-    group.lines.push({ keyLabel, action });
+  const bindings = ALL_BINDINGS.filter(b => hasGamepad || b.group !== 'GAMEPAD');
+  const isHelpKey = (b: Binding) => b.command === GameCommand.ToggleHelp;
+
+  if (screen === 'title') {
+    for (const b of [...bindings.filter(b => !isHelpKey(b)), ...bindings.filter(isHelpKey)]) {
+      if (b.elsewhere?.title) addLine(groups, 'START', b.elsewhere.title);
+    }
+  }
+  for (const b of bindings) {
+    if (screen === 'end') {
+      if (b.elsewhere?.end) addLine(groups, b.group, b.elsewhere.end);
+    } else if (b.inMission !== false) {
+      addLine(groups, b.group, b);
+    }
   }
   return groups;
 }

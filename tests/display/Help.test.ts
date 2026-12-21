@@ -76,12 +76,23 @@ describe('help content', () => {
     expect(pressKey('KeyS').commands).toEqual([GameCommand.Shields]);
   });
 
-  it('lists only what works on the title and end screens', () => {
-    expect(linesOn('title')).toEqual([
+  it('teaches a new player on the title screen: starting first, then all keys of a mission', () => {
+    expect(helpGroups('title', false)[0]).toEqual({ name: 'START', lines: [
       { keyLabel: 'LEFT RIGHT J K', action: 'LEVEL' },
       { keyLabel: 'SPACE ENTER', action: 'START' },
       { keyLabel: 'F1 ?', action: 'CLOSE' },
-    ]);
+    ] });
+    for (const hasGamepad of [false, true]) {
+      const shown = linesOn('title', hasGamepad);
+      for (const line of linesOn('mission', hasGamepad)) expect(shown).toContainEqual(line);
+      const texts = helpLayout('title', hasGamepad).map(t => t.text);
+      for (const name of ['LONG RANGE SCAN', 'ATTACK COMPUTER', 'TRACKING COMPUTER', 'HYPERWARP']) {
+        expect(texts).toContain(name);
+      }
+    }
+  });
+
+  it('lists only what works on the end screen', () => {
     expect(linesOn('end')).toEqual([
       { keyLabel: 'SPACE', action: 'CONTINUE' },
       { keyLabel: 'F1 ?', action: 'CLOSE' },

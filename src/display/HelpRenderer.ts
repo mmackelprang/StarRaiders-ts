@@ -1,7 +1,8 @@
 /**
  * Help overlay in classic style. During a mission the keys stand at the top and bottom of
  * the space view, and only the picture right behind them is dimmed, so that the player can
- * go on fighting. The other screens show no game and get a solid panel.
+ * go on fighting. The other screens show no game and get a solid
+ * panel, which on the title screen teaches all keys.
  * The content comes from helpGroups().
  */
 
@@ -14,6 +15,7 @@ import { drawRomTextAt } from './RomText';
 const CHAR = 8;
 const ROW = 9;
 const COLUMNS = PF_WIDTH / CHAR;
+const SPACE_LINES = PANEL_Y_OFFSET - PF_Y_OFFSET;
 /** Lines between the text and the title or status bar */
 const MARGIN = 2;
 
@@ -42,6 +44,22 @@ function entry({ keyLabel, action }: HelpLine, column: number, line: number, key
   ];
 }
 
+/** Fill rows of 20 columns with entries, whose line is still to be set */
+function flow(lines: readonly HelpLine[]): HelpText[][] {
+  const rows: HelpText[][] = [];
+  let column = COLUMNS;
+  for (const l of lines) {
+    const width = l.keyLabel.length + 1 + l.action.length;
+    if (column + width > COLUMNS) {
+      rows.push([]);
+      column = 0;
+    }
+    rows[rows.length - 1].push(...entry(l, column, 0));
+    column += width + 1;
+  }
+  return rows;
+}
+
 /** Views and systems side by side at the top, everything else at the bottom */
 function missionLayout(hasGamepad: boolean): HelpText[] {
   const texts: HelpText[] = [];
@@ -51,36 +69,53 @@ function missionLayout(hasGamepad: boolean): HelpText[] {
       const column = name === 'VIEWS' ? 0 : COLUMNS / 2;
       texts.push({ text: name, column, line: MARGIN, color: HEADING_COLOR });
       lines.forEach((l, i) => texts.push(...entry(l, column, MARGIN + (i + 1) * ROW)));
-      continue;
-    }
-    let column = COLUMNS; // Each group starts a new row
-    for (const l of lines) {
-      const width = l.keyLabel.length + 1 + l.action.length;
-      if (column + width > COLUMNS) {
-        bottomRows.push([]);
-        column = 0;
-      }
-      bottomRows[bottomRows.length - 1].push(...entry(l, column, 0));
-      column += width + 1;
+    } else {
+      bottomRows.push(...flow(lines));
     }
   }
-  const top = PANEL_Y_OFFSET - PF_Y_OFFSET - bottomRows.length * ROW - MARGIN;
+  const top = SPACE_LINES - bottomRows.length * ROW - MARGIN;
   bottomRows.forEach((row, i) => texts.push(...row.map(t => ({ ...t, line: top + i * ROW }))));
   return texts;
 }
 
+/** All keys below each other, with full names and even gaps between the groups */
+function titleLayout(hasGamepad: boolean): HelpText[] {
+  const blocks = helpGroups('title', hasGamepad).map(({ name, lines }) => {
+    const rows = flow(lines.map(l => ({ ...l, action: l.longAction ?? l.action })));
+    // The first group needs no heading, and STICK D-PAD tells enough about the last
+    if (name === 'START' || name === 'GAMEPAD') return rows;
+    return [[{ text: name, column: 0, line: 0, color: HEADING_COLOR }], ...rows];
+  });
+  const height = blocks.flat().length * CHAR;
+  const gap = Math.min(CHAR, Math.floor((SPACE_LINES - height) / (blocks.length + 1)));
+  let line = Math.floor((SPACE_LINES - height - gap * (blocks.length - 1)) / 2);
+  const texts: HelpText[] = [];
+  for (const rows of blocks) {
+    for (const row of rows) {
+      texts.push(...row.map(t => ({ ...t, line })));
+      line += CHAR;
+    }
+    line += gap;
+  }
+  return texts;
+}
+
 /** One entry per row, in the middle */
-function listLayout(screen: HelpScreen, hasGamepad: boolean): HelpText[] {
-  const lines = helpGroups(screen, hasGamepad).flatMap(g => g.lines);
+function endLayout(hasGamepad: boolean): HelpText[] {
+  const lines = helpGroups('end', hasGamepad).flatMap(g => g.lines);
   const keyWidth = Math.max(...lines.map(l => l.keyLabel.length));
   const width = keyWidth + 1 + Math.max(...lines.map(l => l.action.length));
-  const top = Math.floor((PANEL_Y_OFFSET - PF_Y_OFFSET) / 2) - lines.length * CHAR;
+  const top = Math.floor(SPACE_LINES / 2) - lines.length * CHAR;
   return lines.flatMap((l, i) => entry(l, Math.floor((COLUMNS - width) / 2), top + i * 2 * CHAR, keyWidth));
 }
 
 /** Where the help writes what */
 export function helpLayout(screen: HelpScreen, hasGamepad: boolean): HelpText[] {
-  return screen === 'mission' ? missionLayout(hasGamepad) : listLayout(screen, hasGamepad);
+  switch (screen) {
+    case 'title': return titleLayout(hasGamepad);
+    case 'mission': return missionLayout(hasGamepad);
+    case 'end': return endLayout(hasGamepad);
+  }
 }
 
 /** Draw the help over the space view of a finished picture */
