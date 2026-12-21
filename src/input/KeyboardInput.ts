@@ -72,8 +72,8 @@ export class KeyboardInput {
 
     if (this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyJ')) input.joystickX = -1;
     if (this.keysDown.has('ArrowRight') || this.keysDown.has('KeyK')) input.joystickX = 1;
-    if (this.keysDown.has('ArrowUp') || this.keysDown.has('KeyI')) input.joystickY = 1;
-    if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyN')) input.joystickY = -1;
+    if (this.keysDown.has('ArrowUp') || this.keysDown.has('KeyI')) input.joystickY = -1;
+    if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyN')) input.joystickY = 1;
 
     // Trigger from space bar
     input.trigger = this.keysDown.has('Space');

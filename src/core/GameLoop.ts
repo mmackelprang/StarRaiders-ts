@@ -344,6 +344,9 @@ export class GameLoop {
    * Rotate all space objects by joystick input.
    * Called externally after input processing.
    * Asm: Game loop Phase 8.
+   *
+   * @param joystickX +1 right, -1 left
+   * @param joystickY -1 up, +1 down
    */
   rotateField(joystickX: number, joystickY: number): void {
     const s = this.state;
@@ -351,9 +354,7 @@ export class GameLoop {
 
     // Horizontal rotation (around Y axis): affects x and z
     if (joystickX !== 0) {
-      let delta = joystickX > 0 ? 0x01 : 0xFF; // right=+1, left=-1
-      // Toggle for initial call (the subroutine toggles again internally)
-      delta = (delta ^ 0xFF) & 0xFF;
+      const delta = joystickX & 0xFF; // right=$01, left=$FF (asm line 3379)
 
       for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
         if (isEmptyTarget(s, i)) continue;
@@ -371,8 +372,7 @@ export class GameLoop {
 
     // Vertical rotation (around X axis): affects y and z
     if (joystickY !== 0) {
-      let delta = joystickY > 0 ? 0x01 : 0xFF; // up=+1, down=-1
-      delta = (delta ^ 0xFF) & 0xFF;
+      const delta = joystickY & 0xFF; // down=$01, up=$FF (asm line 3401)
 
       for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
         if (isEmptyTarget(s, i)) continue;

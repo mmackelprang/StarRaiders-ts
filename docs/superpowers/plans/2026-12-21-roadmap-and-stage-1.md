@@ -52,10 +52,10 @@ block play; otherwise they are logged as GitHub issues.
 
 **Interfaces:** Produces: `InputState.joystickX` is +1 right, -1 left; `joystickY` is -1 up, +1 down, as on Atari hardware (PORTA bit 0 is up; see STICKINCTAB, asm 10570).
 
-- [ ] Write failing tests. With a target at x=0, y=0, z=4000 and 10 calls of `rotateField`: right gives x < 0; left gives x > 0; stick up (-1) gives y > 0; stick down (+1) gives y < 0. In the Galactic Chart, stick up lowers `warpArrivalRow`. Arrow Up and gamepad up both give `joystickY === -1`.
-- [ ] Run; expect failures.
-- [ ] Pass the joystick value straight to `rotate` (asm 3379, 3401), and flip the sign of up/down in both input classes.
-- [ ] Run all tests; expect pass. Commit.
+- [x] Write failing tests. With a target at x=0, y=0, z=4000 and 10 calls of `rotateField`: right gives x < 0; left gives x > 0; stick up (-1) gives y > 0; stick down (+1) gives y < 0. In the Galactic Chart, stick up lowers `warpArrivalRow`. Arrow Up and gamepad up both give `joystickY === -1`.
+- [x] Run; expect failures.
+- [x] Pass the joystick value straight to `rotate` (asm 3379, 3401), and flip the sign of up/down in both input classes.
+- [x] Run all tests; expect pass. Commit.
 
 ### Task 2: Kills and winning
 
