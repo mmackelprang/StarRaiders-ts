@@ -21,7 +21,8 @@ import {
   checkZylonHit, processPlayerHit,
   isTorpedoInFlight, isEmptyTarget,
 } from '../game/Combat';
-import { updateDocking } from '../game/Docking';
+import { placeStarbaseWings, updateDocking } from '../game/Docking';
+import { subtractEnergy } from '../game/Energy';
 import { maneuverZylons } from '../game/Maneuver';
 import { updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
@@ -62,6 +63,7 @@ export class GameLoop {
 
     // Phase 10: Project all visible objects to screen coordinates
     this.projectAllObjects();
+    placeStarbaseWings(s);
 
     // Phase 10b: Replace stars that left the view
     this.recycleStars();
@@ -286,37 +288,10 @@ export class GameLoop {
     const totalDrain = 1 + s.drainShields + s.drainAttComp + s.drainEngines;
     s.energyCount += totalDrain;
 
-    // Check for overflow (consume one BCD energy unit per overflow)
+    // Consume one energy unit per overflow
     while (s.energyCount >= 256) {
       s.energyCount -= 256;
-
-      // BCD subtract 1 from energy
-      let lo = s.energyLo;
-      let hi = s.energyHi;
-
-      // Decrement low byte (BCD)
-      const onesDigit = lo & 0x0F;
-      const tensDigit = (lo >> 4) & 0x0F;
-      const hundDigit = hi & 0x0F;
-      const thouDigit = (hi >> 4) & 0x0F;
-
-      let total = thouDigit * 1000 + hundDigit * 100 + tensDigit * 10 + onesDigit;
-      total--;
-
-      if (total <= 0) {
-        s.energyHi = 0x00;
-        s.energyLo = 0x00;
-        s.isGameOver = true;
-        return;
-      }
-
-      // Convert back to BCD
-      const t = Math.floor(total / 1000) % 10;
-      const h = Math.floor(total / 100) % 10;
-      const te = Math.floor(total / 10) % 10;
-      const o = total % 10;
-      s.energyHi = (t << 4) | h;
-      s.energyLo = (te << 4) | o;
+      subtractEnergy(s, 1);
     }
   }
 
@@ -344,6 +319,9 @@ export class GameLoop {
    * Rotate all space objects by joystick input.
    * Called externally after input processing.
    * Asm: Game loop Phase 8.
+   *
+   * @param joystickX +1 right, -1 left
+   * @param joystickY -1 up, +1 down
    */
   rotateField(joystickX: number, joystickY: number): void {
     const s = this.state;
@@ -351,9 +329,7 @@ export class GameLoop {
 
     // Horizontal rotation (around Y axis): affects x and z
     if (joystickX !== 0) {
-      let delta = joystickX > 0 ? 0x01 : 0xFF; // right=+1, left=-1
-      // Toggle for initial call (the subroutine toggles again internally)
-      delta = (delta ^ 0xFF) & 0xFF;
+      const delta = joystickX & 0xFF; // right=$01, left=$FF (asm line 3379)
 
       for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
         if (isEmptyTarget(s, i)) continue;
@@ -371,8 +347,7 @@ export class GameLoop {
 
     // Vertical rotation (around X axis): affects y and z
     if (joystickY !== 0) {
-      let delta = joystickY > 0 ? 0x01 : 0xFF; // up=+1, down=-1
-      delta = (delta ^ 0xFF) & 0xFF;
+      const delta = joystickY & 0xFF; // down=$01, up=$FF (asm line 3401)
 
       for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
         if (isEmptyTarget(s, i)) continue;

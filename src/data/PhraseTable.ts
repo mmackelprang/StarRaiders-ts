@@ -120,8 +120,6 @@ export const TITLE_PHRASES: Record<number, string> = {
   0x1E: 'STANDBY',
   0x1F: 'DOCKING ABORTED',
   0x21: 'TRANSFER COMPLETE',
-  0x23: 'SHIP DESTROYED',
-  0x35: 'MISSION COMPLETE',
   0x75: 'RED ALERT',
   // View names (custom additions for the TypeScript port)
   0xF0: 'FRONT VIEW',

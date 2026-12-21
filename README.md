@@ -4,7 +4,7 @@ A faithful browser-based recreation of **Star Raiders** (Atari, 1979), ported li
 
 Star Raiders was one of the first home console games to feature real-time 3D space combat, a strategic galactic map, energy management, and subsystem damage — all running on an Atari 800 with 8 KB of ROM. It was a landmark title that influenced space combat games for decades, from Elite to Wing Commander.
 
-This port preserves the original's integer arithmetic, sign-magnitude coordinate system, 33-phase game loop structure, and even intentional bugs from the assembly source. No game logic uses floating point — every calculation mirrors the 6502's byte-level behavior.
+This port preserves the original's integer arithmetic, 3-byte coordinate system, 33-phase game loop structure, and even intentional bugs from the assembly source. No game logic uses floating point — every calculation mirrors the 6502's byte-level behavior.
 
 ## Prerequisites
 
@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (207 tests)
+npm test              # single run (305 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -111,7 +111,7 @@ Everything drains energy:
 - **Attack computer** — moderate drain when active
 - **Engines** — drain proportional to speed
 
-Your energy starts at 9999. Monitor it on the control panel. Dock at a starbase (approach slowly at zero velocity with shields down in a starbase sector) to fully refuel and repair all subsystems.
+Your energy starts at 9999. Monitor it on the control panel. Dock at a starbase to fully refuel and repair all subsystems: warp to its sector, fly up to it, and stop (speed 0) when it is close and just above the centre of the Front view. Stay still until the transfer vessel has reached you.
 
 ### Subsystem Damage
 
@@ -120,8 +120,8 @@ Enemy hits can damage or destroy any of six subsystems:
 | Subsystem | Effect when damaged/destroyed |
 |-----------|------------------------------|
 | Photon Torpedoes | Can't fire (or single barrel only) |
-| Engines | Speed capped |
-| Shields | Forced off — next hit is fatal |
+| Engines | When destroyed: at most speed 5 |
+| Shields | When destroyed: no protection, even if switched on — next hit is fatal |
 | Attack Computer | Forced off, no targeting display |
 | Long-Range Scan | LRS view blank |
 | Sub-Space Radio | No starbase warnings |
@@ -137,16 +137,18 @@ From the Galactic Chart, move the arrival marker with the joystick and press **H
 3. **Hyperspace** — energy is consumed based on distance
 4. **Deceleration** — you arrive at the destination sector
 
-On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Press **Space** during warp to abort (costs 100 energy).
+On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Press any speed key (**0-9**) during warp to abort (costs 100 energy). You cannot fire during warp.
 
 ### Scoring and Rank
+
+A mission ends when all Zylons are destroyed, when you press Escape, when your ship is destroyed, or when it runs out of energy. The end screen shows your rank; press Space to return to the title.
 
 Your final score determines your rank (from "Galactic Cook" to "Star Commander") and class (5 to 1). Score is based on:
 
 - **+6** per Zylon ship destroyed
 - **-3** per starbase you accidentally destroy
 - **-18** per starbase lost to Zylon siege
-- **-1** per time interval that passes
+- **-1** per time interval that passes, and per 100 units of energy used
 - **Bonus** based on mission outcome and difficulty level
 
 Higher difficulty levels (Novice, Pilot, Warrior, Commander) increase enemy aggressiveness, damage probability, and hyperwarp marker drift.
@@ -165,7 +167,7 @@ src/
     GameState.ts          # All mutable state (mirrors zero-page $62-$E3)
     Clock.ts              # 60 fps RAF timing
   math/
-    PositionVector.ts     # 3-byte sign-magnitude arithmetic
+    PositionVector.ts     # 3-byte coordinate arithmetic
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
     Projection.ts         # 8-iteration binary division + MAPTO80
     FixedPoint.ts         # Integer helpers, LFSR random
@@ -179,7 +181,7 @@ src/
 ### Key design decisions
 
 - **Integer arithmetic only** — no floats in game logic. Preserves 6502 overflow and truncation behavior exactly.
-- **Sign-magnitude storage** — positions use 3 bytes (sign + hi + lo). Velocities use 1 byte (B7=sign, B6-0=magnitude). This is NOT two's complement.
+- **Coordinates and velocities** — positions use 3 bytes (sign + hi + lo): negative positions are two's complement with a separate sign byte (1 = positive, 0 = negative). Velocities use 1 byte of sign-magnitude (B7=sign, B6-0=magnitude).
 - **Bug preservation** — the original torpedo forward-motion skip bug at $A3C1 is faithfully replicated.
 - **State in one place** — `GameState` holds all mutable state. Renderers are pure functions of state.
 - **Frame-locked** — each `requestAnimationFrame` tick = one game loop iteration, matching the original's VBI-locked design.

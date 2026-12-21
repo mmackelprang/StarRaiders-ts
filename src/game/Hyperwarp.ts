@@ -14,18 +14,18 @@
 import { GameState } from '../core/GameState';
 import { WARPENERGYTAB } from '../data/VelocityTables';
 import { VEERMASKTAB, VICINITYMASKTAB, WARPSTARXTAB, WARPSTARYTAB } from '../data/GalaxyTables';
-import { NUMSPCOBJ_ALL, POS_SIGN_POS } from '../constants';
+import { NUMSPCOBJ_ALL, PF_CENTER_X, PF_CENTER_Y, POS_SIGN_POS } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
-import { ViewMode, ShapeType } from '../types';
+import { DockState, MissionLevel, ViewMode, ShapeType } from '../types';
+import { removeTarget } from './Combat';
+import { spawnStarbase } from './Docking';
+import { subtractEnergy } from './Energy';
 import { spawnZylons } from './Maneuver';
-
-/** Decelerating from velocity 255 to 0 after arrival covers 32640 ($7F80) KM */
-const ARRIVAL_COAST_HI = 0x7F;
 
 /** Engage hyperwarp from Galactic Chart (keyboard 'H'). */
 export function engageHyperwarp(state: GameState): void {
-  if (state.warpState !== 0) return; // Already engaged
+  if (state.warpState !== 0 || state.isGameOver) return; // Already engaged
 
   state.warpState = 0x7F;
   state.newVelocity = 255;
@@ -49,24 +49,27 @@ export function engageHyperwarp(state: GameState): void {
   state.obj.zLo[pl] = 0;
   state.shapeType[pl] = ShapeType.HyperwarpMarker;
 
+  // Not drawn yet: an old torpedo position in this slot must not shift the arrival marker
+  state.pixelColumn[pl] = -1;
+  state.pixelRow[pl] = -1;
+
   // Save current arrival marker as temp for veer tracking
   state.warpTempColumn = state.warpArrivalColumn;
   state.warpTempRow = state.warpArrivalRow;
 
-  // Set veer mask based on warp energy / mission level
-  const veerIdx = (state.warpEnergy >>> 3) & 0x03;
-  state.veerMask = VEERMASKTAB[veerIdx];
+  // Bits 7..6 of the warp energy pick the veer strength (asm lines 7304-7315)
+  state.veerMask = state.missionLevel === MissionLevel.Novice ? 0 : VEERMASKTAB[state.warpEnergy >> 6];
 
   state.newTitlePhrase = 0x11; // "HYPERWARP ENGAGED"
 }
 
-/** Abort hyperwarp (trigger during warp). Costs 100 energy. */
+/** Abort hyperwarp (speed key during warp). Costs 100 energy. Asm reference: lines 4906-4909. */
 export function abortHyperwarp(state: GameState): void {
   if (state.warpState === 0) return;
   endWarp(state);
   state.newTitlePhrase = 0x17; // "HYPERWARP ABORTED"
   // Penalty: 100 energy
-  subtractBcdEnergy(state, 100);
+  subtractEnergy(state, 100);
 }
 
 /**
@@ -78,9 +81,9 @@ export function updateHyperwarp(state: GameState): void {
 
   if (state.warpState === 0xFF) {
     // === HYPERSPACE PHASE: drain warp energy ===
+    if (state.warpEnergy > 0) state.warpEnergy--;
     if (state.warpEnergy > 0) {
-      state.warpEnergy--;
-      subtractBcdEnergy(state, 10);
+      subtractEnergy(state, 10);
     } else {
       // Warp complete — deceleration
       completeWarp(state);
@@ -96,12 +99,11 @@ export function updateHyperwarp(state: GameState): void {
     state.warpState = 0xFF;
     state.velocityHi = 1;
     calcWarp(state);
-    // Leave the old sector's Zylon ships and torpedo behind (asm lines 4969-4972)
-    for (let i = 0; i < 3; i++) {
-      state.obj.zHi[i] = 0;
-      state.obj.zLo[i] = 0;
-    }
-    state.newTitlePhrase = 0x13; // "HYPERSPACE"
+    // Leave Zylon ships and their torpedo behind (asm lines 4969-4975). A starbase stays
+    // until arrival, because DOCKING keeps it alive (asm lines 6179-6189).
+    if (!state.isStarbaseSector) removeTargets(state);
+    clearVessel(state);
+    state.newTitlePhrase = 0x1B; // "HYPERSPACE"
     // Expand object count for trail objects
     state.maxSpaceObjIndex = NUMSPCOBJ_ALL - 1;
     return;
@@ -110,22 +112,15 @@ export function updateHyperwarp(state: GameState): void {
   // The marker keeps its distance to our ship (asm lines 4757-4758)
   state.obj.zHi[3] = 0x1F;
 
-  // Veer the Hyperwarp Target Marker (non-Novice)
+  // Veer the Hyperwarp Target Marker (non-Novice) in 1 of 16 game loops. The ROM tests for a
+  // random byte < 16, but after that the shift register of randomByte() gives no negative speeds.
   if (state.missionLevel > 0 && (randomByte() & 0x0F) === 0) {
     // Random veer velocity within mask
-    const veer = randomByte() & state.veerMask;
-    state.obj.xVel[3] = veer;
-    state.obj.yVel[3] = (randomByte() & state.veerMask) ^ 0x80;
+    state.obj.xVel[3] = (randomByte() | 0x10) & state.veerMask;
+    state.obj.yVel[3] = (randomByte() | 0x10) & state.veerMask;
   }
 
-  // Update arrival marker position from PLAYER3's drift
-  // (offset from center position: column 125, row 119 in PM coords)
-  const pl3Col = state.pixelColumn[3];
-  const pl3Row = state.pixelRow[3];
-  if (pl3Col >= 0 && pl3Row >= 0) {
-    state.warpArrivalColumn = (state.warpTempColumn + (pl3Col - 80)) & 0x7F;
-    state.warpArrivalRow = (state.warpTempRow + (pl3Row - 48)) & 0x7F;
-  }
+  moveArrivalMarker(state);
 
   // Star trail creation (velocity 128-253)
   if (vel >= 128) {
@@ -135,6 +130,26 @@ export function updateHyperwarp(state: GameState): void {
       initTrail(state);
     }
   }
+}
+
+/**
+ * Move the arrival marker by the offset of the Hyperwarp Target Marker (PLAYER3) from
+ * its centered position. Asm reference: lines 4760-4774.
+ *
+ * The offset is in Player/Missile pixels, relative to column 125 and row 119. At n pixels
+ * from the screen center the ROM puts a PLAYER at (asm lines 9408-9429 and 9480-9515)
+ * - column 125 + n in the right half, 124 - n in the left half
+ * - row 121 - 2 * n in the upper half, 122 + 2 * n in the lower half
+ */
+function moveArrivalMarker(state: GameState): void {
+  if (state.pixelColumn[3] < 0 || state.pixelRow[3] < 0) return; // Not in view
+
+  const columns = Math.abs(state.pixelColumn[3] - PF_CENTER_X);
+  const rows = Math.abs(state.pixelRow[3] - PF_CENTER_Y);
+  const dColumn = state.obj.xSign[3] === POS_SIGN_POS ? columns : -1 - columns;
+  const dRow = state.obj.ySign[3] === POS_SIGN_POS ? 2 - 2 * rows : 3 + 2 * rows;
+  state.warpArrivalColumn = (state.warpTempColumn + dColumn) & 0x7F;
+  state.warpArrivalRow = (state.warpTempRow + dRow) & 0x7F;
 }
 
 /**
@@ -209,9 +224,11 @@ function initTrail(state: GameState): void {
 
 /** Complete warp — arrive at destination sector. */
 function completeWarp(state: GameState): void {
-  state.newTitlePhrase = 0x15; // "HYPERWARP COMPLETE"
+  state.newTitlePhrase = 0x19; // "HYPERWARP COMPLETE"
 
   endWarp(state);
+  removeTargets(state);
+  state.isStarbaseSector = false; // asm line 4843
 
   // Update departure to arrival
   state.warpDepartureColumn = state.warpArrivalColumn;
@@ -227,10 +244,10 @@ function completeWarp(state: GameState): void {
   // Check sector contents
   const sectorVal = state.galaxyMap[state.currentSector];
   if (sectorVal === 5) {
-    state.isStarbaseSector = true;
+    spawnStarbase(state);
   } else if (sectorVal > 0 && sectorVal <= 4) {
     // Zylon sector — spawn enemies and red alert
-    spawnZylons(state, ARRIVAL_COAST_HI);
+    spawnZylons(state);
     state.redAlertLife = 255;
   }
 }
@@ -246,19 +263,16 @@ function endWarp(state: GameState): void {
   // Remove the Hyperwarp Target Marker (asm lines 4964, 4973)
   state.shapeType[3] = ShapeType.PhotonTorpedo;
   state.torpedoLife[0] = 0;
+  clearVessel(state);
 }
 
-/** Subtract BCD energy (decimal amount). */
-function subtractBcdEnergy(state: GameState, amount: number): void {
-  let total = (state.energyHi >> 4) * 1000 + (state.energyHi & 0xF) * 100 +
-              (state.energyLo >> 4) * 10 + (state.energyLo & 0xF);
-  total -= amount;
-  if (total <= 0) {
-    state.energyHi = 0;
-    state.energyLo = 0;
-    state.isGameOver = true;
-    return;
-  }
-  state.energyHi = (Math.floor(total / 1000) << 4) | (Math.floor(total / 100) % 10);
-  state.energyLo = (Math.floor(total / 10) % 10 << 4) | (total % 10);
+function removeTargets(state: GameState): void {
+  for (let i = 0; i < 3; i++) removeTarget(state, i);
+}
+
+/** Remove the transfer vessel, or torpedo 1, and stop docking (asm lines 4974-4975) */
+function clearVessel(state: GameState): void {
+  state.shapeType[4] = ShapeType.PhotonTorpedo;
+  state.torpedoLife[1] = 0;
+  state.dockState = DockState.NotDocked;
 }

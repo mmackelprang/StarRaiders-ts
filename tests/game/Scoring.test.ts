@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
-import { calculateFinalScore, gameOver, GameOverOutcome } from '../../src/game/Scoring';
+import { calculateFinalScore, GameOverOutcome } from '../../src/game/Scoring';
 import { MissionLevel } from '../../src/types';
 
 describe('Scoring', () => {
@@ -73,20 +73,15 @@ describe('Scoring', () => {
       expect(result.rankIndex).toBe(18);
       expect(result.rankName).toBe('STAR COMMANDER');
     });
-  });
 
-  describe('gameOver', () => {
-    it('sets game over state', () => {
+    it('is class 1 above the highest rank (asm lines 7475-7478)', () => {
       const state = new GameState();
       state.reset();
-      state.score = 50;
-
-      const result = gameOver(state, GameOverOutcome.MissionAborted);
-
-      expect(state.isGameOver).toBe(true);
-      expect(state.isDemoMode).toBe(true);
-      expect(state.newVelocity).toBe(0);
-      expect(result.totalScore).toBeGreaterThan(0);
+      state.missionLevel = MissionLevel.Commander;
+      for (const score of [193, 200, 288]) {
+        state.score = score;
+        expect(calculateFinalScore(state, GameOverOutcome.MissionComplete).classNumber).toBe(1);
+      }
     });
   });
 });

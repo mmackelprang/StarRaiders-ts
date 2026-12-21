@@ -128,6 +128,7 @@ describe('torpedo targets', () => {
       state.obj.zLo[2] = 0x80;
       state.obj.xSign[2] = 1; // x = y = 0
       state.obj.ySign[2] = 1;
+      state.shapeType[2] = ShapeType.ZylonFighter;
       fireTorpedo(state);
       tick(loop, 60);
       expect(state.killCount).toBe(1);
@@ -137,6 +138,21 @@ describe('torpedo targets', () => {
       fireTorpedo(state);
       tick(loop, 60);
       expect(state.killCount).toBe(1);
+    });
+  }
+
+  for (const [name, view, zSign, zHi] of [
+    ['Front', ViewMode.Front, 1, 0x20], ['Aft', ViewMode.Aft, 0, 0xDF],
+  ] as const) {
+    it(`does not hit a ship too far away to be seen in ${name} view (asm lines 3736-3737)`, () => {
+      const { state, loop } = newGame(view);
+      state.setX(0, { sign: 1, hi: 0, lo: 0 });
+      state.setY(0, { sign: 1, hi: 0, lo: 0 });
+      state.setZ(0, { sign: zSign, hi: zHi, lo: 0x80 });
+      state.shapeType[0] = ShapeType.ZylonFighter;
+      fireTorpedo(state);
+      tick(loop, 60);
+      expect(state.killCount).toBe(0);
     });
   }
 

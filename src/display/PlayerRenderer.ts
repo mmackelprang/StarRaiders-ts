@@ -72,7 +72,9 @@ export class PlayerRenderer {
     const hue = colorEntry & 0xF0;
     // For shape type 9 (hyperwarp marker), the color entry includes full brightness
     const brightness = (colorEntry & 0x0F) ? (colorEntry & 0x0F) : PLSHAPBRITTAB[brightnessIdx];
-    const color = hue | brightness;
+    // Brightness pulsates in a starbase sector (asm lines 3719-3722 and 3766)
+    const pulse = state.isStarbaseSector ? state.count256 & 0x0F : 0;
+    const color = (hue | brightness) ^ pulse;
     const [r, g, b] = atariColorToRGB(color);
 
     // Center sprite vertically on the object's pixel row

@@ -3,7 +3,8 @@ import { GameState } from '../../src/core/GameState';
 import {
   engageHyperwarp, abortHyperwarp, updateHyperwarp, selectWarp,
 } from '../../src/game/Hyperwarp';
-import { ShapeType, ViewMode } from '../../src/types';
+import { GameLoop } from '../../src/core/GameLoop';
+import { MissionLevel, ShapeType, ViewMode } from '../../src/types';
 
 describe('Hyperwarp', () => {
   describe('engageHyperwarp', () => {
@@ -115,7 +116,7 @@ describe('Hyperwarp', () => {
       const state = new GameState();
       state.reset();
       state.warpState = 0xFF;
-      state.warpEnergy = 1;
+      state.warpEnergy = 2;
       state.warpArrivalColumn = 0x20;
       state.warpArrivalRow = 0x30;
       // Pre-compute arrival sector (normally done during hyperspace transition)
@@ -123,15 +124,92 @@ describe('Hyperwarp', () => {
       state.arrivalSector = arrSector;
       state.galaxyMap[arrSector] = 0;
 
-      // First call: decrements energy to 0
       updateHyperwarp(state);
-      expect(state.warpEnergy).toBe(0);
+      expect(state.warpState).toBe(0xFF);
 
-      // Second call: energy is 0, triggers completeWarp
+      // The last unit is not charged (asm lines 4818-4822)
       updateHyperwarp(state);
+      expect([state.energyHi, state.energyLo]).toEqual([0x99, 0x89]);
       expect(state.warpState).toBe(0);
       expect(state.currentSector).toBe(arrSector);
     });
+  });
+
+  describe('destination', () => {
+    /** Warp hands-off and return the state on arrival */
+    function warp(row: number, prepare: (state: GameState) => void = () => {}) {
+      const state = new GameState();
+      state.reset();
+      state.galaxyMap.fill(0);
+      state.galaxyMap[0] = 1; // The mission goes on
+      state.warpArrivalRow = row;
+      state.warpArrivalColumn = 0x54;
+      prepare(state);
+      engageHyperwarp(state);
+      const loop = new GameLoop(state);
+      for (let f = 0; f < 900 && state.warpState !== 0; f++) loop.tick();
+      return state;
+    }
+
+    it('is the chosen position in all 128 rows in Novice missions', () => {
+      for (let row = 0; row < 128; row++) {
+        const state = warp(row);
+        expect([state.warpDepartureRow, state.warpDepartureColumn, state.currentSector])
+          .toEqual([row, 0x54, (row & 0x70) | 0x0A]);
+      }
+    });
+
+    it('follows the target marker as in the ROM (asm lines 4760-4774)', () => {
+      const state = new GameState();
+      state.reset();
+      engageHyperwarp(state);
+      // [x sign, column, y sign, row] and the offset in chart pixels
+      for (const [xSign, column, ySign, row, dColumn, dRow] of [
+        [1, 80, 1, 47, 0, 0], [1, 85, 1, 46, 5, -2], [0, 75, 1, 48, -6, 2],
+        [1, 80, 0, 48, 0, 3], [1, 80, 0, 50, 0, 7],
+      ]) {
+        state.obj.xSign[3] = xSign;
+        state.obj.ySign[3] = ySign;
+        state.pixelColumn[3] = column;
+        state.pixelRow[3] = row;
+        updateHyperwarp(state);
+        expect([state.warpArrivalColumn - state.warpTempColumn, state.warpArrivalRow - state.warpTempRow])
+          .toEqual([dColumn, dRow]);
+      }
+    });
+
+    it('is not shifted by an old torpedo position when warping from the chart', () => {
+      const state = warp(0x47, s => {
+        s.viewMode = ViewMode.GalacticChart;
+        s.pixelColumn[3] = 100;
+        s.pixelRow[3] = 90;
+      });
+      expect(state.currentSector).toBe(0x4A);
+    });
+  });
+
+  it('veers with the strength for bits 7..6 of the energy (asm lines 7304-7315 and 4789-4798)', () => {
+    for (const [level, energy, min, max] of [
+      [MissionLevel.Pilot, 0x3F, 16, 31], [MissionLevel.Pilot, 0x40, 32, 63],
+      [MissionLevel.Pilot, 0x98, 64, 95], [MissionLevel.Commander, 0xC0, 96, 127],
+      [MissionLevel.Novice, 0xC0, 0, 0],
+    ]) {
+      const state = new GameState();
+      state.reset();
+      state.missionLevel = level;
+      state.warpEnergy = energy;
+      engageHyperwarp(state);
+      const speeds = new Set<number>([0]);
+      for (let f = 0; f < 2000; f++) {
+        updateHyperwarp(state);
+        speeds.add(state.obj.xVel[3] & 0x7F);
+        speeds.add(state.obj.yVel[3] & 0x7F);
+      }
+      const top = Math.max(...speeds);
+      expect(top).toBeGreaterThanOrEqual(min);
+      expect(top).toBeLessThanOrEqual(max);
+      expect([...speeds].every(speed => speed === 0 || speed >= 16)).toBe(true);
+    }
   });
 
   describe('selectWarp', () => {
