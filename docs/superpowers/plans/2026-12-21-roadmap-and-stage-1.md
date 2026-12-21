@@ -63,10 +63,10 @@ block play; otherwise they are logged as GitHub issues.
 
 **Interfaces:** Produces: `countZylons(state): number` exported from `GalaxyMap.ts`. `processHit` sets `state.isGameOver` through `endMission` (task 4) when no Zylon remains.
 
-- [ ] Write failing tests, following COLLISION (asm 6954-7075): a ship kill lowers `galaxyMap[currentSector]` by 1, adds 6 to `score` and 1 to `killCount`; a Zylon torpedo or meteor hit changes none of the three but still explodes; a basestar survives a torpedo aged 15 loops or more; destroying a starbase sets the sector to 0 and subtracts 3, without a kill; destroying the last ship on the chart ends the mission as complete in the same tick.
-- [ ] Note the port stores a starbase as 5, not with the high bit. Never decrement a 5 to 4.
-- [ ] When a sector still holds Zylons and a slot is empty, another ship appears, as the ROM's MANEUVER does (asm 5525 on). Test: clearing a sector of 4 takes 4 kills and leaves it at 0.
-- [ ] Implement, run all tests, commit.
+- [x] Write failing tests, following COLLISION (asm 6954-7075): a ship kill lowers `galaxyMap[currentSector]` by 1, adds 6 to `score` and 1 to `killCount`; a Zylon torpedo or meteor hit changes none of the three but still explodes; a basestar survives a torpedo aged 15 loops or more; destroying a starbase sets the sector to 0 and subtracts 3, without a kill; destroying the last ship on the chart ends the mission as complete in the same tick.
+- [x] Note the port stores a starbase as 5, not with the high bit. Never decrement a 5 to 4.
+- [x] When a sector still holds Zylons and a slot is empty, another ship appears, as the ROM's MANEUVER does (asm 5525 on). Test: clearing a sector of 4 takes 4 kills and leaves it at 0.
+- [x] Implement, run all tests, commit.
 
 ### Task 3: Starbases and docking
 

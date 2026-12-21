@@ -20,9 +20,6 @@ import { coordFromSigned } from '../math/PositionVector';
 import { ViewMode, ShapeType } from '../types';
 import { spawnZylons } from './Maneuver';
 
-/** Decelerating from velocity 255 to 0 after arrival covers 32640 ($7F80) KM */
-const ARRIVAL_COAST_HI = 0x7F;
-
 /** Engage hyperwarp from Galactic Chart (keyboard 'H'). */
 export function engageHyperwarp(state: GameState): void {
   if (state.warpState !== 0) return; // Already engaged
@@ -230,7 +227,7 @@ function completeWarp(state: GameState): void {
     state.isStarbaseSector = true;
   } else if (sectorVal > 0 && sectorVal <= 4) {
     // Zylon sector — spawn enemies and red alert
-    spawnZylons(state, ARRIVAL_COAST_HI);
+    spawnZylons(state);
     state.redAlertLife = 255;
   }
 }

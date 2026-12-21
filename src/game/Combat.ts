@@ -17,11 +17,15 @@ import {
 import { ShapeType, ViewMode, HitBadness } from '../types';
 import { randomByte } from '../math/FixedPoint';
 import { applyDamage } from './Damage';
+import { countZylons } from './GalaxyMap';
+import { endMission } from './Mission';
 
 /** Torpedo z-velocity (positive = forward in Front view) */
 const TORPEDO_Z_VEL = 102;
 /** A barrel cannot relaunch while its torpedo's lifetime is >= this (asm line 6515) */
 const TORPEDO_THROTTLE = 232;
+/** Torpedoes of this age or older cannot destroy a Zylon basestar (asm line 7009) */
+const BASESTAR_TORPEDO_AGE = 15;
 /** Pixel proximity threshold for x/y hit detection */
 const HIT_PIXEL_PROXIMITY = 8;
 
@@ -147,6 +151,7 @@ export function checkCollisions(state: GameState): number {
 
       if (torpZHi >= HITMINZTAB[rangeIdx] && torpZHi < HITMAXZTAB[rangeIdx]) {
         // Hit confirmed
+        state.hitTorpedoAge = 255 - state.torpedoLife[t];
         state.torpedoLife[t] = 0;
         return target;
       }
@@ -156,22 +161,40 @@ export function checkCollisions(state: GameState): number {
 }
 
 /**
- * Process a confirmed hit on a target.
+ * Process a confirmed hit on a target. Asm reference: COLLISION at lines 7003-7080.
  */
 export function processHit(state: GameState, targetIdx: number): void {
-  state.hitBadness = HitBadness.Destroyed;
-  state.killCount++;
-  state.score += 6; // +6 per Zylon kill
-  state.newTitlePhrase = 0xFF; // Clear any existing title
+  const sector = state.currentSector;
 
-  // Trigger explosion at the target's position
+  if (state.isStarbaseSector) {
+    // Our own starbase: DOCKING removes it once it is off the chart (asm lines 7036-7045)
+    state.galaxyMap[sector] = 0;
+    state.score -= 3;
+    return;
+  }
+
   initExplosion(state, targetIdx);
 
-  // Remove the target (z = 0 marks the slot as empty)
-  state.obj.zHi[targetIdx] = 0;
-  state.obj.zLo[targetIdx] = 0;
-  state.pixelColumn[targetIdx] = -1;
-  state.pixelRow[targetIdx] = -1;
+  const shape = state.shapeType[targetIdx];
+  if (shape === ShapeType.ZylonBasestar && state.hitTorpedoAge >= BASESTAR_TORPEDO_AGE) return;
+
+  removeTarget(state, targetIdx);
+  if (shape === ShapeType.PhotonTorpedo || shape === ShapeType.Meteor) return;
+
+  // Zylon ship destroyed. A starbase is stored as 5, which is not a number of ships.
+  const ships = state.galaxyMap[sector];
+  if (ships >= 1 && ships <= 4) state.galaxyMap[sector] = ships - 1;
+  state.score += 6;
+  state.killCount++;
+  if (countZylons(state) === 0) endMission(state, 'complete');
+}
+
+/** Empty a target slot: z = 0 marks it as such */
+export function removeTarget(state: GameState, i: number): void {
+  state.obj.zHi[i] = 0;
+  state.obj.zLo[i] = 0;
+  state.pixelColumn[i] = -1;
+  state.pixelRow[i] = -1;
 }
 
 /**

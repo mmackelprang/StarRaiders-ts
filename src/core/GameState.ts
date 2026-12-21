@@ -86,6 +86,8 @@ export class GameState {
   // === Torpedoes ===
   /** Lifetime of player torpedoes (index 0=PLAYER3, 1=PLAYER4), 0=inactive */
   torpedoLife: [number, number] = [0, 0];
+  /** Game loops the torpedo that last hit a target had been under way ($E2) */
+  hitTorpedoAge = 0;
 
   // === Explosion ===
   explLife = 0;    // Explosion lifetime countdown
@@ -226,6 +228,7 @@ export class GameState {
     this.pl3Hit = 0;
     this.pl4Hit = 0;
     this.torpedoLife = [0, 0];
+    this.hitTorpedoAge = 0;
     this.oldTrig0 = 1;
     this.isTracking = 0;
     this.barrelNr = 0;
@@ -249,7 +252,10 @@ export class GameState {
     this.initStars();
   }
 
-  /** Initialize the Galactic Chart with Zylon units and starbases */
+  /**
+   * Initialize the Galactic Chart with Zylon units and starbases.
+   * Our ship's own sector starts empty (asm lines 8515-8518 and 8576).
+   */
   private initGalaxyMap(): void {
     this.galaxyMap.fill(0);
 
@@ -259,7 +265,7 @@ export class GameState {
     const targetZylons = 48;
     while (zylonsPlaced < targetZylons) {
       const sector = randomByte() & 0x7F; // 0..127
-      if (sector < GC_SECTORS && this.galaxyMap[sector] < 4) {
+      if (sector !== this.currentSector && this.galaxyMap[sector] < 4) {
         this.galaxyMap[sector]++;
         zylonsPlaced++;
       }
@@ -271,7 +277,7 @@ export class GameState {
       let sector: number;
       do {
         sector = randomByte() & 0x7F;
-      } while (sector >= GC_SECTORS || this.galaxyMap[sector] === 5);
+      } while (sector === this.currentSector || this.galaxyMap[sector] !== 0);
       this.galaxyMap[sector] = 5; // Starbase
     }
   }

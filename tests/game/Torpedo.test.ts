@@ -128,6 +128,7 @@ describe('torpedo targets', () => {
       state.obj.zLo[2] = 0x80;
       state.obj.xSign[2] = 1; // x = y = 0
       state.obj.ySign[2] = 1;
+      state.shapeType[2] = ShapeType.ZylonFighter;
       fireTorpedo(state);
       tick(loop, 60);
       expect(state.killCount).toBe(1);

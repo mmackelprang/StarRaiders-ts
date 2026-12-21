@@ -12,6 +12,7 @@ import { GameState } from '../core/GameState';
 import { COMPASSOFFTAB, MOVEPROBTAB } from '../data/GalaxyTables';
 import { GC_COLUMNS, GC_ROWS, GC_SECTORS, ZYLON_TIMER_RESET } from '../constants';
 import { randomByte } from '../math/FixedPoint';
+import { endMission } from './Mission';
 
 /** The sector being hunted (a starbase) */
 let huntSector = -1;
@@ -52,11 +53,7 @@ export function updateGalaxyMovement(state: GameState): void {
   }
 
   // Check if all Zylons eliminated (win condition)
-  if (countZylons(state) === 0 && !state.isGameOver) {
-    state.newTitlePhrase = 0x35; // "MISSION COMPLETE"
-    state.isGameOver = true;
-    state.isDemoMode = true;
-  }
+  if (countZylons(state) === 0) endMission(state, 'complete');
 }
 
 /** Pick a random starbase as the hunt target. */
@@ -170,8 +167,8 @@ function moveZylonUnits(state: GameState): void {
   }
 }
 
-/** Count total Zylon units on the map. */
-function countZylons(state: GameState): number {
+/** Count the Zylon ships in all sectors of the Galactic Chart. */
+export function countZylons(state: GameState): number {
   let count = 0;
   for (let i = 0; i < GC_SECTORS; i++) {
     const val = state.galaxyMap[i];
