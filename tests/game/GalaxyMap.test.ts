@@ -184,7 +184,7 @@ describe('a turn of the Zylons (asm lines 8885-9095)', () => {
       if (sector === BASE) continue;
       state.currentSector = sector === 0x7F ? 0 : 0x7F;
       chart({ [BASE]: 5, [sector]: 2 });
-      while (units()[0][0] === sector) turn(); // 1 in 256 stays
+      for (let i = 0; i < 3 && units()[0][0] === sector; i++) turn(); // 1 in 256 stays
       expect(units()).toHaveLength(1);
       const [[to, ships]] = units();
       expect(ships).toBe(2);
