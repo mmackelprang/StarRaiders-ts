@@ -1,10 +1,12 @@
-import { problems, randomSource } from '../lib/random-play.mjs';
+import { dock, fight, warp } from '../lib/pilot.mjs';
+import { nearestSector } from '../lib/play.mjs';
+import { createLogbook, LONGEST_WARP, randomSource } from '../lib/random-play.mjs';
 
 export const name = 'random-keys';
 export const stage = 1;
 export const slow = 1;
 
-const TEN_MINUTES = 10 * 60 * 60;
+const EIGHT_MINUTES = 8 * 60 * 60;
 const KEYS = [
   // Listed more often = pressed more often
   ...Array(12).fill('Space'),
@@ -12,69 +14,94 @@ const KEYS = [
   ...'ffffaallggggshhcctmpp0123456789vx'.split(''),
   'Enter',
 ];
+/** Keys that must not disturb a warp. Speed keys abort it, and Escape and P end or stop it */
+const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'a', 'l', 'g', 'x'];
+/** Well below what any seed reached: less means that something keeps the game from being played */
+const AT_LEAST = { warps: 8, kills: 4, dockings: 1, missions: 2 };
 
+/** A player who sometimes hits any key, and in between travels, fights and docks on purpose */
 export async function run(game) {
-  await game.start({ level: 'warrior' });
   const random = randomSource(game.seed);
-  const log = [];
-  const bad = new Map();
   const down = new Set();
-  let frames = 0;
-  let missions = 1;
-  let reloads = 0;
-  let previous = await game.state();
-  let overSince = null;
+  const log = [];
+  let state = await game.start({ level: 'warrior' });
+  const book = createLogbook(state);
+  game.onStep = (s, frames) => book.see(s, frames, log.slice(-6));
+  const stuck = [];
 
-  while (frames < TEN_MINUTES) {
-    const key = random(600) === 0 ? 'Escape' : KEYS[random(KEYS.length)];
-    const isDown = down.has(key);
-    await game.page.keyboard[isDown ? 'up' : 'down'](key);
-    down[isDown ? 'delete' : 'add'](key);
-    // Rarely more than two keys at once, as with real hands
-    if (down.size > 2) {
-      const [oldest] = down;
-      await game.page.keyboard.up(oldest);
-      down.delete(oldest);
-      log.push(`${frames} up ${oldest}`);
+  /** Press and release anything for a while */
+  async function mash(frames) {
+    const end = game.frames + frames;
+    let pausedSince = null;
+    while (game.frames < end) {
+      const key = pausedSince !== null && game.frames - pausedSince > 60 ? 'p'
+        : random(600) === 0 ? 'Escape' : KEYS[random(KEYS.length)];
+      const isDown = down.has(key);
+      await game.page.keyboard[isDown ? 'up' : 'down'](key);
+      down[isDown ? 'delete' : 'add'](key);
+      log.push(`${game.frames} ${isDown ? 'up' : 'down'} ${key}`);
+      // Rarely more than two keys at once, as with real hands
+      if (down.size > 2) {
+        const [oldest] = down;
+        await game.page.keyboard.up(oldest);
+        down.delete(oldest);
+        log.push(`${game.frames} up ${oldest}`);
+      }
+      state = await game.step(1 + random(24));
+      pausedSince = state.paused ? pausedSince ?? game.frames : null;
     }
-    log.push(`${frames} ${isDown ? 'up' : 'down'} ${key}`);
-    const count = 1 + random(24);
-    const state = await game.step(count);
-    frames += count;
-
-    for (const problem of problems(state, previous)) {
-      if (!bad.has(problem)) bad.set(problem, { frame: frames, lastKeys: log.slice(-6) });
-    }
-    if (previous.screen === 'title' && state.screen === 'playing') missions++;
-    previous = state;
-
-    // Space is pressed all the time, so an end screen that lasts has no way out. The last check
-    // reports that; here, reload and spend the rest of the time playing
-    overSince = state.over ? overSince ?? frames : null;
-    if (overSince !== null && frames - overSince > 1200 && frames < TEN_MINUTES - 1200) {
-      for (const held of down) await game.page.keyboard.up(held);
-      down.clear();
-      missions++;
-      reloads++;
-      previous = await game.start({ level: 'warrior', seed: game.seed + missions });
-      log.push(`${frames} reload with seed ${game.seed + missions}`);
-    }
+    for (const key of down) await game.page.keyboard.up(key);
+    down.clear();
   }
-  for (const key of down) await game.page.keyboard.up(key);
+
+  /** Whatever that left behind, a player must be able to go on, in a new mission if this one is over */
+  async function beReady() {
+    state = await game.step(1);
+    if (state.paused) state = await game.press('p');
+    if (state.over) {
+      await game.step(90);
+      state = await game.press('Space');
+    }
+    if (state.screen === 'title') state = await game.press('Space');
+    const isReady = state.screen === 'playing' && !state.over && !state.paused;
+    if (!isReady) stuck.push({ frame: game.frames, screen: state.screen, over: state.over, paused: state.paused });
+    return isReady;
+  }
+
+  for (let trip = 0; game.frames < EIGHT_MINUTES; trip++) {
+    await mash(200 + random(500));
+    if (trip === 5) await game.press('Escape'); // By chance alone, some sessions are one long mission
+    if (!await beReady()) break;
+    if (state.warp !== 'off') await game.press('0');
+
+    const wantsStarbase = trip % 3 === 0 || state.energy < 4000 || state.damage.includes(2);
+    const starbase = nearestSector(state, c => c === 5);
+    const sector = wantsStarbase && starbase !== undefined ? starbase : nearestSector(state, c => c >= 1 && c <= 4);
+    log.push(`${game.frames} warp to ${sector}`);
+    await warp(game, sector, {
+      maxFrames: LONGEST_WARP + 100,
+      fidget: async () => {
+        if (random(8) > 0) return;
+        await game.press(HARMLESS[random(HARMLESS.length)]);
+        await game.press('f');
+      },
+    });
+    await mash(random(150));
+    if (!await beReady()) break;
+    if (state.inStarbaseSector) await dock(game, 4000);
+    else await fight(game, 1200);
+  }
   await game.screenshot('end');
 
-  game.expect('ten minutes of random keys never break a rule of the game', bad.size === 0,
-    { seed: game.seed, problems: Object.fromEntries([...bad].slice(0, 5)) });
+  const { played, problems } = book;
+  game.expect('eight minutes of play never break a rule of the game', problems.size === 0,
+    { seed: game.seed, problems: Object.fromEntries([...problems].slice(0, 5)) });
+  game.expect('after every mission a new one can be played', stuck.length === 0, stuck);
+  game.expect('the ship really travelled, fought and docked, in more than one mission',
+    Object.entries(AT_LEAST).every(([what, count]) => played[what] >= count) &&
+    Object.keys(played.views).length === 4 && played.paused < played.frames / 5, played);
 
-  // Whatever state that left behind, a player must be able to go on
-  let state = await game.step(1);
-  if (state.paused) state = await game.press('p');
-  if (state.over) {
-    await game.step(90);
-    state = await game.press('Space');
-  }
-  if (state.screen === 'title') state = await game.press('Space');
-  game.expect('after every mission a new one can be played', state.screen === 'playing' && !state.over && reloads === 0, { screen: state.screen, over: state.over, missions, reloads });
+  await beReady();
   const { tick } = await game.state();
   const views = [];
   for (const key of 'algf') views.push((await game.press(key)).view);

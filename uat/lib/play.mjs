@@ -1,5 +1,7 @@
 /** Situations and manoeuvres that several journeys need */
 
+import { LAYOUT } from '../driver.mjs';
+
 /** At rest in a sector, with the frame counter away from the moments when Zylons act */
 const AT_REST = { newVelocity: 0, velocityLo: 0, velocityHi: 0, count256: 1 };
 
@@ -27,6 +29,20 @@ export async function faceAttacker(game) {
   await game.set({ count256: 240 }); // Zylons fire when the counter wraps to 0
 }
 
+/** Be hit several times. Stops early once `isEnough(state)` holds. Returns the hits taken and the state */
+export async function takeHits(game, count, isEnough = () => false) {
+  let hits = 0;
+  let state = await game.state();
+  while (hits < count && !isEnough(state)) {
+    await game.until(s => !s.exploding, 200, 8);
+    await faceAttacker(game);
+    if (!await game.until(s => s.exploding, 600, 4)) break;
+    hits++;
+    state = await game.state();
+  }
+  return { hits, state };
+}
+
 /** Shoot at the ship in the sights. Returns the state right after the hit, or null */
 export async function shootDown(game) {
   await game.press('Space');
@@ -51,15 +67,18 @@ export function nearestSector(state, condition) {
  * by trying which key moves it which way: the steering journey judges that.
  */
 export async function selectSector(game, sector) {
-  let { warpMarker } = await game.press('g');
+  let { warpMarker, over } = await game.press('g');
   const target = { column: (sector & 15) * 8 + 3, row: (sector >> 4) * 16 + 7 };
   for (const [axis, keys] of [['column', ['ArrowRight', 'ArrowLeft']], ['row', ['ArrowDown', 'ArrowUp']]]) {
     const before = warpMarker[axis];
     ({ warpMarker } = await game.hold(keys[0], 4));
-    if (warpMarker[axis] < before) keys.reverse();
-    for (let tries = 0; tries < 200 && warpMarker[axis] !== target[axis]; tries++) {
-      ({ warpMarker } = await game.hold(keys[warpMarker[axis] < target[axis] ? 0 : 1], 1));
+    if (((warpMarker[axis] - before) & 127) > 63) keys.reverse(); // The chart wraps around
+    for (let tries = 0; tries < 200 && !over && warpMarker[axis] !== target[axis]; tries++) {
+      const distance = target[axis] - warpMarker[axis];
+      // The marker moves every other frame. The last frame decides, so rather stop short
+      ({ warpMarker, over } = await game.hold(keys[distance > 0 ? 0 : 1], Math.max(1, 2 * Math.abs(distance) - 2)));
     }
+    if (over) return game.state(); // Hit while looking at the chart
     if (warpMarker[axis] !== target[axis]) throw new Error(`The warp marker never reached ${axis} ${target[axis]}`);
   }
   return game.state();
@@ -75,4 +94,16 @@ export async function warpTo(game, sector) {
 }
 
 /** Losing a few units while waiting is normal: life support, engines, shields */
+/**
+ * Check that the outcome of the mission is written across the space view. Call it once the mission
+ * is over, with a picture from before. Text changes far more of the picture than debris and stars do
+ */
+export async function expectOutcomeShown(game, before) {
+  await game.step(150); // The explosion is over, and Space works again
+  await game.screenshot('end');
+  const space = { top: LAYOUT.spaceTop, height: LAYOUT.spaceHeight };
+  const cells = (await game.picture()).changedCells(before, space);
+  game.expect('the outcome is shown on the screen', cells >= 400, `${cells} cells`);
+}
+
 export const isAbout = (value, expected, tolerance = 2) => Math.abs(value - expected) <= tolerance;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { problems, randomSource } from '../../uat/lib/random-play.mjs';
+import { createLogbook, LONGEST_WARP, problems, randomSource } from '../../uat/lib/random-play.mjs';
 
 const healthy = {
   screen: 'playing', energy: 9999, speed: 32, kills: 0, score: 0, sector: 72, over: false,
@@ -29,5 +29,39 @@ describe('playing at random', () => {
     ['kills that are taken back', { kills: -1 }, /kill count/],
   ])('notices %s', (_, change, text) => {
     expect(problems({ ...healthy, ...change }, healthy).join()).toMatch(text);
+  });
+});
+
+describe('the logbook of a session', () => {
+  const playing = { ...healthy, paused: false, docking: 0 };
+
+  it('counts what was played', () => {
+    const { played, see } = createLogbook(playing);
+    see({ ...playing, paused: true }, 5);
+    see({ ...playing, view: 'aft', kills: 2 }, 10);
+    see({ ...playing, sector: 73, kills: 3 }, 10);
+    see({ ...playing, sector: 73, kills: 3, docking: 1 }, 10);
+    see({ ...playing, screen: 'title' }, 10);
+    see(playing, 10);
+    expect(played).toEqual({
+      frames: 55, paused: 5, missions: 2, warps: 1, kills: 3, dockings: 1, views: { front: 30, aft: 10 },
+    });
+  });
+
+  it('notices a warp that never ends, but not one that is paused', () => {
+    const warping = { ...playing, warp: 'hyperspace' };
+    const { problems: found, see } = createLogbook(playing);
+    see(warping, LONGEST_WARP);
+    see({ ...warping, paused: true }, 1000);
+    expect([...found.keys()]).toEqual([]);
+    see(warping, 1);
+    expect([...found.keys()].join()).toMatch(/warp is not over/);
+  });
+
+  it('notices a broken rule once, with the first moment it was seen', () => {
+    const { problems: found, see } = createLogbook(playing);
+    see({ ...playing, energy: null }, 3, ['a']);
+    see({ ...playing, energy: null }, 3, ['b']);
+    expect([...found.values()]).toEqual([{ frame: 3, lastKeys: ['a'] }]);
   });
 });

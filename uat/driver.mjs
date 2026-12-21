@@ -61,6 +61,10 @@ export function around(object, size = 14) {
 export class Game {
   checks = [];
   screenshots = [];
+  /** Frames played since the journey began */
+  frames = 0;
+  /** Optional function (state, frames) that sees the state after every step */
+  onStep = null;
 
   constructor(page, { url, seed, name, resultsDir }) {
     Object.assign(this, { page, url, seed, name, resultsDir });
@@ -106,10 +110,13 @@ export class Game {
   }
 
   async step(frames = 1) {
-    return this.page.evaluate(n => {
+    const state = await this.page.evaluate(n => {
       window.__uat.step(n);
       return window.__uat.snapshot();
     }, frames);
+    this.frames += frames;
+    this.onStep?.(state, frames);
+    return state;
   }
 
   /** Step until the condition holds. Returns that state, or null after maxFrames */

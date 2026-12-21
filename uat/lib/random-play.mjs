@@ -40,3 +40,43 @@ export function problems(state, previous) {
   }
   return found;
 }
+
+/** Longest possible warp: 254 frames to reach top speed, 250 + 3 in hyperspace (asm 10544), and some slack */
+export const LONGEST_WARP = 600;
+
+/**
+ * Follows a whole session: collects broken rules, and counts what was played, so that a session
+ * that got nowhere cannot pass for a good one. Hand `see` every state and the frames it took.
+ */
+export function createLogbook(first) {
+  let previous = first;
+  let warpFrames = 0;
+  const problemsFound = new Map();
+  const played = { frames: 0, paused: 0, missions: 1, warps: 0, kills: 0, dockings: 0, views: {} };
+
+  return {
+    played,
+    problems: problemsFound,
+    see(state, frames, lastKeys = []) {
+      played.frames += frames;
+      const found = problems(state, previous);
+      if (state.screen === 'playing' && !state.over) {
+        if (state.paused) played.paused += frames;
+        else {
+          played.views[state.view] = (played.views[state.view] ?? 0) + frames;
+          warpFrames = state.warp === 'off' ? 0 : warpFrames + frames;
+        }
+        if (previous.screen === 'playing' && state.sector !== previous.sector) played.warps++;
+        if (previous.docking !== 1 && state.docking === 1) played.dockings++;
+      } else warpFrames = 0;
+      if (previous.screen === 'title' && state.screen === 'playing') played.missions++;
+      else if (state.screen === 'playing') played.kills += Math.max(0, state.kills - previous.kills);
+      if (warpFrames > LONGEST_WARP) found.push(`a warp is not over after ${LONGEST_WARP} frames`);
+
+      for (const problem of found) {
+        if (!problemsFound.has(problem)) problemsFound.set(problem, { frame: played.frames, lastKeys });
+      }
+      previous = state;
+    },
+  };
+}
