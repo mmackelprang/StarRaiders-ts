@@ -45,6 +45,7 @@ export class KeyboardInput {
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -53,7 +54,7 @@ export class KeyboardInput {
     // Map to command (only on initial press)
     const cmd = KEY_MAP[e.code];
     if (cmd !== undefined) {
-      this.pendingCommand = cmd;
+      if (!e.repeat) this.pendingCommand = cmd;
       e.preventDefault();
     }
 
@@ -65,6 +66,11 @@ export class KeyboardInput {
 
   private onKeyUp = (e: KeyboardEvent): void => {
     this.keysDown.delete(e.code);
+  };
+
+  /** Keys released while another window has the focus send no keyup event here */
+  private onBlur = (): void => {
+    this.keysDown.clear();
   };
 
   /** Poll keyboard state into InputState */
@@ -92,5 +98,6 @@ export class KeyboardInput {
   destroy(): void {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
   }
 }

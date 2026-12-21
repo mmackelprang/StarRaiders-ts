@@ -6,7 +6,7 @@ import { InputState } from '../../src/input/InputState';
 import { KeyboardInput } from '../../src/input/KeyboardInput';
 import { GamepadInput } from '../../src/input/GamepadInput';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
-import { ViewMode } from '../../src/types';
+import { GameCommand, ViewMode } from '../../src/types';
 
 /** Steer for 10 frames with a target straight ahead and return its new x and y */
 function steer(joystickX: number, joystickY: number) {
@@ -48,8 +48,8 @@ describe('input devices', () => {
     const target = new EventTarget();
     vi.stubGlobal('window', target);
     const keys = new KeyboardInput();
-    const send = (type: string, code: string) =>
-      target.dispatchEvent(Object.assign(new Event(type), { code }));
+    const send = (type: string, code: string, repeat = false) =>
+      target.dispatchEvent(Object.assign(new Event(type), { code, repeat }));
     const poll = () => { const input = new InputState(); keys.poll(input); return input; };
     return { send, poll };
   }
@@ -70,6 +70,27 @@ describe('input devices', () => {
     send('keyup', 'Space');
     expect(poll().trigger).toBe(true);
     expect(poll().trigger).toBe(false);
+  });
+
+  it('gives one command for a key that is held down', () => {
+    const { send, poll } = keyboard();
+    send('keydown', 'KeyS');
+    expect(poll().command).toBe(GameCommand.Shields);
+    send('keydown', 'KeyS', true);
+    expect(poll().command).toBe(GameCommand.None);
+    send('keyup', 'KeyS');
+    send('keydown', 'KeyS');
+    expect(poll().command).toBe(GameCommand.Shields);
+  });
+
+  it('releases all keys when the window loses focus', () => {
+    const { send, poll } = keyboard();
+    send('keydown', 'ArrowLeft');
+    send('keydown', 'Space');
+    poll();
+    send('blur', '');
+    const input = poll();
+    expect([input.joystickX, input.trigger]).toEqual([0, false]);
   });
 
   it('reports gamepad stick and d-pad as Atari joystick directions', () => {
