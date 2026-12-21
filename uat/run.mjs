@@ -4,6 +4,7 @@
  *   npm run uat                        everything
  *   npm run uat -- --only warp,firing  some journeys
  *   npm run uat -- --stage 1           journeys of one project stage
+ *   npm run uat -- --seed 42            other randomness: known failures may differ
  *   npm run uat -- --jobs 2            fewer pages at once (default 8)
  *
  * Exit code: 0 all passed (known failures allowed), 1 something needs attention,
@@ -23,7 +24,6 @@ import { markdown } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const RESULTS = join(ROOT, 'uat', 'results');
-const DEFAULT_SEED = 7;
 const JOURNEY_TIMEOUT_MS = 90_000;
 const NO_ERRORS = 'the page reports no errors';
 
@@ -37,9 +37,8 @@ async function loadJourneys({ only, stage }) {
   return all.filter(j => (!wanted || wanted.includes(j.name)) && (!stage || String(j.stage) === stage));
 }
 
-async function runJourney(browser, url, journey) {
+async function runJourney(browser, url, journey, seed) {
   const started = performance.now();
-  const seed = journey.seed ?? DEFAULT_SEED;
   const context = await browser.newContext({ viewport: { width: 1120, height: 512 } });
   const page = await context.newPage();
   const pageErrors = [];
@@ -82,13 +81,20 @@ async function runJourney(browser, url, journey) {
 
 async function main() {
   const { values: options } = parseArgs({
-    options: { only: { type: 'string' }, stage: { type: 'string' }, jobs: { type: 'string', default: '8' } },
+    options: {
+      only: { type: 'string' }, stage: { type: 'string' },
+      jobs: { type: 'string', default: '8' },
+      seed: { type: 'string', default: '7' },
+    },
   });
   const started = performance.now();
   const queue = await loadJourneys(options);
   if (queue.length === 0) throw new Error('No journey matches the filters');
   const jobs = Number(options.jobs);
+  const seed = Number(options.seed);
   if (!(jobs >= 1)) throw new Error(`--jobs needs a number, got ${options.jobs}`);
+  // The game's random generator holds one byte, and 0 means 1
+  if (!Number.isInteger(seed) || seed < 1 || seed > 255) throw new Error(`--seed needs 1 to 255, got ${options.seed}`);
 
   await rm(RESULTS, { recursive: true, force: true });
   await mkdir(RESULTS, { recursive: true });
@@ -108,7 +114,7 @@ async function main() {
     queue.sort((a, b) => (b.slow ?? 0) - (a.slow ?? 0));
     await Promise.all(Array.from({ length: jobs }, async () => {
       for (let journey = queue.shift(); journey; journey = queue.shift()) {
-        const result = await runJourney(browser, url, journey);
+        const result = await runJourney(browser, url, journey, seed);
         results.push(result);
         console.log(`${result.status.toUpperCase().padEnd(16)} ${result.name} (${result.seconds} s)`);
       }
@@ -121,7 +127,7 @@ async function main() {
   results.sort((a, b) => a.name.localeCompare(b.name));
   const report = {
     date: new Date().toISOString(),
-    filters: { only: options.only ?? null, stage: options.stage ?? null },
+    filters: { only: options.only ?? null, stage: options.stage ?? null, seed: seed === 7 ? null : seed },
     seconds: Number(((performance.now() - started) / 1000).toFixed(1)),
     exitCode: exitCode(results.map(r => r.status)),
     journeys: results,

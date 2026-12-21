@@ -74,8 +74,7 @@ export async function run(game) {
     state = await game.press('Space');
   }
   if (state.screen === 'title') state = await game.press('Space');
-  const responds = state.screen === 'playing' && !state.over;
-  game.expect('afterwards a mission can be played', responds, { screen: state.screen, over: state.over, missions, reloads });
+  game.expect('after every mission a new one can be played', state.screen === 'playing' && !state.over && reloads === 0, { screen: state.screen, over: state.over, missions, reloads });
   const { tick } = await game.state();
   const views = [];
   for (const key of 'algf') views.push((await game.press(key)).view);
