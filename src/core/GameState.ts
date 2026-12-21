@@ -12,7 +12,7 @@ import {
 } from '../types';
 import {
   MAX_SPACE_OBJECTS, GC_COLUMNS, GC_SECTORS, NUMSPCOBJ_NORM,
-  CLOCK_PERIOD, ZYLON_TIMER_INIT,
+  ZYLON_TIMER_INIT,
 } from '../constants';
 import { Coordinate, coordFromSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
@@ -52,7 +52,7 @@ export class GameState {
   // === Counters ===
   count8 = 0;       // 0..7 wrap-around counter
   count256 = 0;     // 0..255 wrap-around counter
-  clockTimer = CLOCK_PERIOD; // Stardate clock countdown (40→0)
+  clockTimer = 0; // Stardate clock countdown (40→0)
   idleCounterHi = 0;
   idleCounterLo = 0;
 
@@ -161,10 +161,11 @@ export class GameState {
 
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
-  /** Starbase sector hunted by the Zylon units ($93), -1 = none */
-  huntSector = -1;
-  /** Zylon unit moves until another starbase is hunted ($9F) */
-  huntTimer = 7;
+  // Both start at 0, as cleared by the ROM (asm lines 2877-2890), so the first turn picks a starbase
+  /** Starbase sector hunted by the Zylon units ($93). Picked again if there is no starbase in it */
+  huntSector = 0;
+  /** Zylon unit moves until a starbase is picked again ($9F) */
+  huntTimer = 0;
 
   // === Damage state per subsystem (0=ok, 1=damaged, 2=destroyed) ===
   subsystemDamage: Uint8Array = new Uint8Array(6);
@@ -202,7 +203,7 @@ export class GameState {
     this.shipView = 0;
     this.count8 = 0;
     this.count256 = 0;
-    this.clockTimer = CLOCK_PERIOD;
+    this.clockTimer = 0; // The first game loop is a clock tick (asm lines 2877-2890 and 8864)
     this.maxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
     this.oldMaxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
     this.velocityLo = 0;
@@ -248,8 +249,8 @@ export class GameState {
     this.redAlertLife = 0;
     this.subsystemDamage.fill(0);
     this.zylonUnitTimer = ZYLON_TIMER_INIT;
-    this.huntSector = -1;
-    this.huntTimer = 7;
+    this.huntSector = 0;
+    this.huntTimer = 0;
     this.pl3Hit = 0;
     this.pl4Hit = 0;
     this.torpedoLife = [0, 0];
