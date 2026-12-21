@@ -64,6 +64,14 @@ export const KNOWN_FAILURES = {
     'a speed key aborts a warp': `${NEW} the speed changes instead (asm 7198-7200)`,
     'a speed key does not leave the warp stuck': `${NEW} the warp never finishes (asm 7198-7200)`,
   },
+  damage: {
+    'damaged engines go no faster than speed 5': `${NEW} damage does not limit the speed keys (asm 7202-7206)`,
+    'destroyed shields give no protection': `${NEW} S switches destroyed shields back on (asm 8812-8825)`,
+  },
+  'held-keys': {
+    'holding S switches the shields once': `${NEW} key repeat counts as pressing again`,
+    'the ship stops turning when the window loses the focus': `${NEW} a key released elsewhere stays pressed`,
+  },
   title: {
     'the Space press that starts the mission does not also fire': `${NEW} a held Space also counts as the trigger`,
   },

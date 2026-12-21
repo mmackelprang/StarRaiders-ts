@@ -119,6 +119,17 @@ export class Game {
     return condition(state) ? state : null;
   }
 
+  /** Step until the condition holds. Returns the states {before, after} that frame, or null */
+  async moment(condition, maxFrames) {
+    let before = await this.state();
+    for (let f = 0; f < maxFrames; f++) {
+      const after = await this.step(1);
+      if (condition(after)) return { before, after };
+      before = after;
+    }
+    return null;
+  }
+
   async state() {
     return this.page.evaluate(() => window.__uat.snapshot());
   }

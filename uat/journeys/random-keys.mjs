@@ -10,7 +10,7 @@ const KEYS = [
   ...Array(12).fill('Space'),
   ...['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].flatMap(k => Array(6).fill(k)),
   ...'ffffaallggggshhcctmpp0123456789vx'.split(''),
-  'Enter', 'Escape',
+  'Enter',
 ];
 
 export async function run(game) {
@@ -26,7 +26,7 @@ export async function run(game) {
   let overSince = null;
 
   while (frames < TEN_MINUTES) {
-    const key = KEYS[random(KEYS.length)];
+    const key = random(600) === 0 ? 'Escape' : KEYS[random(KEYS.length)];
     const isDown = down.has(key);
     await game.page.keyboard[isDown ? 'up' : 'down'](key);
     down[isDown ? 'delete' : 'add'](key);

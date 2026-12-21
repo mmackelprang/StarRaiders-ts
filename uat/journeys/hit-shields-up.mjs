@@ -10,13 +10,7 @@ export async function run(game) {
   await faceAttacker(game);
 
   const quiet = await game.picture();
-  let last = await game.state();
-  let hit = null;
-  for (let f = 0; f < 600 && !hit; f++) {
-    const now = await game.step(1);
-    if (now.exploding) hit = { before: last, after: now };
-    last = now;
-  }
+  const hit = await game.moment(s => s.exploding, 600);
   const after = ['a hit costs 100 energy', 'shields save the ship', 'novice missions take no damage',
     'its explosion is not drawn in the corner of the screen', 'the ship can go on fighting'];
   if (!game.expect('a Zylon ahead fires and hits', hit !== null)) {

@@ -20,14 +20,16 @@ export async function run(game) {
   }
   await game.set({ objects: { 2: inSights(before) } });
   await game.press('Space');
-  const hit = await game.until(s => s.exploding, 80);
+  const impact = await game.moment(s => s.exploding, 80);
   await game.screenshot('explosion');
-  if (!game.expect(REST[0], hit !== null)) {
+  if (!game.expect(REST[0], impact !== null)) {
     game.cannotCheck(REST.slice(1), REST[0]);
     return;
   }
+  // The score also falls with time and energy use, so compare with the frame before
+  const { before: last, after: hit } = impact;
   game.expect(REST[1], hit.chart[hit.sector] === 0 && hit.starbases === before.starbases - 1, hit.chart[hit.sector]);
-  game.expect(REST[2], hit.kills === before.kills && hit.score === before.score - 3, { kills: hit.kills, score: [before.score, hit.score] });
+  game.expect(REST[2], hit.kills === before.kills && hit.score === last.score - 3, { kills: hit.kills, score: [last.score, hit.score] });
   const after = await game.step(300);
   game.expect(REST[3], !after.over && !after.objects.slice(0, 3).some(o => o.active), { over: after.over, objects: after.objects });
 }
