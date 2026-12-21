@@ -4,7 +4,9 @@ const cell = text => String(text ?? '').replaceAll('|', '\\|').replaceAll('\n', 
 
 /** What the suite cannot see. Repeated in every report, so that a green run is not over-read */
 export const NOT_COVERED = [
-  'Sound: nothing listens to it.',
+  'How it sounds: the suite only sees the pitch and volume that the game asks the browser for. A person has to listen.',
+  'Hiding the window: the browser event is simulated.',
+  'How often the picture flashes: only unit tests check the limit of three a second.',
   'What text and digits say on screen: only that they are drawn, and change when their value does.',
   'The tracked target, its bearings and its range in the status bar, and the values below the chart: not in the game yet.',
   'Zylon tactics: how ships steer and when they fire, beyond one torpedo that hits.',
