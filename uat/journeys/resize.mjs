@@ -11,7 +11,7 @@ export async function run(game) {
     const box = await game.page.locator('#screen').boundingBox();
     game.expect(`the game fits a ${width}x${height} window`,
       box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, box);
-    const cells = (await game.picture()).drawnCells({ top: 112 });
+    const cells = (await game.picture()).drawnCells({ top: 208 });
     game.expect(`the status bar is still drawn at ${width}x${height}`, cells > 50, cells);
     await game.screenshot(`${width}x${height}`);
   }

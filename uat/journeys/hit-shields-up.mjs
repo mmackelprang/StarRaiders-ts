@@ -1,3 +1,4 @@
+import { LAYOUT } from '../driver.mjs';
 import { faceAttacker, isAbout, takeHits } from '../lib/play.mjs';
 
 export const name = 'hit-shields-up';
@@ -24,7 +25,7 @@ export async function run(game) {
   game.expect(after[0], isAbout(loss, 100, 1), loss);
   game.expect(after[1], !hit.after.over && hit.after.shieldsOn, { over: hit.after.over, shields: hit.after.shieldsOn });
   // The torpedo burst right at our ship. Its debris belongs around the middle, or out of sight
-  const corner = (await game.picture()).changedCells(quiet, { top: 16, width: 20, height: 12 });
+  const corner = (await game.picture()).changedCells(quiet, { top: LAYOUT.spaceTop, width: 20, height: 24 });
   game.expect(after[3], corner === 0, `${corner} cells`);
   const fired = await game.press('Space');
   game.expect(after[4], fired.objects[3].active && !fired.over, fired.objects[3]);
