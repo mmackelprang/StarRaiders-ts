@@ -247,6 +247,24 @@ describe('background of the space view', () => {
     expect(shownAt(30, ViewMode.Front)).toBe(0);
   });
 
+  it('still changes to the color of the view when the game is paused just after a change of view', () => {
+    const limiter = new FlashLimiter();
+    const drawn = (count: number) => Array.from({ length: count }, () => {
+      if (!state.isPaused) state.count256 = (state.count256 + 1) & 0xFF;
+      return limiter.apply(background(), state);
+    });
+    state.viewMode = ViewMode.LongRangeScan;
+    drawn(20);
+    state.viewMode = ViewMode.Front;
+    drawn(20);
+    state.viewMode = ViewMode.LongRangeScan;
+    drawn(2);
+    state.viewMode = ViewMode.Front;
+    drawn(3);
+    state.isPaused = true;
+    expect(drawn(7)).toEqual([0xA0, 0xA0, 0xA0, 0xA0, 0xA0, 0, 0]); // 10 pictures after the change to blue
+  });
+
   it('is limited in the picture itself, in every view that has it', () => {
     const { screen, pixel } = fakeScreen();
     const renderer = new CompositeRenderer(screen, new DisplayOptions());
