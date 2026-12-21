@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (364 tests)
+npm test              # single run (395 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -52,6 +52,7 @@ npm run test:watch    # watch mode
 | Space | Fire photon torpedoes |
 | 0-9 | Set speed (0 = stop, 9 = maximum) |
 | P | Pause / unpause |
+| V | Classic or modern graphics (works everywhere, and is remembered) |
 
 ### Views
 
@@ -165,7 +166,7 @@ src/
   core/
     GameLoop.ts           # 33-phase main loop (mirrors asm GAMELOOP)
     GameState.ts          # All mutable state (mirrors zero-page $62-$E3)
-    Clock.ts              # 60 fps RAF timing
+    Clock.ts              # 60 game steps per second, drawing on every display refresh
   math/
     PositionVector.ts     # 3-byte coordinate arithmetic
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
@@ -173,6 +174,7 @@ src/
     FixedPoint.ts         # Integer helpers, LFSR random
   data/                   # ~25 tables extracted verbatim from assembly
   display/                # Canvas renderers (playfield, sprites, HUD, chart)
+    modern/               # Smooth shapes and motion for the front and aft view
   game/                   # Combat, AI, hyperwarp, docking, damage, scoring
   input/                  # Keyboard + Gamepad API
   audio/                  # Web Audio API synthesis (POKEY-style)
