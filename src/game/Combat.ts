@@ -149,8 +149,12 @@ export function checkCollisions(state: GameState): number {
       const dy = Math.abs(torpRow - targetRow);
       if (dx > HIT_PIXEL_PROXIMITY || dy > HIT_PIXEL_PROXIMITY) continue;
 
+      // Too far away to be drawn, so nothing to collide with (asm lines 3736-3737)
+      const targetZHi = viewRangeHi(state, target);
+      if (targetZHi >= 0x20) continue;
+
       // Z-range check using bucket tables
-      const rangeIdx = Math.min(viewRangeHi(state, target), 15) >> 1;
+      const rangeIdx = Math.min(targetZHi, 15) >> 1;
 
       if (torpZHi >= HITMINZTAB[rangeIdx] && torpZHi < HITMAXZTAB[rangeIdx]) {
         // Hit confirmed
