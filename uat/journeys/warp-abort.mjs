@@ -1,34 +1,43 @@
-import { isAbout, nearestSector, selectSector } from '../lib/play.mjs';
+import { isAbout, selectSector } from '../lib/play.mjs';
 
 export const name = 'warp-abort';
 export const stage = 1;
 
+/** The parts of a warp, and how to recognise them */
+const PHASES = [
+  ['while accelerating', s => s.warp === 'engaged' && s.speed >= 60],
+  ['among the star trails', s => s.warp === 'engaged' && s.speed >= 160],
+  ['in hyperspace', s => s.warp === 'hyperspace'],
+];
+
 export async function run(game) {
   const start = await game.start();
-  await selectSector(game, nearestSector(start, c => c === 0));
+  // Far enough for some time in hyperspace. The chart is empty there or not: nobody arrives
+  await selectSector(game, start.sector > 63 ? 2 : 126);
   await game.press('f');
 
-  const engage = async () => {
+  for (const [when, isThere] of PHASES) {
+    const [ignored, aborts, cost, stays] = [
+      `${when}, Space does nothing`, `${when}, a speed key aborts the warp`,
+      `${when}, aborting costs 100 energy`, `${when}, an aborted warp ends where it began`,
+    ];
     await game.press('h');
-    const state = await game.step(100);
-    if (state.warp !== 'engaged') throw new Error(`Expected to be in the warp, but it is '${state.warp}'`);
-    return state;
-  };
+    const before = await game.until(isThere, 400);
+    if (!before) throw new Error(`The warp never got as far as '${when}'`);
 
-  // The port's own addition: the original ignores the trigger here (asm 6503)
-  let before = await engage();
-  let after = await game.press('Space');
-  game.expect('Space aborts a warp', after.warp === 'off' && after.message === 'HYPERWARP ABORTED', [after.warp, after.message]);
-  game.expect('an abort costs 100 energy and fires nothing',
-    isAbout(before.energy - after.energy, 100, 1) && !after.objects[3].active,
-    { cost: before.energy - after.energy, slot3: after.objects[3] });
-  after = await game.step(260);
-  game.expect('the ship stops where it was', after.speed === 0 && after.sector === start.sector, [after.speed, after.sector]);
+    // The trigger is ignored during a warp (asm 6503)
+    const spaced = await game.press('Space');
+    const drain = when === 'in hyperspace' ? 20 : 0; // 10 energy a frame, whatever is pressed
+    game.expect(ignored, spaced.warp === before.warp && !spaced.objects.slice(3).some(o => o.kind === 'torpedo' && o.active) &&
+      isAbout(before.energy - spaced.energy, drain, 1) && spaced.message !== 'HYPERWARP ABORTED',
+    { warp: spaced.warp, cost: before.energy - spaced.energy, objects: spaced.objects.slice(3), message: spaced.message });
 
-  // KEYBOARD, asm 7198-7200
-  before = await engage();
-  after = await game.press('5');
-  game.expect('a speed key aborts a warp', after.warp === 'off' && after.message === 'HYPERWARP ABORTED', [after.warp, after.message]);
-  after = await game.step(300);
-  game.expect('a speed key does not leave the warp stuck', after.warp === 'off', { warp: after.warp, speed: after.speed });
+    // KEYBOARD and ABORTWARP, asm 7198-7200 and 4906-4909
+    const aborted = await game.press('9');
+    game.expect(aborts, aborted.warp === 'off' && aborted.message === 'HYPERWARP ABORTED', [aborted.warp, aborted.message]);
+    game.expect(cost, isAbout(spaced.energy - aborted.energy, 100, 1), spaced.energy - aborted.energy);
+    const later = await game.step(300);
+    game.expect(stays, later.warp === 'off' && later.speed === 0 && later.sector === start.sector,
+      { warp: later.warp, speed: later.speed, sector: later.sector });
+  }
 }
