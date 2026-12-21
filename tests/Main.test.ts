@@ -104,6 +104,17 @@ describe('help in the running program', () => {
   });
 });
 
+it('a mission starts at the level chosen on the title screen, with its chart', async () => {
+  const { GameState } = await import('../src/core/GameState');
+  const reset = vi.spyOn(GameState.prototype, 'reset');
+  press('ArrowLeft'); // From Novice round to Commander
+  press('Enter');
+  const state = reset.mock.contexts[0] as InstanceType<typeof GameState>;
+  expect(state.missionLevel).toBe(3);
+  expect(state.galaxyMap.filter(content => content === 5)).toHaveLength(6);
+  reset.mockRestore();
+});
+
 describe('sound in the running program', () => {
   const flyFast = () => {
     press('Enter');

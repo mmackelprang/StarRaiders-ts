@@ -4,6 +4,7 @@ import { PokeyDriver, Voice } from '../../src/audio/PokeyDriver';
 import { SoundEngine } from '../../src/audio/SoundEngine';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
+import { NOISEPATTAB } from '../../src/data/SoundTables';
 import { fireTorpedo, processHit, processPlayerHit } from '../../src/game/Combat';
 import { processCommands } from '../../src/game/Commands';
 import { spawnStarbase } from '../../src/game/Docking';
@@ -103,10 +104,19 @@ describe('noise patterns (asm lines 8204-8284, 11299-11301)', () => {
     expect(ticks[0][0]).toMatchObject({ isNoise: false, volume: 15 });
     expect(ticks[7][0]).toMatchObject({ isNoise: true, volume: 15 });
     expect(ticks[7][1]).toMatchObject({ isNoise: true, volume: 8 });
-    // Byte 8 is AUDCTL and byte 9 is AUDF3 := 4, at the slow clock (asm lines 6619-6622)
-    expect(ticks[0][1].hz).toBeCloseTo(63921 / 2 / (4 + 1), 3);
     expect(ticks[90][0].volume).toBe(15);
     expect(ticks[129].every(v => v.volume === 0)).toBe(true);
+  });
+
+  it('explosions start audio channel 3 at the pitch in byte 9 (asm lines 6619-6622)', () => {
+    for (const pattern of [NoisePattern.ShieldExplosion, NoisePattern.ZylonExplosion]) {
+      expect(record([noise(pattern)], 1)[0][1].hz).toBeCloseTo(63921 / 2 / (4 + 1), 3); // Slow clock
+    }
+  });
+
+  it('has AUDCTL in byte 8 and AUDF3 in byte 9', () => {
+    // Not heard for the torpedo: its whoosh sets AUDF3 again in the same TICK (asm lines 8229-8230)
+    expect(NOISEPATTAB.map(pattern => pattern.slice(8))).toEqual([[0x50, 0x00], [0x50, 0x04], [0x50, 0x04]]);
   });
 
   it('a hit is heard after a delay: the age of the torpedo', () => {
