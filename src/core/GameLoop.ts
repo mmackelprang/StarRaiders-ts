@@ -7,7 +7,7 @@
  */
 
 import { GameState } from './GameState';
-import { ViewMode, ShapeType } from '../types';
+import { ViewMode, ShapeType, SubSystem } from '../types';
 import { rotate } from '../math/Rotation';
 import { projection } from '../math/Projection';
 import {
@@ -15,17 +15,19 @@ import {
   NUM_PLAYER_OBJECTS, NUMSPCOBJ_NORM,
 } from '../constants';
 import { Coordinate, coordAbsolute, moveCoord } from '../math/PositionVector';
-import { velToSigned } from '../math/FixedPoint';
+import { randomByte, velToSigned } from '../math/FixedPoint';
 import {
   updateTorpedoes, checkCollisions, processHit, updateExplosion,
   checkZylonHit, processPlayerHit,
   isTorpedoInFlight, isEmptyTarget,
 } from '../game/Combat';
+import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
 import { subtractEnergy } from '../game/Energy';
 import { maneuverZylons } from '../game/Maneuver';
 import { updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
+import { updateTitle } from '../game/Title';
 
 export class GameLoop {
   constructor(
@@ -71,6 +73,9 @@ export class GameLoop {
     // Phase 11-12: Update object brightness based on range
     // (TODO: Phase 3)
 
+    // Phase 16 (asm): Red alert runs out (lines 3776-3779)
+    if (s.redAlertLife > 0) s.redAlertLife--;
+
     // Phase 13: Update velocity (accelerate/decelerate toward newVelocity)
     this.updateVelocity();
 
@@ -84,6 +89,7 @@ export class GameLoop {
     updateHyperwarp(s);
 
     // Phase 20: Handle combat / collision detection
+    flickerShields(s);
     updateTorpedoes(s);
     const hitTarget = checkCollisions(s);
     if (hitTarget >= 0) {
@@ -104,7 +110,7 @@ export class GameLoop {
     // Phase 23: Update HUD panel (TODO: Phase 5)
 
     // Phase 24: Update title message lifetime
-    this.updateTitle();
+    updateTitle(s);
 
     // Phase 25: Update Zylon movement on Galactic Chart
     updateGalaxyMovement(s);
@@ -119,8 +125,6 @@ export class GameLoop {
     maneuverZylons(s);
 
     // Phase 30: Update attack computer display (TODO: Phase 7)
-
-    // Phase 31: Handle red alert flash (TODO: Phase 11)
 
     // Phase 32: Update counters
     s.count8 = (s.count8 + 1) & 7;
@@ -244,6 +248,8 @@ export class GameLoop {
       s.velocityLo++;
     } else if (s.velocityLo > s.newVelocity) {
       s.velocityLo--;
+    } else if (s.warpState === 0 && s.subsystemDamage[SubSystem.Engines] !== 0) {
+      s.velocityLo = s.newVelocity & randomByte(); // asm lines 9781-9789
     }
   }
 
@@ -292,26 +298,6 @@ export class GameLoop {
     while (s.energyCount >= 256) {
       s.energyCount -= 256;
       subtractEnergy(s, 1);
-    }
-  }
-
-  /** Phase 24: Update title message lifetime */
-  private updateTitle(): void {
-    const s = this.state;
-
-    // Pick up new title phrase
-    if (s.newTitlePhrase !== 0xFF) {
-      s.titlePhrase = s.newTitlePhrase;
-      s.titleLifetime = 60; // ~1 second at 60fps
-      s.newTitlePhrase = 0xFF;
-    }
-
-    // Count down lifetime
-    if (s.titleLifetime > 0) {
-      s.titleLifetime--;
-      if (s.titleLifetime === 0) {
-        s.titlePhrase = 0xFF; // Hide title
-      }
     }
   }
 

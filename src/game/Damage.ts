@@ -1,7 +1,7 @@
 /**
  * Subsystem damage and repair.
  *
- * Asm reference: DAMAGE at $AEE1, DAMAGEPROBTAB at $BF10.
+ * Asm reference: DAMAGE at lines 6775-6829, DAMAGEPROBTAB at line 11264.
  *
  * 6 subsystems can be OK (0), DAMAGED (1), or DESTROYED (2).
  * Damage probability is mission-level dependent.
@@ -9,64 +9,50 @@
 
 import { GameState } from '../core/GameState';
 import { DAMAGEPROBTAB } from '../data/GalaxyTables';
-import { SubSystem } from '../types';
+import { BeepPattern, SubSystem } from '../types';
 import { randomByte } from '../math/FixedPoint';
 import { updateShieldsColor } from './Controls';
 
+/** A Zylon torpedo with this many game loops left destroys what it hits (asm line 6794) */
+const DESTROYING_TORPEDO_LIFE = 30;
+
+/** Title phrases per subsystem. DAMAGEPHRTAB and DESTROYPHRTAB at asm lines 11270-11283 */
+const DAMAGED_PHRASE: readonly number[] = [0x55, 0x5B, 0x61, 0x67, 0x6D, 0x71];
+const DESTROYED_PHRASE: readonly number[] = [0x58, 0x5E, 0x64, 0x6A, 0x6F, 0x73];
+
 /**
- * Attempt to damage a random subsystem after a Zylon torpedo hit.
- * Called from the hit processing chain.
+ * Attempt to damage a random subsystem after a Zylon torpedo hit. The torpedo must
+ * still have its lifetime, which decides how bad the damage is.
  */
 export function applyDamage(state: GameState): void {
   if (state.isDemoMode) return;
 
-  // Check damage probability for mission level
-  const prob = DAMAGEPROBTAB[state.missionLevel];
-  if (randomByte() >= prob) return; // No damage this time
+  // One random number decides whether something is hit, and what. Tries again if that
+  // is destroyed already (asm lines 6780-6791).
+  let subsys: number;
+  do {
+    const random = randomByte();
+    if (random >= DAMAGEPROBTAB[state.missionLevel]) return;
+    subsys = random & 0x07;
+    if (subsys >= 6) return;
+  } while (state.subsystemDamage[subsys] >= 2);
 
-  // Pick random subsystem (0-5), with ~25% chance of no damage
-  const roll = randomByte() & 0x07;
-  if (roll >= 6) return; // 6,7 = no damage (25% built-in escape)
-  const subsys = roll as number;
+  const isDestroyed = state.zylonTorpedoLife >= DESTROYING_TORPEDO_LIFE && !isLastSensor(state, subsys);
+  if (isDestroyed) state.subsystemDamage[subsys] = 2;
+  else state.subsystemDamage[subsys] = 1;
 
-  // Skip if already destroyed
-  if (state.subsystemDamage[subsys] >= 2) return;
+  if (state.subsystemDamage[SubSystem.Computer] >= 2) state.drainAttComp = 0;
+  if (isDestroyed) updateShieldsColor(state);
 
-  // Determine severity: destroy if torpedo lifetime >= 30
-  // (For simplicity, we always check for upgrade from damaged to destroyed)
-  const isDestroy = state.subsystemDamage[subsys] === 1 || (randomByte() & 1) === 1;
-
-  if (isDestroy) {
-    // Special rule: Computer can't be destroyed if LRS already destroyed (and vice versa)
-    if (subsys === SubSystem.Computer && state.subsystemDamage[SubSystem.SectorScan] >= 2) return;
-    if (subsys === SubSystem.SectorScan && state.subsystemDamage[SubSystem.Computer] >= 2) return;
-
-    state.subsystemDamage[subsys] = 2; // Destroyed
-  } else {
-    state.subsystemDamage[subsys] = 1; // Damaged
-  }
-
-  // Apply immediate effects
-  applySubsystemEffects(state, subsys);
+  state.newTitlePhrase = 0x52; // "DAMAGE CONTROL"
+  state.queuedTitlePhrase = (isDestroyed ? DESTROYED_PHRASE : DAMAGED_PHRASE)[subsys];
+  state.soundQueue.push({ type: 'beep', pattern: BeepPattern.DamageReport });
 }
 
-/** Apply effects of subsystem damage/destruction. */
-function applySubsystemEffects(state: GameState, subsys: number): void {
-  const level = state.subsystemDamage[subsys];
-
-  switch (subsys) {
-    case SubSystem.Shields:
-      if (level >= 2) {
-        state.drainShields = 0;
-        state.shieldsColor = 0;
-      }
-      break;
-    case SubSystem.Computer:
-      if (level >= 2) {
-        state.drainAttComp = 0;
-      }
-      break;
-  }
+/** The computer and the Long-Range Scan are never both destroyed (asm lines 6801-6808) */
+function isLastSensor(state: GameState, subsys: number): boolean {
+  return (subsys === SubSystem.Computer && state.subsystemDamage[SubSystem.SectorScan] >= 2)
+    || (subsys === SubSystem.SectorScan && state.subsystemDamage[SubSystem.Computer] >= 2);
 }
 
 /** Repair all subsystems (called during starbase docking). */

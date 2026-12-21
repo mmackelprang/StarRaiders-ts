@@ -187,12 +187,14 @@ describe('minimum distance (asm lines 6200-6206)', () => {
 describe('transfer (asm lines 6245-6315)', () => {
   const toVessel = () => {
     atStarbase();
-    for (let f = 0; f < 80 && state.dockState !== DockState.ReturnTransferVessel; f++) loop.tick();
+    for (let f = 0; f < 140 && state.dockState !== DockState.ReturnTransferVessel; f++) loop.tick();
   };
 
   it('launches the vessel once the title line is clear', () => {
     atStarbase();
     tick(10);
+    expect(state.dockState).toBe(DockState.OrbitEstablished);
+    tick(60); // STANDBY is shown now
     expect(state.dockState).toBe(DockState.OrbitEstablished);
     tick(60);
     expect(state.dockState).toBe(DockState.ReturnTransferVessel);

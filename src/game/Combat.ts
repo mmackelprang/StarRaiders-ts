@@ -14,7 +14,7 @@ import {
   POS_SIGN_POS, POS_SIGN_NEG, TORPEDO_ENERGY_COST,
   NUMSPCOBJ_ALL,
 } from '../constants';
-import { ShapeType, ViewMode, HitBadness } from '../types';
+import { ShapeType, ViewMode, HitBadness, NoisePattern } from '../types';
 import { coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
 import { applyDamage } from './Damage';
@@ -84,6 +84,7 @@ export function fireTorpedo(state: GameState): boolean {
 
   // Energy cost
   subtractEnergy(state, TORPEDO_ENERGY_COST);
+  state.soundQueue.push({ type: 'noise', pattern: NoisePattern.TorpedoLaunched });
 
   return true;
 }
@@ -177,6 +178,7 @@ export function checkCollisions(state: GameState): number {
  */
 export function processHit(state: GameState, targetIdx: number): void {
   const sector = state.currentSector;
+  state.soundQueue.push({ type: 'targetHit', torpedoAge: state.hitTorpedoAge });
 
   if (state.isStarbaseSector) {
     // Our own starbase: DOCKING removes it once it is off the chart (asm lines 7036-7045)
@@ -262,12 +264,14 @@ export function initExplosion(state: GameState, sourceIdx: number): void {
 export function updateExplosion(state: GameState): void {
   if (state.explLife === 0) return;
 
+  // The flash of a hit ends early (asm lines 8852-8856)
+  if (state.explLife < 112) state.hitBadness = HitBadness.NoHit;
+
   state.explLife--;
 
   if (state.explLife === 0) {
     // Explosion over — reset to normal object count
     state.maxSpaceObjIndex = 16; // NUMSPCOBJ_NORM - 1
-    state.hitBadness = HitBadness.NoHit;
   }
 }
 
@@ -297,19 +301,21 @@ export function checkZylonHit(state: GameState): boolean {
 export function processPlayerHit(state: GameState): void {
   if (state.isGameOver) return;
 
+  const isAbsorbed = state.shieldsColor !== 0;
+  if (isAbsorbed) applyDamage(state); // Needs the torpedo's lifetime
   // Explosion at torpedo position
   initExplosion(state, 2);
   removeTarget(state, 2);
 
-  if (state.shieldsColor !== 0) {
-    // Shields absorbed the hit
+  if (isAbsorbed) {
     state.hitBadness = HitBadness.ShieldsHit;
-    applyDamage(state);
   } else {
     // No shields — destroyed
     state.hitBadness = HitBadness.Destroyed;
     endMission(state, 'destroyed');
+    state.soundQueue.push({ type: 'shipDestroyed' });
   }
 
   subtractEnergy(state, 100);
+  state.soundQueue.push({ type: 'noise', pattern: NoisePattern.ShieldExplosion });
 }

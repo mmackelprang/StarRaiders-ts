@@ -4,9 +4,9 @@
 
 /**
  * Noise sound patterns — 3 patterns × 10 bytes each.
- * Byte order (reversed in ROM): NOISELIFE, NOISEFRQINC, NOISEAUDF2,
- *   NOISEAUDF1, NOISEAUDC3, NOISEAUDC2, NOISEEXPLTIM, NOISETORPTIM,
- *   AUDF3, AUDCTL.
+ * Order of the bytes: NOISELIFE, NOISEFRQINC, NOISEAUDF2, NOISEAUDF1, NOISEAUDC3,
+ *   NOISEAUDC2, NOISEEXPLTIM, NOISETORPTIM, AUDCTL, AUDF3. The comments of the ROM
+ *   source swap the last two; the code at lines 6619-6622 reads them like this.
  * Asm: NOISEPATTAB at line 11299.
  */
 // prettier-ignore
@@ -21,7 +21,7 @@ export const NOISEPATTAB: readonly (readonly number[])[] = [
 
 /**
  * Beeper sound patterns — 5 patterns × 6 bytes each.
- * Byte order (reversed): BEEPFRQSTART, BEEPPRIORITY, BEEPPAUSELIFE,
+ * Order of the bytes: BEEPFRQSTART, BEEPPRIORITY, BEEPPAUSELIFE,
  *   BEEPTONELIFE, BEEPREPEAT, BEEPFRQIND.
  * Asm: BEEPPATTAB at line 11373.
  */

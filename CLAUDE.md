@@ -11,7 +11,7 @@ TypeScript port of Star Raiders (Atari, 1979) — a faithful line-by-line transl
 ```bash
 npm run dev          # Vite dev server on localhost:3000
 npm run build        # Type-check (tsc) then bundle to dist/
-npm test             # Single run, 364 tests (vitest run)
+npm test             # Single run, 458 tests (vitest run)
 npm run test:watch   # Watch mode (vitest)
 ```
 
@@ -28,10 +28,10 @@ Run a single test file: `npx vitest run tests/math/FixedPoint.test.ts`
 - **`core/`** — `GameLoop` (33-phase tick mirroring asm GAMELOOP), `GameState` (all mutable state, mirrors zero-page $62-$E3), `Clock` (RAF timing)
 - **`math/`** — Integer-only arithmetic: `PositionVector` (3-byte coordinates), `Rotation` (Minsky/HAKMEM-149), `Projection` (8-iteration binary division), `FixedPoint` (helpers + 8-bit LFSR RNG)
 - **`data/`** — ~14 read-only lookup tables extracted verbatim from the disassembled ROM. Comments cite assembly line numbers.
-- **`display/`** — Pure renderers (read `GameState`, write to `ImageData`). Native resolution 160×224 scan lines: 0-15 title bar, 16-207 space view, 208-223 control panel. A playfield row (`pixelRow`, 0-95) is 2 lines tall; a ship-shape row is 1 line tall. `ScreenGeometry` fills the window at the NTSC 12:7 pixel aspect ratio: it enlarges the buffer in whole steps, then the browser scales that down smoothly so pixels stay even.
+- **`display/`** — Pure renderers (read `GameState`, write to `ImageData`). `Signals` has the background colors for shields, alert and hits (at most 3 flashes a second); `HelpRenderer` draws the help over the finished picture. Native resolution 160×224 scan lines: 0-15 title bar, 16-207 space view, 208-223 control panel. A playfield row (`pixelRow`, 0-95) is 2 lines tall; a ship-shape row is 1 line tall. `ScreenGeometry` fills the window at the NTSC 12:7 pixel aspect ratio: it enlarges the buffer in whole steps, then the browser scales that down smoothly so pixels stay even.
 - **`game/`** — Combat, Damage, Docking, GalaxyMap, Controls, Hyperwarp, Maneuver, Energy, Scoring, Mission (`endMission` is the only code that ends a mission)
-- **`input/`** — `KeyboardInput` + `GamepadInput` both write to shared `InputState` struct
-- **`audio/`** — POKEY emulation via Web Audio API (4 channels: square wave oscillators + noise buffers)
+- **`input/`** — `KeyBindings` is the only list of keys and buttons, for input and help alike. `KeyboardInput` + `GamepadInput` both write to shared `InputState` struct
+- **`audio/`** — `SoundEngine` empties `GameState.soundQueue`, which game code fills; `PokeyDriver` computes POKEY's registers as the ROM does (no Web Audio); `AudioMixer` plays them. Uses `Math.random`, never the game's `randomByte()`
 
 ### Space Object Model
 
