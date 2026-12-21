@@ -9,7 +9,7 @@ Judge the game against the original ROM, not against the code of this port. The 
 ## 1. Run the suite
 
 ```bash
-npm run uat                          # everything, about 20 seconds
+npm run uat                          # everything, about 30 seconds
 npm run uat -- --only warp,docking   # some journeys
 npm run uat -- --stage 1             # the journeys of one project stage
 npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
@@ -17,13 +17,14 @@ npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
 
 From WSL with Windows node: `cmd.exe /c "npm run uat"`. The suite starts its own server on a free
 port. Do not pipe it: read the exit code, then `uat/results/report.md` and the screenshots next to it.
-Do not run it twice at once in one folder, because both runs write to `uat/results/`.
+Do not run it twice at once in one folder, because both runs write to `uat/results/`. Different folders
+are fine. Every run first deletes the old results, so without a report nothing was checked.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Everything passed, apart from known failures |
 | 1 | Something needs attention |
-| 2 | The suite could not run. This says nothing about the game |
+| 2 | The suite could not run. The console says why. Often the setup is wrong, but code the page server cannot load ends up here too |
 
 | Result | Meaning | What to do |
 |---|---|---|
@@ -45,7 +46,7 @@ Start a server on a port nobody uses (3000 may be the owner's) and open it with 
 npx vite --port 3417     # then open http://localhost:3417/?uat
 ```
 
-`window.__uat` exists only with `?uat` and only in development builds.
+`window.__uat` exists only with `?uat` and only on the dev server, not in any build.
 
 | Call | Effect |
 |---|---|
@@ -66,7 +67,8 @@ starbase. x is right, y is up, z is ahead, in KM.
 
 **Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
 energy E, the tracked target T, and its bearings and range (stage 2). Speed keys 0 to 9 give 0, 1, 2, 4,
-8, 16, 32, 64, 96 and 112 (asm 10497), one step a frame. Faster flight, shields and the attack
+8, 16, 32, 64, 96 and 112 (asm 10497), one step a frame. Destroyed engines stop at key 5; damaged ones
+do not have this limit (asm 7202-7206). Faster flight, shields and the attack
 computer use more energy (asm 10532). Pausing shows no message yet (stage 2).
 
 **Front view (F).** Stars stream outwards. Pressing right moves everything left. Pressing up dips the
@@ -81,8 +83,9 @@ Crosshairs and attack computer: stage 2.
 upper half. It is upside down and shows no ships yet (stage 2).
 
 **Galactic Chart (G).** 16 by 8 sectors with Zylon groups and starbases; the arrows move the warp marker
-(asm 7534-7564). The marker itself and live values below the chart: stage 2. Zylons move towards
-starbases over time.
+(asm 7534-7564). The marker itself and live values below the chart: stage 2. Whole
+groups of Zylons move towards starbases, one sector a turn: first after 70 seconds, then about every 35
+(asm 8883-9095).
 
 **Combat.** A kill adds 1 to K, adds 6 points and takes one ship off the sector (asm 7030-7064). Other
 ships of the sector take its place, two at a time. Shooting a Zylon torpedo only explodes it. A hit costs 100
@@ -92,7 +95,7 @@ energy and may damage a system, except in novice missions. Without shields it en
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
 254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
 Zylons are there. Above novice the marker drifts, and steering decides where you arrive. A speed key
-aborts for 100 energy (asm 7198, 4906). The port also lets Space abort; the original does not (asm 6503).
+aborts for 100 energy in every phase, also in hyperspace (asm 7198, 4906). Space does nothing (asm 6503).
 
 **Docking.** Centre the starbase, slightly above the middle, nearer than 512 KM, at speed 0
 (asm 6209-6231). ORBIT ESTABLISHED, a transfer vessel comes, TRANSFER COMPLETE: energy 9999 and all
