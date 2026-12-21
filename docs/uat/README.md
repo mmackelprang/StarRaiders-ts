@@ -9,7 +9,7 @@ Judge the game against the original ROM, not against the code of this port. The 
 ## 1. Run the suite
 
 ```bash
-npm run uat                          # everything, about 25 seconds
+npm run uat                          # everything, about 30 seconds
 npm run uat -- --only warp,docking   # some journeys
 npm run uat -- --stage 1             # the journeys of one project stage
 npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
@@ -161,5 +161,5 @@ offers; `uat/lib/play.mjs` has common manoeuvres.
 - If a check cannot run, call `cannotCheck` with the reason or the label of the check that blocks it.
 - Judge the state, or whether something is drawn at a place. Do not test exact pixels or colours: later,
   every journey also runs in modern mode, switched with V. `picture()` reduces any resolution to the
-  classic 160x128 layout, and `around(object)` finds an object in it.
+  classic 160x224 layout, and `around(object)` finds an object in it.
 - Break the game on purpose once, and see the journey fail.
