@@ -1,0 +1,297 @@
+/**
+ * Combat system — torpedo firing, collision detection, hit processing.
+ *
+ * Asm reference: TRIGGER at lines 6438-6570, COLLISION at lines 6833-7001.
+ *
+ * Torpedoes are PLAYER objects 3 and 4 (indices 3 and 4).
+ * They alternate between left and right barrels.
+ * Collision uses z-range buckets + x/y pixel proximity.
+ */
+
+import { GameState } from '../core/GameState';
+import { BARRELXTAB, HITMAXZTAB, HITMINZTAB } from '../data/CombatTables';
+import {
+  POS_SIGN_POS, POS_SIGN_NEG, TORPEDO_ENERGY_COST,
+  NUMSPCOBJ_ALL,
+} from '../constants';
+import { ShapeType, ViewMode, HitBadness } from '../types';
+import { randomByte } from '../math/FixedPoint';
+import { applyDamage } from './Damage';
+
+/** Torpedo z-velocity (positive = forward in Front view) */
+const TORPEDO_Z_VEL = 102;
+/** A barrel cannot relaunch while its torpedo's lifetime is >= this (asm line 6515) */
+const TORPEDO_THROTTLE = 232;
+/** Pixel proximity threshold for x/y hit detection */
+const HIT_PIXEL_PROXIMITY = 8;
+
+/**
+ * Attempt to fire a torpedo.
+ * Called when the trigger is pressed.
+ *
+ * @returns true if a torpedo was launched
+ */
+export function fireTorpedo(state: GameState): boolean {
+  // Check if photon torpedoes subsystem is destroyed
+  if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
+
+  // The barrel number also selects the torpedo: PLAYER3 (left) or PLAYER4 (right)
+  const barrel = state.barrelNr;
+  const objIdx = barrel + 3;
+
+  // Throttle: this barrel's previous torpedo must be under way for > 23 game loops
+  if (state.torpedoLife[barrel] >= TORPEDO_THROTTLE) return false;
+
+  // Next launch uses the other barrel (unless photons damaged at level 1)
+  if (state.subsystemDamage[0] === 0) {
+    state.barrelNr ^= 1;
+  }
+
+  // Initialize torpedo position: x = -256 (left) or +256 (right), y = -256, z = +1.
+  // Negative coordinates are two's complement, so $FF00 with sign 0 is -256.
+  state.obj.xSign[objIdx] = barrel === 1 ? POS_SIGN_POS : POS_SIGN_NEG;
+  state.obj.xHi[objIdx] = BARRELXTAB[barrel];
+  state.obj.xLo[objIdx] = 0x00;
+  state.obj.ySign[objIdx] = POS_SIGN_NEG;
+  state.obj.yHi[objIdx] = 0xFF;
+  state.obj.yLo[objIdx] = 0x00;
+  state.obj.zSign[objIdx] = POS_SIGN_POS;
+  state.obj.zHi[objIdx] = 0x00;
+  state.obj.zLo[objIdx] = 0x01;
+
+  // Velocity: forward in z (direction depends on view)
+  state.obj.xVel[objIdx] = 0;
+  state.obj.yVel[objIdx] = 0;
+  if (state.viewMode === ViewMode.Aft) {
+    state.obj.zVel[objIdx] = 0x80 | TORPEDO_Z_VEL; // Negative z for aft
+  } else {
+    state.obj.zVel[objIdx] = TORPEDO_Z_VEL; // Positive z for front
+  }
+
+  // Shape type
+  state.shapeType[objIdx] = ShapeType.PhotonTorpedo;
+
+  // Lifetime
+  state.torpedoLife[barrel] = 255;
+
+  // Energy cost
+  subtractEnergy(state, TORPEDO_ENERGY_COST);
+
+  return true;
+}
+
+/** True if PLAYER3/4 (torpedo 0/1) currently is a photon torpedo in flight */
+export function isTorpedoInFlight(state: GameState, t: number): boolean {
+  return state.torpedoLife[t] > 0 && state.shapeType[t + 3] === ShapeType.PhotonTorpedo;
+}
+
+/**
+ * True if a target slot (PLAYER0..2) is empty. Empty slots have z = 0.
+ * They must not be moved or rotated, or they drift into view as phantom targets.
+ */
+export function isEmptyTarget(state: GameState, i: number): boolean {
+  return i < 3 && state.obj.zHi[i] === 0 && state.obj.zLo[i] === 0;
+}
+
+/** Distance along the line of sight, high byte: ABS(z) in the current view (asm line 6981) */
+export function viewRangeHi(state: GameState, i: number): number {
+  return state.viewMode === ViewMode.Aft ? state.obj.zHi[i] ^ 0xFF : state.obj.zHi[i];
+}
+
+/**
+ * Update torpedo lifetimes and handle expiry.
+ * Called each frame.
+ */
+export function updateTorpedoes(state: GameState): void {
+  for (let t = 0; t < 2; t++) {
+    if (state.torpedoLife[t] > 0) {
+      state.torpedoLife[t]--;
+      if (state.torpedoLife[t] === 0) {
+        // Torpedo expired — move off-screen
+        const objIdx = t + 3;
+        state.pixelColumn[objIdx] = -1;
+        state.pixelRow[objIdx] = -1;
+      }
+    }
+  }
+}
+
+/**
+ * Check for torpedo-target collisions.
+ * Returns the index of the hit target (0-2) or -1 if no hit.
+ */
+export function checkCollisions(state: GameState): number {
+  for (let t = 0; t < 2; t++) {
+    if (!isTorpedoInFlight(state, t)) continue;
+
+    const torpIdx = t + 3;
+    const torpCol = state.pixelColumn[torpIdx];
+    const torpRow = state.pixelRow[torpIdx];
+    if (torpCol < 0 || torpRow < 0) continue;
+
+    const torpZHi = viewRangeHi(state, torpIdx);
+
+    // Check against each potential target (PLAYER 0-2)
+    for (let target = 0; target < 3; target++) {
+      const targetCol = state.pixelColumn[target];
+      const targetRow = state.pixelRow[target];
+      if (targetCol < 0 || targetRow < 0) continue;
+
+      // X/Y pixel proximity check
+      const dx = Math.abs(torpCol - targetCol);
+      const dy = Math.abs(torpRow - targetRow);
+      if (dx > HIT_PIXEL_PROXIMITY || dy > HIT_PIXEL_PROXIMITY) continue;
+
+      // Z-range check using bucket tables
+      const rangeIdx = Math.min(viewRangeHi(state, target), 15) >> 1;
+
+      if (torpZHi >= HITMINZTAB[rangeIdx] && torpZHi < HITMAXZTAB[rangeIdx]) {
+        // Hit confirmed
+        state.torpedoLife[t] = 0;
+        return target;
+      }
+    }
+  }
+  return -1;
+}
+
+/**
+ * Process a confirmed hit on a target.
+ */
+export function processHit(state: GameState, targetIdx: number): void {
+  state.hitBadness = HitBadness.Destroyed;
+  state.killCount++;
+  state.score += 6; // +6 per Zylon kill
+  state.newTitlePhrase = 0xFF; // Clear any existing title
+
+  // Trigger explosion at the target's position
+  initExplosion(state, targetIdx);
+
+  // Remove the target (z = 0 marks the slot as empty)
+  state.obj.zHi[targetIdx] = 0;
+  state.obj.zLo[targetIdx] = 0;
+  state.pixelColumn[targetIdx] = -1;
+  state.pixelRow[targetIdx] = -1;
+}
+
+/**
+ * Initialize an explosion — create 32 fragments at indices 17-48.
+ *
+ * Asm reference: INITEXPL at lines 5853-5945.
+ */
+export function initExplosion(state: GameState, sourceIdx: number): void {
+  state.explLife = 0x80; // 128 game loops
+  state.maxSpaceObjIndex = NUMSPCOBJ_ALL - 1; // 48
+
+  // Copy source position for fragments
+  const srcZSign = state.obj.zSign[sourceIdx];
+  const srcZHi = state.obj.zHi[sourceIdx];
+  const srcZLo = state.obj.zLo[sourceIdx];
+  const srcXSign = state.obj.xSign[sourceIdx];
+  const srcXHi = state.obj.xHi[sourceIdx];
+  const srcXLo = state.obj.xLo[sourceIdx];
+  const srcYSign = state.obj.ySign[sourceIdx];
+  const srcYHi = state.obj.yHi[sourceIdx];
+  const srcYLo = state.obj.yLo[sourceIdx];
+
+  const srcCol = state.pixelColumn[sourceIdx];
+  const srcRow = state.pixelRow[sourceIdx];
+
+  for (let i = 17; i <= 48; i++) {
+    // Copy position from source
+    state.obj.zSign[i] = srcZSign;
+    state.obj.zHi[i] = srcZHi;
+    state.obj.zLo[i] = srcZLo;
+    state.obj.xSign[i] = srcXSign;
+    state.obj.xHi[i] = srcXHi;
+    state.obj.xLo[i] = srcXLo;
+    state.obj.ySign[i] = srcYSign;
+    state.obj.yHi[i] = srcYHi;
+    state.obj.yLo[i] = srcYLo;
+
+    // Scatter pixel positions around source
+    state.pixelColumn[i] = srcCol - 8 + (randomByte() & 15);
+    state.pixelRow[i] = srcRow - 8 + (randomByte() & 15);
+
+    // Random velocities ±7
+    state.obj.xVel[i] = randomByte() & 0x87; // Sign bit + 3 bits magnitude
+    state.obj.yVel[i] = randomByte() & 0x87;
+    state.obj.zVel[i] = randomByte() & 0x87;
+  }
+}
+
+/**
+ * Update explosion lifecycle each frame.
+ */
+export function updateExplosion(state: GameState): void {
+  if (state.explLife === 0) return;
+
+  state.explLife--;
+
+  if (state.explLife === 0) {
+    // Explosion over — reset to normal object count
+    state.maxSpaceObjIndex = 16; // NUMSPCOBJ_NORM - 1
+    state.hitBadness = HitBadness.NoHit;
+  }
+}
+
+/**
+ * Check if Zylon torpedo (PLAYER2, index 2) has hit the player.
+ * The player is at the origin; a hit occurs when the torpedo's
+ * z-coordinate is near 0 and x/y are within ±256 KM.
+ */
+export function checkZylonHit(state: GameState): boolean {
+  // PLAYER2 is the Zylon torpedo
+  const zHi = state.obj.zHi[2];
+  const zLo = state.obj.zLo[2];
+  if (zHi === 0 && zLo === 0) return false; // Inactive
+
+  // Hit if all coordinates are in -256..+255 KM, i.e. their high byte is $FF or $00
+  // (asm lines 3915-3928)
+  return [zHi, state.obj.xHi[2], state.obj.yHi[2]].every(hi => ((hi + 1) & 0xFF) < 2);
+}
+
+/**
+ * Process a Zylon torpedo hitting the player.
+ * Shields up → flash + damage. Shields down → game over.
+ */
+export function processPlayerHit(state: GameState): void {
+  // Kill the torpedo
+  state.obj.zHi[2] = 0;
+  state.obj.zLo[2] = 0;
+  state.pixelColumn[2] = -1;
+  state.pixelRow[2] = -1;
+
+  // Explosion at torpedo position
+  initExplosion(state, 2);
+
+  // Subtract 100 energy
+  subtractEnergy(state, 100);
+
+  if (state.shieldsColor !== 0) {
+    // Shields absorbed the hit
+    state.hitBadness = HitBadness.ShieldsHit;
+    applyDamage(state);
+  } else {
+    // No shields — destroyed
+    state.hitBadness = HitBadness.Destroyed;
+    state.viewMode = ViewMode.Front;
+    state.isGameOver = true;
+    state.newTitlePhrase = 0x23; // "SHIP DESTROYED BY ZYLON FIRE"
+  }
+}
+
+/** Subtract energy units in BCD format */
+function subtractEnergy(state: GameState, amount: number): void {
+  let total = (state.energyHi >> 4) * 1000 + (state.energyHi & 0xF) * 100 +
+              (state.energyLo >> 4) * 10 + (state.energyLo & 0xF);
+  total -= amount;
+  if (total <= 0) {
+    state.energyHi = 0;
+    state.energyLo = 0;
+    state.isGameOver = true;
+    return;
+  }
+  state.energyHi = (Math.floor(total / 1000) << 4) | (Math.floor(total / 100) % 10);
+  state.energyLo = (Math.floor(total / 10) % 10 << 4) | (total % 10);
+}

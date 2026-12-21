@@ -1,0 +1,195 @@
+# Star Raiders — TypeScript Port
+
+A faithful browser-based recreation of **Star Raiders** (Atari, 1979), ported line-by-line from the original 8 KB 6502 assembly ROM to TypeScript.
+
+Star Raiders was one of the first home console games to feature real-time 3D space combat, a strategic galactic map, energy management, and subsystem damage — all running on an Atari 800 with 8 KB of ROM. It was a landmark title that influenced space combat games for decades, from Elite to Wing Commander.
+
+This port preserves the original's integer arithmetic, sign-magnitude coordinate system, 33-phase game loop structure, and even intentional bugs from the assembly source. No game logic uses floating point — every calculation mirrors the 6502's byte-level behavior.
+
+## Prerequisites
+
+- [Node.js](https://nodejs.org/) 18 or later
+- npm (included with Node.js)
+
+## Setup
+
+```bash
+cd StarRaiders-ts
+npm install
+```
+
+## Running
+
+**Development server** (hot reload):
+
+```bash
+npm run dev
+```
+
+Open the URL shown in the terminal (typically `http://localhost:3000`). Press any key or click the window to initialize audio.
+
+**Production build:**
+
+```bash
+npm run build
+npm run preview
+```
+
+**Tests:**
+
+```bash
+npm test              # single run (207 tests)
+npm run test:watch    # watch mode
+```
+
+## Controls
+
+### Flight
+
+| Key | Action |
+|-----|--------|
+| Arrow keys | Steer (joystick) |
+| Space | Fire photon torpedoes |
+| 0-9 | Set speed (0 = stop, 9 = maximum) |
+| P | Pause / unpause |
+
+### Views
+
+| Key | View |
+|-----|------|
+| F | Front view — main combat view |
+| A | Aft view — look behind your ship |
+| L | Long-Range Scan — overhead z-x plane map |
+| G | Galactic Chart — strategic 16x8 sector map |
+
+### Systems
+
+| Key | System |
+|-----|--------|
+| S | Toggle shields (on/off) |
+| C | Toggle attack computer (targeting display) |
+| T | Toggle tracking computer (auto-target follow) |
+| H | Engage hyperwarp (from Galactic Chart) |
+| Escape | Abort mission |
+
+### Gamepad
+
+The game also supports standard gamepads. The left stick or d-pad steers, and the primary face button fires.
+
+## How to Play
+
+### Objective
+
+Destroy all Zylon ships on the Galactic Chart before they surround and destroy your starbases. Manage your energy carefully — running out ends your mission.
+
+### The Galactic Chart
+
+Press **G** to view the strategic map. The chart is a 16x8 grid of sectors. Each sector may contain:
+
+- **Empty space** (blank)
+- **1-4 Zylon ships** (numbered)
+- **A starbase** (special icon) — dock here for repairs and refueling
+
+Use the joystick (arrow keys) to move the hyperwarp destination marker, then press **H** to engage hyperwarp. The further you warp, the more energy it costs.
+
+Zylons will gradually advance toward your starbases. If they fully surround one, the starbase is destroyed.
+
+### Combat
+
+When you enter a sector with Zylons, you'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
+
+Turn on the **attack computer** (C) to see a targeting display with range and bearing information. The **tracking computer** (T) will automatically keep tracked targets in view.
+
+Zylons fire back. If your shields are up (S), a torpedo hit will flash your screen and may damage a subsystem. If shields are down, a direct hit destroys your ship.
+
+### Energy Management
+
+Everything drains energy:
+
+- **Life support** — constant minimal drain
+- **Shields** — significant drain when active
+- **Attack computer** — moderate drain when active
+- **Engines** — drain proportional to speed
+
+Your energy starts at 9999. Monitor it on the control panel. Dock at a starbase (approach slowly at zero velocity with shields down in a starbase sector) to fully refuel and repair all subsystems.
+
+### Subsystem Damage
+
+Enemy hits can damage or destroy any of six subsystems:
+
+| Subsystem | Effect when damaged/destroyed |
+|-----------|------------------------------|
+| Photon Torpedoes | Can't fire (or single barrel only) |
+| Engines | Speed capped |
+| Shields | Forced off — next hit is fatal |
+| Attack Computer | Forced off, no targeting display |
+| Long-Range Scan | LRS view blank |
+| Sub-Space Radio | No starbase warnings |
+
+Dock at a starbase to repair everything.
+
+### Hyperwarp
+
+From the Galactic Chart, move the arrival marker with the joystick and press **H**. Your ship accelerates through four phases:
+
+1. **Acceleration** — a target marker appears ahead; keep it centered
+2. **Star trail** — streaking stars as you approach light speed
+3. **Hyperspace** — energy is consumed based on distance
+4. **Deceleration** — you arrive at the destination sector
+
+On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Press **Space** during warp to abort (costs 100 energy).
+
+### Scoring and Rank
+
+Your final score determines your rank (from "Galactic Cook" to "Star Commander") and class (5 to 1). Score is based on:
+
+- **+6** per Zylon ship destroyed
+- **-3** per starbase you accidentally destroy
+- **-18** per starbase lost to Zylon siege
+- **-1** per time interval that passes
+- **Bonus** based on mission outcome and difficulty level
+
+Higher difficulty levels (Novice, Pilot, Warrior, Commander) increase enemy aggressiveness, damage probability, and hyperwarp marker drift.
+
+## Architecture
+
+The port follows the original assembly structure closely:
+
+```
+src/
+  main.ts                 # Bootstrap, input handling, frame loop
+  constants.ts            # Hardware constants, object counts
+  types.ts                # Enums: ViewMode, ShapeType, GameCommand, etc.
+  core/
+    GameLoop.ts           # 33-phase main loop (mirrors asm GAMELOOP)
+    GameState.ts          # All mutable state (mirrors zero-page $62-$E3)
+    Clock.ts              # 60 fps RAF timing
+  math/
+    PositionVector.ts     # 3-byte sign-magnitude arithmetic
+    Rotation.ts           # Minsky rotation (HAKMEM Item 149)
+    Projection.ts         # 8-iteration binary division + MAPTO80
+    FixedPoint.ts         # Integer helpers, LFSR random
+  data/                   # ~25 tables extracted verbatim from assembly
+  display/                # Canvas renderers (playfield, sprites, HUD, chart)
+  game/                   # Combat, AI, hyperwarp, docking, damage, scoring
+  input/                  # Keyboard + Gamepad API
+  audio/                  # Web Audio API synthesis (POKEY-style)
+```
+
+### Key design decisions
+
+- **Integer arithmetic only** — no floats in game logic. Preserves 6502 overflow and truncation behavior exactly.
+- **Sign-magnitude storage** — positions use 3 bytes (sign + hi + lo). Velocities use 1 byte (B7=sign, B6-0=magnitude). This is NOT two's complement.
+- **Bug preservation** — the original torpedo forward-motion skip bug at $A3C1 is faithfully replicated.
+- **State in one place** — `GameState` holds all mutable state. Renderers are pure functions of state.
+- **Frame-locked** — each `requestAnimationFrame` tick = one game loop iteration, matching the original's VBI-locked design.
+
+## Credits
+
+- **Original game:** Doug Neubauer, Atari Inc., 1979
+- **Assembly source:** Reverse-engineered and annotated by [Lorenz Wiest](https://github.com/lwiest/StarRaiders), used as the single source of truth for this port
+- **TypeScript port:** Built with Claude Code
+
+## License
+
+This is a fan preservation project for educational purposes. Star Raiders is a trademark of Atari. The original game code is copyright Atari Inc.

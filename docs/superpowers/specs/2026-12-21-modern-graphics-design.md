@@ -1,0 +1,158 @@
+# Modern graphics mode: design
+
+Status: draft, awaiting approval. Date: 2026-12-21.
+
+## Intent
+
+Play the same Star Raiders, with graphics drawn as smooth shapes instead of enlarged pixels.
+The owner's words: "same overall gameplay, but fonts and graphics are shapes rather than pixelated
+and smoothly move instead of jumping. Zylons scale nicely as they approach, fonts are a nice
+sans-serif (modern looking) font, galactic chart / long range scan has the same basic look and feel,
+but components are not pixelated. Same concept applies to attack computer and while warping."
+
+A separate project covers "real" 3D. This one stays close to the original.
+
+## Goals
+
+- A classic player recognises every screen: same layout, same colours, same information.
+- Shapes and text are sharp at any window size and on high-density displays.
+- Objects move and grow continuously, with no snapping to a grid or to size steps.
+- One key switches classic/modern at any moment without affecting the game in progress.
+- A full game can be played from start to finish (Part 0).
+- Instruments the port never finished work in both modes (Part 1).
+
+## Not included
+
+- 3D models, lighting, ship rotation, new gameplay, new sounds, touch controls.
+- Game rules or timing that depart from the ROM. Classic mode keeps its pixels.
+- Zylon attack logic (ships you pass do not return) and meteors. Both are separate later work.
+- Homing torpedoes, the automatic second shot, and automatic view switching by the tracking computer.
+
+What would make this a failure even if it works: it feels like a different game, or the two modes
+disagree about where something is or whether a shot hit.
+
+## Approaches considered
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A (chosen by the owner)** | A second renderer drawing 2D shapes on the browser canvas | No libraries, closest to the original; ships stay flat and face the player |
+| B | 3D models with WebGL | Ships could bank and turn; much more work, a runtime library, invented ship rotation |
+| C | Smooth the existing 160x128 image | Cheap, but gives blurry pixels, not shapes |
+
+## Constraints
+
+- Game logic stays integer-only and faithful to the ROM (`CLAUDE.md`). Decimals are allowed only in
+  the modern renderer.
+- "Classic" means the ROM's behaviour. Where the port differs from the ROM today, both modes follow
+  the ROM.
+- Renderers read `GameState` and never change it. Collisions keep using the classic integer pixel
+  positions, so results are identical in both modes.
+- No runtime libraries. A bundled font file is an asset, not a library.
+- The ROM source for reference is `../StarRaiders/StarRaiders.source.txt`. Numbers below called
+  "asm" are its assembly line numbers.
+
+## Part 0: make a full game playable (both modes)
+
+| Problem today | Change |
+|---|---|
+| Left/right steering is reversed. Up/down is right only because two mistakes cancel out | Pass the joystick value straight to the rotation (asm 3379, 3401) and make stick-up -1, as on the Atari: bit 0 of PORTA is up, so STICKINCTAB (asm 10570) gives -1 despite its comment. Up still dips the nose, as in the original, and the chart marker moves the way you press |
+| Kills never reduce the Galactic Chart count, so the mission cannot be won | Follow COLLISION (asm 7031-7054): reduce the sector count, handle a destroyed starbase, and do not count Zylon torpedoes as kills |
+| Starbases never appear in space, so docking is impossible | Place the three-part starbase in slots 0-2 with its centre in slot 2, correct the docking check to slot 2, and clear the starbase flag on leaving |
+| Wrong title messages: entering hyperspace says STARBASE SURROUNDED, completing a warp says STARBASE DESTROYED, reaching orbit says HYPERSPACE, a finished transfer says nothing | Use the ROM's message codes |
+| Escape does nothing, and a finished game never returns to the title | Escape ends the mission. A finished mission shows its outcome and rank, then Space returns to the title screen |
+
+## Part 1: finish the missing instruments (both modes)
+
+These are missing or show fixed placeholder text today. Modern mode cannot redraw what does not
+exist, so they come first, drawn in classic style.
+
+| Instrument | Today | Needed |
+|---|---|---|
+| Attack computer (front view) | Not drawn, no logic | Frame, target blip and x/y/z lock-on markers: UPDATTCOMP (asm 4428 on), shapes in DRAWLINESTAB (asm 10610 on) |
+| Crosshairs (front and aft) | Not drawn | From DRAWLINESTAB. Shown with the attack computer on, as in the ROM |
+| Tracked target | Always 0 | Follow the ROM: the live Zylon (asm 3855-3885), the starbase in its sector (asm 6168), the target marker during warp (asm 4750). M switches between two Zylons (asm 7324). Feeds the blip, T, and bearings |
+| Status bar: theta, phi, range | Always zero | Computed from the tracked target as in UPDPANEL |
+| Long-Range Scan | Stars and debris only, drawn upside down | Also Zylons and other ships. Space ahead of the ship is in the upper half (asm 9500-9510) |
+| Chart: departure and arrival markers | Not drawn | Drawn from the warp row and column already in `GameState`. |
+| Full-screen signals | Not drawn | Background tint while shields are up, red alert, and the flash when hit (asm 3773-3789, 4051-4063) |
+| Chart: warp energy, targets, star date, damage letters | Fixed text | Live values. Star date needs a counter driven by the existing clock timer |
+| Pause | Screen freezes, no message; firing and steering still act | "PAUSED" in the title bar; firing, steering and commands other than P, Escape and the graphics key are ignored. Unpausing restores the title bar |
+
+Lock-on is display only.
+
+The ROM view is centred on row 50 and the port on row 48, so crosshair and attack computer rows from
+DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs.
+
+## Part 2: the modern renderer
+
+### Structure
+
+- Both renderers offer the same operation: draw this `GameState`. The main loop calls the active one.
+- Instrument values (bearings, lock-on, chart text, damage) are worked out once, outside the
+  renderers, and shared by both modes.
+- The title screen moves out of `main.ts` and gets a classic and a modern version.
+- Modern mode draws on a canvas at the display's true resolution. It keeps the classic 160x128
+  layout as its coordinate system, including the wide 12:7 pixel shape, so everything lands in the
+  same place. Circles must look round after that stretch.
+
+### Smooth motion
+
+- The game still advances 60 steps per second. The screen redraws on every display refresh.
+- Each redraw blends object positions between the last two game steps, then projects them with
+  decimals. It does not use the classic pixel positions.
+- An object that was just created, recycled or removed is not blended, so nothing streaks across the
+  screen.
+- Size follows distance continuously. It matches the classic sprite size at each classic size step,
+  and objects vanish at the same distance as in classic.
+
+### What each thing looks like
+
+| Element | Modern version |
+|---|---|
+| Zylon fighter, cruiser, basestar | Filled silhouettes traced from the largest classic sprite, same grey, with a thin lighter edge. The basestar shifts colour as in the ROM, in both modes, using a random source separate from the game's |
+| Starbase, transfer vessel | Same treatment, in their classic colours |
+| Torpedoes | Round glowing ball in the classic purple, with a gentle shimmer |
+| Stars | Small round points that grow slightly and brighten as they near |
+| Explosions | The same 32 fragments as glowing dots that fade out |
+| Hyperwarp | Star trails become continuous light streaks; the target marker is a clean outlined marker |
+| Crosshairs, attack computer | Thin sharp lines in the same place and proportions; the blip glides |
+| Galactic Chart | Same 16x8 grid. Zylon groups and starbases are clean icons that still show group size at a glance. The current sector pulses gently |
+| Long-Range Scan | Same top-down map, round blips, clean ship icon at the centre |
+| Title bar, status bar | Same blue bands and text colours, in the sans-serif font |
+| Full-screen signals | Same meaning and colours, as soft fades instead of rapid full-screen flashing |
+| Mission end | Outcome and rank, centred in the sans-serif font |
+| Pause | "PAUSED" centred over a slightly dimmed view |
+
+Colours come from the classic palette. Glow stays subtle: no motion blur or screen shake.
+
+Text uses Inter (open licence), bundled so the game works offline, with the system sans-serif as
+fallback. Digits are equal width so readouts do not jitter.
+
+### Switching
+
+- V switches modes during play and on the title screen. It is unused today.
+- The choice is remembered between visits. The first visit starts in classic.
+- If the saved choice cannot be read, the game starts in classic without an error.
+
+## Order of work
+
+1. Torpedo and movement speed fixes (done).
+2. Part 0.
+3. Part 1, starting with pause.
+4. Modern renderer: switching, space view and smooth motion.
+5. Modern title and status bars, attack computer, chart, scan, warp, title screen.
+
+The game stays playable after each step.
+
+## How we know it works
+
+- Automated tests cover a mission won by destroying the last Zylon, a full docking, instrument values against ROM rules, blending (including new and recycled
+  objects), size against distance, switching, and remembering the choice.
+- A test runs the same inputs in both modes and confirms the game state is identical.
+- Every screen is checked in a real browser in both modes, with side-by-side screenshots for the owner.
+- Modern mode holds 60 frames per second at 1920x1080 on the owner's machine.
+
+## Left to the builder
+
+File and class names, how the shared instrument values are stored, exact outline points, glow and
+line widths, and how blending detects a new object.

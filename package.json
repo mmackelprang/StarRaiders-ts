@@ -1,0 +1,19 @@
+{
+  "name": "star-raiders-ts",
+  "version": "0.1.0",
+  "description": "TypeScript port of Atari Star Raiders (1979)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.2",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}

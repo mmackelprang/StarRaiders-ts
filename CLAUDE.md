@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+TypeScript port of Star Raiders (Atari, 1979) — a faithful line-by-line translation of the 6502 assembly ROM to browser-based TypeScript. The port intentionally preserves the original's integer arithmetic, sign-magnitude coordinates, and even known bugs from the assembly source.
+
+## Commands
+
+```bash
+npm run dev          # Vite dev server on localhost:3000
+npm run build        # Type-check (tsc) then bundle to dist/
+npm test             # Single run, 176 tests (vitest run)
+npm run test:watch   # Watch mode (vitest)
+```
+
+Run a single test file: `npx vitest run tests/math/FixedPoint.test.ts`
+
+## Architecture
+
+### Frame Cycle
+
+`Clock` fires RAF → `main.ts` polls input → `processCommands()` → `GameLoop.tick()` → `SoundEngine.update()` → `CompositeRenderer.render()`
+
+### Module Layout
+
+- **`core/`** — `GameLoop` (33-phase tick mirroring asm GAMELOOP), `GameState` (all mutable state, mirrors zero-page $62-$E3), `Clock` (RAF timing)
+- **`math/`** — Integer-only arithmetic: `PositionVector` (3-byte sign-magnitude), `Rotation` (Minsky/HAKMEM-149), `Projection` (8-iteration binary division), `FixedPoint` (helpers + 8-bit LFSR RNG)
+- **`data/`** — ~14 read-only lookup tables extracted verbatim from the disassembled ROM. Comments cite assembly line numbers.
+- **`display/`** — Pure renderers (read `GameState`, write to `ImageData`). Native resolution 160×128. Screen rows: 0-15 title bar, 16-111 playfield, 112-127 control panel. CSS scales with `image-rendering: pixelated` and NTSC 12:7 pixel aspect ratio.
+- **`game/`** — Combat, Damage, Docking, GalaxyMap, Hyperwarp, Maneuver, Scoring
+- **`input/`** — `KeyboardInput` + `GamepadInput` both write to shared `InputState` struct
+- **`audio/`** — POKEY emulation via Web Audio API (4 channels: square wave oscillators + noise buffers)
+
+### Space Object Model
+
+49 objects stored as parallel `Uint8Array`s in `GameState.obj`:
+- 0-1: Zylon ships (PLAYER0/1)
+- 2: Zylon torpedo (PLAYER2)
+- 3-4: Player torpedoes / hyperwarp marker / transfer vessel (PLAYER3/4)
+- 5-16: Stars (12 objects)
+- 17-48: Explosion fragments / star trails
+
+### Critical Conventions
+
+**No floating point in game logic.** All calculations use integer arithmetic with explicit byte-level overflow/truncation matching the 6502. Floats only appear in canvas pixel writes and Web Audio frequency calculations.
+
+**Sign-magnitude coordinates.** Positions are `{ sign, hi, lo }` (3 separate bytes per axis) — NOT two's complement. Velocities use 1 byte: bit 7 = sign, bits 6-0 = magnitude.
+
+**BCD energy.** Energy values (`energyHi`, `energyLo`) use binary-coded decimal, matching the original's decimal arithmetic.
+
+**Bug preservation is intentional.** The torpedo forward-motion skip (objects 3-4 skipped in z-motion loop, mirroring asm $A3C1) and the Minsky rotation random hack (`LFSR | 0xBF ^ TERM2.lo`) are faithful reproductions. Do not "fix" these.
+
+**Assembly line references.** Comments throughout cite original assembly line numbers (e.g., "asm line 2962"). Preserve these when editing.
+
+### Config
+
+- Path alias: `@/*` → `src/*` (configured in tsconfig, vite.config, vitest.config)
+- ESM package (`"type": "module"`)
+- TypeScript strict mode with `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`
+- Zero runtime dependencies — only devDependencies

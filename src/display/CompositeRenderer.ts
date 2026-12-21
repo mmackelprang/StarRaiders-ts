@@ -1,0 +1,120 @@
+/**
+ * Composite renderer — combines all display layers and scales to canvas.
+ *
+ * Screen layout (160×128 native):
+ *   Rows   0-15:  Title line (GR2 double-height text, DLI colors)
+ *   Rows  16-111: Playfield (GR7 2bpp graphics, normal colors)
+ *   Rows 112-127: Control panel (GR1 text, DLI colors)
+ *
+ * In Galactic Chart view, the playfield + panel areas are replaced
+ * by the sector grid + GC status panel.
+ */
+
+import { ScreenGeometry } from './ScreenGeometry';
+import { PlayfieldRenderer } from './PlayfieldRenderer';
+import { PlayerRenderer } from './PlayerRenderer';
+import { ControlPanelRenderer } from './ControlPanelRenderer';
+import { TitleLineRenderer } from './TitleLineRenderer';
+import { GalacticChartRenderer } from './GalacticChartRenderer';
+import { LongRangeScanRenderer } from './LongRangeScanRenderer';
+import { GameState } from '../core/GameState';
+import { PF_WIDTH, SCREEN_HEIGHT, PF_Y_OFFSET, PANEL_Y_OFFSET } from '../constants';
+import { atariColorToRGB } from './AtariPalette';
+import { PFCOLORTAB } from '../data/ColorTables';
+import { ViewMode } from '../types';
+
+export class CompositeRenderer {
+  private screen: ScreenGeometry;
+  private playfield: PlayfieldRenderer;
+  private playerRenderer: PlayerRenderer;
+  private panelRenderer: ControlPanelRenderer;
+  private titleRenderer: TitleLineRenderer;
+  private gcRenderer: GalacticChartRenderer;
+  private lrsRenderer: LongRangeScanRenderer;
+  private imageData: ImageData;
+
+  constructor(screen: ScreenGeometry) {
+    this.screen = screen;
+    this.playfield = new PlayfieldRenderer();
+    this.playerRenderer = new PlayerRenderer();
+    this.panelRenderer = new ControlPanelRenderer();
+    this.titleRenderer = new TitleLineRenderer();
+    this.gcRenderer = new GalacticChartRenderer();
+    this.lrsRenderer = new LongRangeScanRenderer();
+    this.imageData = screen.ctx.createImageData(PF_WIDTH, SCREEN_HEIGHT);
+  }
+
+  /** Get the control panel renderer for dynamic HUD updates */
+  get panel(): ControlPanelRenderer {
+    return this.panelRenderer;
+  }
+
+  /** Render a complete frame */
+  render(state: GameState): void {
+    const data = this.imageData.data;
+
+    // --- Fill background regions ---
+    const [bgR, bgG, bgB] = atariColorToRGB(PFCOLORTAB[4]);      // Normal BG
+    const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(PFCOLORTAB[9]); // DLI BG
+
+    for (let row = 0; row < SCREEN_HEIGHT; row++) {
+      let r: number, g: number, b: number;
+      if (row < PF_Y_OFFSET || row >= PANEL_Y_OFFSET) {
+        r = dliBgR; g = dliBgG; b = dliBgB;
+      } else if (state.viewMode === ViewMode.GalacticChart) {
+        // GC view uses DLI background for the whole chart area
+        r = dliBgR; g = dliBgG; b = dliBgB;
+      } else {
+        r = bgR; g = bgG; b = bgB;
+      }
+
+      for (let col = 0; col < PF_WIDTH; col++) {
+        const idx = (row * PF_WIDTH + col) * 4;
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = b;
+        data[idx + 3] = 255;
+      }
+    }
+
+    // --- View-dependent rendering ---
+    if (state.viewMode === ViewMode.GalacticChart) {
+      // Galactic Chart: sector grid + GC panel replace playfield + control panel
+      this.gcRenderer.render(state, this.imageData, PF_Y_OFFSET);
+
+    } else if (state.viewMode === ViewMode.LongRangeScan) {
+      // Long Range Scan: z-x plane map in playfield area
+      const fgColor = atariColorToRGB(PFCOLORTAB[0]);  // PF0 for blips
+      const brightColor = atariColorToRGB(PFCOLORTAB[2]); // PF2 for starship
+      this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET, fgColor, brightColor);
+
+      // Normal control panel with live values
+      this.panelRenderer.updateFromState(state);
+      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+
+    } else {
+      // Front / Aft view: playfield stars + PLAYER sprites
+      this.playfield.clear();
+      this.playfield.drawStars(state);
+      this.playfield.renderToImageData(this.imageData, PF_Y_OFFSET);
+
+      this.playerRenderer.renderPlayers(state, this.imageData, PF_Y_OFFSET);
+
+      // Normal control panel with live values
+      this.panelRenderer.updateFromState(state);
+      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+    }
+
+    // --- Render title line (always, rows 0-15) ---
+    this.titleRenderer.renderToImageData(state.titlePhrase, this.imageData, 0);
+
+    // --- Put to canvas ---
+    this.screen.ctx.putImageData(this.imageData, 0, 0);
+  }
+
+  /** Handle window resize */
+  resize(): void {
+    this.screen.resize();
+    this.imageData = this.screen.ctx.createImageData(PF_WIDTH, SCREEN_HEIGHT);
+  }
+}
