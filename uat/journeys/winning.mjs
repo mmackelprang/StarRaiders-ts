@@ -1,4 +1,4 @@
-import { inSights, nearestSector, placeZylon, shootDown } from '../lib/play.mjs';
+import { expectOutcomeShown, inSights, nearestSector, placeZylon, shootDown } from '../lib/play.mjs';
 
 export const name = 'winning';
 export const stage = 1;
@@ -13,11 +13,11 @@ export async function run(game) {
   const last = await game.step(1);
   if (last.zylonsLeft !== 1 || last.over) throw new Error('Could not arrange a mission with one Zylon left');
 
+  const before = await game.picture();
   const hit = await shootDown(game);
   if (!hit) throw new Error('The torpedo missed the last Zylon');
   // Task 2 and COLLISION, asm 7069-7079: at once, not at the next chart update
   game.expect('destroying the last Zylon ends the mission at once', hit.over, { zylonsLeft: hit.zylonsLeft });
   game.expect('the reason is recorded as complete', hit.result === 'complete', hit.result);
-  await game.step(90);
-  await game.screenshot('end');
+  await expectOutcomeShown(game, before);
 }

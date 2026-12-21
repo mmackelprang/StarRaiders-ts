@@ -1,15 +1,15 @@
-import { nearestSector, selectSector } from '../lib/play.mjs';
+import { expectOutcomeShown, nearestSector, selectSector } from '../lib/play.mjs';
 
 export const name = 'escape';
 export const stage = 1;
 
 export async function run(game) {
   const start = await game.start();
+  const before = await game.picture();
   let state = await game.press('Escape');
   game.expect('Escape ends the mission', state.over, state.over);
   game.expect('the reason is recorded as aborted', state.result === 'aborted', state.result);
-  await game.step(90);
-  await game.screenshot('end');
+  await expectOutcomeShown(game, before);
 
   await game.start();
   await selectSector(game, nearestSector(start, c => c === 0));
