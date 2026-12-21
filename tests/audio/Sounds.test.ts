@@ -10,6 +10,7 @@ import { spawnStarbase } from '../../src/game/Docking';
 import { updateGalaxyMovement } from '../../src/game/GalaxyMap';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { coordFromSigned } from '../../src/math/PositionVector';
+import { FakeAudioContext } from '../helpers/Audio';
 import { BeepPattern, GameCommand, NoisePattern, SoundEvent } from '../../src/types';
 
 const beep = (pattern: BeepPattern): SoundEvent => ({ type: 'beep', pattern });
@@ -102,6 +103,8 @@ describe('noise patterns (asm lines 8204-8284, 11299-11301)', () => {
     expect(ticks[0][0]).toMatchObject({ isNoise: false, volume: 15 });
     expect(ticks[7][0]).toMatchObject({ isNoise: true, volume: 15 });
     expect(ticks[7][1]).toMatchObject({ isNoise: true, volume: 8 });
+    // Byte 8 is AUDCTL and byte 9 is AUDF3 := 4, at the slow clock (asm lines 6619-6622)
+    expect(ticks[0][1].hz).toBeCloseTo(63921 / 2 / (4 + 1), 3);
     expect(ticks[90][0].volume).toBe(15);
     expect(ticks[129].every(v => v.volume === 0)).toBe(true);
   });
@@ -302,6 +305,30 @@ describe('SoundEngine', () => {
 });
 
 describe('AudioMixer', () => {
+  it('plays each voice at its loudness and pitch', () => {
+    const mixer = new AudioMixer(() => new FakeAudioContext() as unknown as AudioContext);
+    mixer.start();
+    mixer.play([
+      { hz: 500, isNoise: true, volume: 15 },
+      { hz: 440, isNoise: false, volume: 5 },
+      { hz: 300, isNoise: false, volume: 0 },
+    ]);
+    const [tone, noise] = FakeAudioContext.last!.heard().sort((a, b) => a.level - b.level);
+    expect(FakeAudioContext.last!.heard()).toHaveLength(2);
+    expect(tone).toMatchObject({ kind: 'tone', hz: 440 });
+    expect(tone.level).toBeCloseTo(0.05);
+    expect(noise.kind).toBe('noise');
+    expect(noise.level).toBeCloseTo(0.15);
+
+    // POKEY noise picks a new level twice per period of the tone with the same divider
+    const samples = (noise.buffer as AudioBuffer).getChannelData(0);
+    let changes = 0;
+    for (let i = 1; i < samples.length; i++) if (samples[i] !== samples[i - 1]) changes++;
+    const levelsPerSecond = 2 * changes / samples.length * 48000 * noise.rate; // Half of them repeat
+    expect(levelsPerSecond / 1000).toBeGreaterThan(0.95);
+    expect(levelsPerSecond / 1000).toBeLessThan(1.05);
+  });
+
   it('lets the game run when there is no audio or the browser blocks it', async () => {
     const throwing = new AudioMixer(() => { throw new Error('No audio device'); });
     expect(() => { throwing.start(); throwing.play([]); throwing.suspend(); }).not.toThrow();
