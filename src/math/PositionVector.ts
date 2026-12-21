@@ -1,5 +1,5 @@
 /**
- * 3-byte sign-magnitude position coordinate arithmetic.
+ * 3-byte position coordinate arithmetic: two's complement with a separate sign byte.
  *
  * Each coordinate is stored as 3 bytes:
  *   sign (1=positive, 0=negative) + hi byte + lo byte

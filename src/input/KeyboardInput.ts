@@ -39,10 +39,13 @@ const KEY_MAP: Record<string, GameCommand> = {
 export class KeyboardInput {
   private keysDown = new Set<string>();
   private pendingCommand: GameCommand = GameCommand.None;
+  /** Space was pressed since the last poll, so that short taps are not lost */
+  private pendingTrigger = false;
 
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -51,17 +54,23 @@ export class KeyboardInput {
     // Map to command (only on initial press)
     const cmd = KEY_MAP[e.code];
     if (cmd !== undefined) {
-      this.pendingCommand = cmd;
+      if (!e.repeat) this.pendingCommand = cmd;
       e.preventDefault();
     }
 
     if (e.code === 'Space') {
+      if (!e.repeat) this.pendingTrigger = true;
       e.preventDefault();
     }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
     this.keysDown.delete(e.code);
+  };
+
+  /** Keys released while another window has the focus send no keyup event here */
+  private onBlur = (): void => {
+    this.keysDown.clear();
   };
 
   /** Poll keyboard state into InputState */
@@ -72,11 +81,12 @@ export class KeyboardInput {
 
     if (this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyJ')) input.joystickX = -1;
     if (this.keysDown.has('ArrowRight') || this.keysDown.has('KeyK')) input.joystickX = 1;
-    if (this.keysDown.has('ArrowUp') || this.keysDown.has('KeyI')) input.joystickY = 1;
-    if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyN')) input.joystickY = -1;
+    if (this.keysDown.has('ArrowUp') || this.keysDown.has('KeyI')) input.joystickY = -1;
+    if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyN')) input.joystickY = 1;
 
     // Trigger from space bar
-    input.trigger = this.keysDown.has('Space');
+    input.trigger = this.keysDown.has('Space') || this.pendingTrigger;
+    this.pendingTrigger = false;
 
     // Command (consume pending)
     if (this.pendingCommand !== GameCommand.None) {
@@ -88,5 +98,6 @@ export class KeyboardInput {
   destroy(): void {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
   }
 }

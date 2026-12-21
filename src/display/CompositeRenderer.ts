@@ -19,9 +19,11 @@ import { GalacticChartRenderer } from './GalacticChartRenderer';
 import { LongRangeScanRenderer } from './LongRangeScanRenderer';
 import { GameState } from '../core/GameState';
 import { PF_WIDTH, SCREEN_HEIGHT, PF_Y_OFFSET, PANEL_Y_OFFSET } from '../constants';
+import { END_SCREEN_DELAY } from '../game/Mission';
 import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
+import { renderEndScreen } from './EndScreenRenderer';
 
 export class CompositeRenderer {
   private screen: ScreenGeometry;
@@ -103,6 +105,12 @@ export class CompositeRenderer {
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
       this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+    }
+
+    // --- Outcome of a finished mission, over the stars ---
+    if (state.missionResult) {
+      const canContinue = state.endScreenFrames >= END_SCREEN_DELAY;
+      renderEndScreen(state.missionResult, canContinue, this.imageData, PF_Y_OFFSET);
     }
 
     // --- Render title line (always, rows 0-15) ---

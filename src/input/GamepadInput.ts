@@ -19,14 +19,14 @@ export class GamepadInput {
       input.joystickX = axisX > 0 ? 1 : -1;
     }
     if (Math.abs(axisY) > deadzone) {
-      input.joystickY = axisY > 0 ? -1 : 1; // Y axis is inverted on gamepads
+      input.joystickY = axisY > 0 ? 1 : -1; // Stick down is positive, as in InputState
     }
 
     // D-pad buttons (12=up, 13=down, 14=left, 15=right)
     if (gp.buttons[14]?.pressed) input.joystickX = -1;
     if (gp.buttons[15]?.pressed) input.joystickX = 1;
-    if (gp.buttons[12]?.pressed) input.joystickY = 1;
-    if (gp.buttons[13]?.pressed) input.joystickY = -1;
+    if (gp.buttons[12]?.pressed) input.joystickY = -1;
+    if (gp.buttons[13]?.pressed) input.joystickY = 1;
 
     // A/B buttons for trigger
     if (gp.buttons[0]?.pressed || gp.buttons[1]?.pressed) {

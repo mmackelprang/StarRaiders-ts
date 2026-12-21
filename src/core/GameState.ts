@@ -8,7 +8,7 @@
  */
 
 import {
-  MissionLevel, ViewMode, DockState, HitBadness,
+  MissionLevel, MissionResult, ViewMode, DockState, HitBadness,
 } from '../types';
 import {
   MAX_SPACE_OBJECTS, GC_SECTORS, NUMSPCOBJ_NORM,
@@ -39,6 +39,10 @@ export class GameState {
   isDemoMode = false;
   isGameOver = false;
   isPaused = false;
+  /** Outcome of the finished mission, null while playing. Set by endMission(). */
+  missionResult: MissionResult | null = null;
+  /** Frames the end screen has been shown, up to END_SCREEN_DELAY */
+  endScreenFrames = 0;
 
   // === View ===
   viewMode: ViewMode = ViewMode.Front;
@@ -86,6 +90,10 @@ export class GameState {
   // === Torpedoes ===
   /** Lifetime of player torpedoes (index 0=PLAYER3, 1=PLAYER4), 0=inactive */
   torpedoLife: [number, number] = [0, 0];
+  /** Lifetime of the Zylon torpedo (PLAYER2), 0=inactive ($EB) */
+  zylonTorpedoLife = 0;
+  /** Game loops the torpedo that last hit a target had been under way ($E2) */
+  hitTorpedoAge = 0;
 
   // === Explosion ===
   explLife = 0;    // Explosion lifetime countdown
@@ -147,6 +155,10 @@ export class GameState {
 
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
+  /** Starbase sector hunted by the Zylon units ($93), -1 = none */
+  huntSector = -1;
+  /** Zylon unit moves until another starbase is hunted ($9F) */
+  huntTimer = 7;
 
   // === Damage state per subsystem (0=ok, 1=damaged, 2=destroyed) ===
   subsystemDamage: Uint8Array = new Uint8Array(6);
@@ -209,6 +221,8 @@ export class GameState {
     this.isTrackCompOn = false;
     this.drainShields = 0;
     this.drainAttComp = 0;
+    // As in the ROM, engines use no energy until a speed key is pressed: it clears
+    // this in asm lines 2877-2890 and then sets only the velocity (lines 2933-2934)
     this.drainEngines = 0;
     this.energyCount = 0;
     this.shieldsColor = 0;
@@ -218,14 +232,22 @@ export class GameState {
     this.score = 0;
     this.starbasesDestroyed = 0;
     this.isGameOver = false;
+    this.isDemoMode = false;
+    this.missionResult = null;
+    this.endScreenFrames = 0;
+    this.isVbiSync = false;
     this.isPaused = false;
     this.hitBadness = HitBadness.NoHit;
     this.redAlertLife = 0;
     this.subsystemDamage.fill(0);
     this.zylonUnitTimer = ZYLON_TIMER_INIT;
+    this.huntSector = -1;
+    this.huntTimer = 7;
     this.pl3Hit = 0;
     this.pl4Hit = 0;
     this.torpedoLife = [0, 0];
+    this.zylonTorpedoLife = 0;
+    this.hitTorpedoAge = 0;
     this.oldTrig0 = 1;
     this.isTracking = 0;
     this.barrelNr = 0;
@@ -249,7 +271,10 @@ export class GameState {
     this.initStars();
   }
 
-  /** Initialize the Galactic Chart with Zylon units and starbases */
+  /**
+   * Initialize the Galactic Chart with Zylon units and starbases.
+   * Our ship's own sector starts empty (asm lines 8515-8518 and 8576).
+   */
   private initGalaxyMap(): void {
     this.galaxyMap.fill(0);
 
@@ -259,7 +284,7 @@ export class GameState {
     const targetZylons = 48;
     while (zylonsPlaced < targetZylons) {
       const sector = randomByte() & 0x7F; // 0..127
-      if (sector < GC_SECTORS && this.galaxyMap[sector] < 4) {
+      if (sector !== this.currentSector && this.galaxyMap[sector] < 4) {
         this.galaxyMap[sector]++;
         zylonsPlaced++;
       }
@@ -271,7 +296,7 @@ export class GameState {
       let sector: number;
       do {
         sector = randomByte() & 0x7F;
-      } while (sector >= GC_SECTORS || this.galaxyMap[sector] === 5);
+      } while (sector === this.currentSector || this.galaxyMap[sector] !== 0);
       this.galaxyMap[sector] = 5; // Starbase
     }
   }

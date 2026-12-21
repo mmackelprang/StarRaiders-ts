@@ -110,6 +110,17 @@ export const enum GameCommand {
   AbortMission = 20,
 }
 
+/** Why a mission ended */
+export type MissionEndReason = 'complete' | 'aborted' | 'destroyed' | 'energy';
+
+/** Outcome of a finished mission, shown on the end screen */
+export interface MissionResult {
+  reason: MissionEndReason;
+  rankName: string;
+  classNumber: number;
+  totalScore: number;
+}
+
 /** Hyperwarp phases */
 export const enum HyperwarpPhase {
   Off = 0,

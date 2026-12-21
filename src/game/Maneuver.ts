@@ -16,42 +16,62 @@ import {
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
 import { MissionLevel, ShapeType, ViewMode } from '../types';
+import { isEmptyTarget } from './Combat';
 
 /**
  * Spawn Zylon ships in the current sector.
  * Called when entering a new sector.
- *
- * @param extraRange High byte of the distance the ship still travels until it stops
  */
-export function spawnZylons(state: GameState, extraRange = 0): void {
+export function spawnZylons(state: GameState): void {
   const sectorVal = state.galaxyMap[state.currentSector];
   if (sectorVal === 0 || sectorVal === 5) return; // Empty or starbase
 
-  // Determine shape type from sector population
-  const shapeIdx = (sectorVal - 1) & 7;
-  const shape = ZYLONSHAPTAB[shapeIdx] ?? ShapeType.ZylonFighter;
-
-  // Spawn 1-2 Zylons at random positions ahead
   const numZylons = Math.min(sectorVal, 2);
+  for (let i = 0; i < numZylons; i++) spawnZylon(state, i);
+}
 
-  for (let i = 0; i < numZylons; i++) {
-    state.obj.zSign[i] = POS_SIGN_POS;
-    state.obj.zHi[i] = extraRange + 0x18 + (randomByte() & 0x0F); // Range ~24-39
-    state.obj.zLo[i] = randomByte();
-    const xIsPos = randomByte() & 1;
-    const x = ((0x08 + (randomByte() & 0x07)) << 8) | randomByte();
-    state.setX(i, coordFromSigned(xIsPos ? x : -x));
-    const yIsPos = randomByte() & 1;
-    const y = ((0x04 + (randomByte() & 0x03)) << 8) | randomByte();
-    state.setY(i, coordFromSigned(yIsPos ? y : -y));
+/**
+ * Place Zylon ship 0 or 1 at a random position ahead of our ship.
+ * Asm: lines 5656-5682. Unlike there, ships do not start at >= $7100 KM,
+ * because without attack flight patterns they would not come closer.
+ */
+function spawnZylon(state: GameState, i: number): void {
+  state.obj.zSign[i] = POS_SIGN_POS;
+  state.obj.zHi[i] = coastDistanceHi(state) + 0x18 + (randomByte() & 0x0F); // Range ~24-39
+  state.obj.zLo[i] = randomByte();
+  const xIsPos = randomByte() & 1;
+  const x = ((0x08 + (randomByte() & 0x07)) << 8) | randomByte();
+  state.setX(i, coordFromSigned(xIsPos ? x : -x));
+  const yIsPos = randomByte() & 1;
+  const y = ((0x04 + (randomByte() & 0x03)) << 8) | randomByte();
+  state.setY(i, coordFromSigned(yIsPos ? y : -y));
 
-    // Random initial velocity
-    state.obj.xVel[i] = randomByte() & 0x83; // ±3
-    state.obj.yVel[i] = randomByte() & 0x83;
-    state.obj.zVel[i] = randomByte() & 0x83;
+  // Random initial velocity
+  state.obj.xVel[i] = randomByte() & 0x83; // ±3
+  state.obj.yVel[i] = randomByte() & 0x83;
+  state.obj.zVel[i] = randomByte() & 0x83;
 
-    state.shapeType[i] = shape;
-  }
+  state.shapeType[i] = ZYLONSHAPTAB[randomByte() & 7];
+}
+
+/** High byte of the distance our ship covers while it brakes: 1 KM/H per game loop */
+function coastDistanceHi(state: GameState): number {
+  const from = state.velocityLo;
+  const to = state.newVelocity;
+  return from <= to ? 0 : (from * (from + 1) - to * (to + 1)) >> 9;
+}
+
+/**
+ * Refill an empty ship slot while the sector holds more Zylons than are alive.
+ * Every 4th game loop checks the other slot. Asm reference: lines 5639-5658.
+ */
+function replaceZylon(state: GameState): void {
+  if (state.isGameOver || (state.count256 & 3) !== 0) return;
+  const i = (state.count256 >> 2) & 1;
+  if (!isEmptyTarget(state, i)) return;
+  const ships = state.galaxyMap[state.currentSector];
+  const alive = isEmptyTarget(state, i ^ 1) ? 0 : 1;
+  if (ships <= 4 && alive < ships) spawnZylon(state, i);
 }
 
 /**
@@ -59,6 +79,11 @@ export function spawnZylons(state: GameState, extraRange = 0): void {
  * Simple flight pattern + occasional torpedo firing.
  */
 export function maneuverZylons(state: GameState): void {
+  // Not in a starbase sector or during hyperwarp (asm lines 5524-5526)
+  if (state.warpState !== 0 || state.isStarbaseSector) return;
+
+  replaceZylon(state);
+
   if (state.viewMode === ViewMode.GalacticChart) return;
 
   for (let i = 0; i < 2; i++) {
@@ -121,5 +146,6 @@ function fireZylonTorpedo(state: GameState): void {
   state.obj.zVel[i] = isBehind ? 80 : NEG | 80;
 
   state.shapeType[i] = ShapeType.PhotonTorpedo;
+  state.zylonTorpedoLife = 62; // Game loops (asm line 5843)
   homeZylonTorpedo(state);
 }

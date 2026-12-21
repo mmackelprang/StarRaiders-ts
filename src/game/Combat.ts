@@ -15,13 +15,19 @@ import {
   NUMSPCOBJ_ALL,
 } from '../constants';
 import { ShapeType, ViewMode, HitBadness } from '../types';
+import { coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
 import { applyDamage } from './Damage';
+import { subtractEnergy } from './Energy';
+import { countZylons } from './GalaxyMap';
+import { endMission } from './Mission';
 
 /** Torpedo z-velocity (positive = forward in Front view) */
 const TORPEDO_Z_VEL = 102;
 /** A barrel cannot relaunch while its torpedo's lifetime is >= this (asm line 6515) */
 const TORPEDO_THROTTLE = 232;
+/** Torpedoes of this age or older cannot destroy a Zylon basestar (asm line 7009) */
+const BASESTAR_TORPEDO_AGE = 15;
 /** Pixel proximity threshold for x/y hit detection */
 const HIT_PIXEL_PROXIMITY = 8;
 
@@ -32,6 +38,8 @@ const HIT_PIXEL_PROXIMITY = 8;
  * @returns true if a torpedo was launched
  */
 export function fireTorpedo(state: GameState): boolean {
+  if (state.isGameOver || state.warpState !== 0) return false; // asm lines 6503-6504
+
   // Check if photon torpedoes subsystem is destroyed
   if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
 
@@ -99,8 +107,8 @@ export function viewRangeHi(state: GameState, i: number): number {
 }
 
 /**
- * Update torpedo lifetimes and handle expiry.
- * Called each frame.
+ * Update lifetimes of our torpedoes and the Zylon torpedo, and handle expiry.
+ * Called each frame. Asm reference: lines 8829-8840.
  */
 export function updateTorpedoes(state: GameState): void {
   for (let t = 0; t < 2; t++) {
@@ -113,6 +121,10 @@ export function updateTorpedoes(state: GameState): void {
         state.pixelRow[objIdx] = -1;
       }
     }
+  }
+  if (state.zylonTorpedoLife > 0 && state.shapeType[2] === ShapeType.PhotonTorpedo) {
+    state.zylonTorpedoLife--;
+    if (state.zylonTorpedoLife === 0) removeTarget(state, 2);
   }
 }
 
@@ -142,11 +154,16 @@ export function checkCollisions(state: GameState): number {
       const dy = Math.abs(torpRow - targetRow);
       if (dx > HIT_PIXEL_PROXIMITY || dy > HIT_PIXEL_PROXIMITY) continue;
 
+      // Too far away to be drawn, so nothing to collide with (asm lines 3736-3737)
+      const targetZHi = viewRangeHi(state, target);
+      if (targetZHi >= 0x20) continue;
+
       // Z-range check using bucket tables
-      const rangeIdx = Math.min(viewRangeHi(state, target), 15) >> 1;
+      const rangeIdx = Math.min(targetZHi, 15) >> 1;
 
       if (torpZHi >= HITMINZTAB[rangeIdx] && torpZHi < HITMAXZTAB[rangeIdx]) {
         // Hit confirmed
+        state.hitTorpedoAge = 255 - state.torpedoLife[t];
         state.torpedoLife[t] = 0;
         return target;
       }
@@ -156,22 +173,41 @@ export function checkCollisions(state: GameState): number {
 }
 
 /**
- * Process a confirmed hit on a target.
+ * Process a confirmed hit on a target. Asm reference: COLLISION at lines 7003-7080.
  */
 export function processHit(state: GameState, targetIdx: number): void {
-  state.hitBadness = HitBadness.Destroyed;
-  state.killCount++;
-  state.score += 6; // +6 per Zylon kill
-  state.newTitlePhrase = 0xFF; // Clear any existing title
+  const sector = state.currentSector;
 
-  // Trigger explosion at the target's position
+  if (state.isStarbaseSector) {
+    // Our own starbase: DOCKING removes it once it is off the chart (asm lines 7036-7045)
+    state.galaxyMap[sector] = 0;
+    state.score -= 3;
+    return;
+  }
+
   initExplosion(state, targetIdx);
 
-  // Remove the target (z = 0 marks the slot as empty)
-  state.obj.zHi[targetIdx] = 0;
-  state.obj.zLo[targetIdx] = 0;
-  state.pixelColumn[targetIdx] = -1;
-  state.pixelRow[targetIdx] = -1;
+  const shape = state.shapeType[targetIdx];
+  if (shape === ShapeType.ZylonBasestar && state.hitTorpedoAge >= BASESTAR_TORPEDO_AGE) return;
+
+  removeTarget(state, targetIdx);
+  if (shape === ShapeType.PhotonTorpedo || shape === ShapeType.Meteor) return;
+
+  // Zylon ship destroyed. A starbase is stored as 5, which is not a number of ships.
+  const ships = state.galaxyMap[sector];
+  if (ships >= 1 && ships <= 4) state.galaxyMap[sector] = ships - 1;
+  state.score += 6;
+  state.killCount++;
+  if (countZylons(state) === 0) endMission(state, 'complete');
+}
+
+/** Empty a target slot: z = 0 marks it as such */
+export function removeTarget(state: GameState, i: number): void {
+  state.obj.zHi[i] = 0;
+  state.obj.zLo[i] = 0;
+  state.pixelColumn[i] = -1;
+  state.pixelRow[i] = -1;
+  if (i === 2) state.zylonTorpedoLife = 0;
 }
 
 /**
@@ -241,32 +277,29 @@ export function updateExplosion(state: GameState): void {
  * z-coordinate is near 0 and x/y are within ±256 KM.
  */
 export function checkZylonHit(state: GameState): boolean {
-  // PLAYER2 is the Zylon torpedo
-  const zHi = state.obj.zHi[2];
-  const zLo = state.obj.zLo[2];
-  if (zHi === 0 && zLo === 0) return false; // Inactive
+  // PLAYER2 is the Zylon torpedo, except in a starbase sector (asm line 3909)
+  if (state.isStarbaseSector) return false;
+  if (state.zylonTorpedoLife === 0) return false; // asm line 3912
 
-  // Hit if all coordinates are in -256..+255 KM, i.e. their high byte is $FF or $00
-  // (asm lines 3915-3928)
-  return [zHi, state.obj.xHi[2], state.obj.yHi[2]].every(hi => ((hi + 1) & 0xFF) < 2);
+  // The ROM tests only the high bytes for $FF or $00 (asm lines 3915-3928). Without the
+  // sign, a torpedo at the negative edge of space, -65536..-65281 KM, would count as a hit.
+  return [state.getX(2), state.getY(2), state.getZ(2)].every(coord => {
+    const km = coordToSigned(coord);
+    return km >= -256 && km < 256;
+  });
 }
 
 /**
  * Process a Zylon torpedo hitting the player.
  * Shields up → flash + damage. Shields down → game over.
+ * Asm reference: lines 3930-3966.
  */
 export function processPlayerHit(state: GameState): void {
-  // Kill the torpedo
-  state.obj.zHi[2] = 0;
-  state.obj.zLo[2] = 0;
-  state.pixelColumn[2] = -1;
-  state.pixelRow[2] = -1;
+  if (state.isGameOver) return;
 
   // Explosion at torpedo position
   initExplosion(state, 2);
-
-  // Subtract 100 energy
-  subtractEnergy(state, 100);
+  removeTarget(state, 2);
 
   if (state.shieldsColor !== 0) {
     // Shields absorbed the hit
@@ -275,23 +308,8 @@ export function processPlayerHit(state: GameState): void {
   } else {
     // No shields — destroyed
     state.hitBadness = HitBadness.Destroyed;
-    state.viewMode = ViewMode.Front;
-    state.isGameOver = true;
-    state.newTitlePhrase = 0x23; // "SHIP DESTROYED BY ZYLON FIRE"
+    endMission(state, 'destroyed');
   }
-}
 
-/** Subtract energy units in BCD format */
-function subtractEnergy(state: GameState, amount: number): void {
-  let total = (state.energyHi >> 4) * 1000 + (state.energyHi & 0xF) * 100 +
-              (state.energyLo >> 4) * 10 + (state.energyLo & 0xF);
-  total -= amount;
-  if (total <= 0) {
-    state.energyHi = 0;
-    state.energyLo = 0;
-    state.isGameOver = true;
-    return;
-  }
-  state.energyHi = (Math.floor(total / 1000) << 4) | (Math.floor(total / 100) % 10);
-  state.energyLo = (Math.floor(total / 10) % 10 << 4) | (total % 10);
+  subtractEnergy(state, 100);
 }

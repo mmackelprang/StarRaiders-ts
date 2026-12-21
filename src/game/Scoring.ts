@@ -1,15 +1,17 @@
 /**
  * Scoring, rank, and class calculation.
  *
- * Asm reference: GAMEOVER at $B10A, RANKTAB/CLASSTAB.
+ * Asm reference: GAMEOVER2 at lines 7452-7493, RANKTAB/CLASSTAB.
+ * The end of a mission itself is in Mission.ts.
  *
- * Score: +6 per Zylon kill, -3 per starbase destroyed, -18 per starbase besieged.
+ * Score: +6 per Zylon kill, -3 per starbase destroyed, -18 per starbase besieged,
+ * -1 per 100 energy units and per move of the Zylon units.
  * Rank: 19 levels from "Galactic Cook" to "Star Commander".
  * Class: 5 levels (5=worst, 1=best).
  */
 
 import { GameState } from '../core/GameState';
-import { BONUSTAB, RANKTAB, CLASSTAB, RANK_NAMES } from '../data/RankTables';
+import { BONUSTAB, CLASSTAB, RANK_NAMES } from '../data/RankTables';
 
 /** Game over outcome */
 export const enum GameOverOutcome {
@@ -41,7 +43,9 @@ export function calculateFinalScore(state: GameState, outcome: GameOverOutcome):
 
   // Class: bits depend on rank range
   let classIndex: number;
-  if (rankIndex === 0 || (rankIndex >= 11 && rankIndex <= 14)) {
+  if (totalScore >>> 4 > 18) {
+    classIndex = 15; // Above the highest rank (asm lines 7475-7478)
+  } else if (rankIndex === 0 || (rankIndex >= 11 && rankIndex <= 14)) {
     classIndex = totalScore & 0x0F;
   } else {
     classIndex = ((totalScore >>> 1) & 0x0F) ^ 0x08;
@@ -55,26 +59,4 @@ export function calculateFinalScore(state: GameState, outcome: GameOverOutcome):
     rankName: RANK_NAMES[rankIndex],
     classNumber,
   };
-}
-
-/**
- * Process game over.
- * Calculates final score, enters demo mode.
- */
-export function gameOver(state: GameState, outcome: GameOverOutcome): ScoreResult {
-  state.isGameOver = true;
-  state.isDemoMode = true;
-  state.newVelocity = 0;
-  state.drainShields = 0;
-  state.shieldsColor = 0;
-  state.warpState = 0;
-  state.velocityHi = 0;
-  state.redAlertLife = 0;
-
-  const result = calculateFinalScore(state, outcome);
-
-  // Display rank title phrase
-  state.newTitlePhrase = RANKTAB[result.rankIndex];
-
-  return result;
 }

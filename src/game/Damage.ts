@@ -11,6 +11,7 @@ import { GameState } from '../core/GameState';
 import { DAMAGEPROBTAB } from '../data/GalaxyTables';
 import { SubSystem } from '../types';
 import { randomByte } from '../math/FixedPoint';
+import { updateShieldsColor } from './Controls';
 
 /**
  * Attempt to damage a random subsystem after a Zylon torpedo hit.
@@ -65,16 +66,11 @@ function applySubsystemEffects(state: GameState, subsys: number): void {
         state.drainAttComp = 0;
       }
       break;
-    case SubSystem.Engines:
-      if (level >= 2) {
-        // Engines destroyed: cap velocity
-        state.newVelocity = Math.min(state.newVelocity, 4);
-      }
-      break;
   }
 }
 
 /** Repair all subsystems (called during starbase docking). */
 export function repairAllSubsystems(state: GameState): void {
   state.subsystemDamage.fill(0);
+  updateShieldsColor(state);
 }

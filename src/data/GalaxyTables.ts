@@ -58,7 +58,7 @@ export const SECTORTYPETAB: readonly number[] = [
 
 /**
  * Mask to limit veer-off velocity of Hyperwarp Target Marker.
- * Indexed by mission level.
+ * Indexed by bits 7..6 of the warp energy (asm lines 7307-7313).
  * Asm: VEERMASKTAB at line 11193.
  */
 import { NEG } from '../constants';
