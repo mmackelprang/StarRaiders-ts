@@ -3,6 +3,7 @@ import { PANEL_Y_OFFSET, PF_WIDTH, PF_Y_OFFSET, SCREEN_HEIGHT } from '../../src/
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
 import { romCharBitmap } from '../../src/data/RomCharset';
+import { atariColorToRGB } from '../../src/display/AtariPalette';
 import { DisplayOptions } from '../../src/display/DisplayOptions';
 import { HELP_HEIGHT, helpRows, renderHelp } from '../../src/display/HelpRenderer';
 import { controlShip } from '../../src/game/Commands';
@@ -182,7 +183,7 @@ describe('help panel', () => {
         for (let y = 0; y < SIZE; y++) {
           for (let x = 0; x < SIZE; x++) {
             const [now, empty] = [pixel(scene, left + x, top + y), pixel(image, left + x, top + y)];
-            if (contrast(now, empty) >= 1.5) visible++;
+            if (contrast(now, empty) >= 1.9) visible++;
           }
         }
         expect(visible, `object at ${left},${top}`).toBeGreaterThanOrEqual(SIZE * SIZE * 0.4);
@@ -191,7 +192,10 @@ describe('help panel', () => {
   });
 
   it('stays readable over any background', () => {
-    for (const background of [[0, 0, 0], [255, 255, 255], [0x79, 0x22, 0x36], [0, 0x2C, 0x44]]) {
+    // Pure white is worse than anything the game shows, and gets the minimum for large letters
+    const backgrounds: [number[], number][] = [[[255, 255, 255], 3],
+      ...[0, 0xA0, 0x42, 0x52, 0x24, 0x90].map((c): [number[], number] => [atariColorToRGB(c), 4.5])];
+    for (const [background, minimum] of backgrounds) {
       const scene = picture(background);
       renderHelp(scene);
       const panel = pixel(scene, PF_WIDTH - 1, PF_Y_OFFSET + 1);
@@ -205,7 +209,7 @@ describe('help panel', () => {
       colors.delete(panel.join());
       expect(colors.size).toBe(3); // Headings, keys and actions
       for (const color of colors.values()) {
-        expect(contrast(color, panel), `${color} on ${panel}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(color, panel), `${color} on ${panel}`).toBeGreaterThanOrEqual(minimum);
       }
     }
   });

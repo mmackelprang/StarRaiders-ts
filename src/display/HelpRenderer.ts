@@ -10,8 +10,10 @@ import { atariColorToRGB } from './AtariPalette';
 import { drawRomTextAt } from './RomText';
 
 const CHAR = 8;
+/** Extra space above each group but the first, in lines */
+const GROUP_GAP = 3;
 /** The panel makes the game darker, down to this brightness at most, so that letters stand out */
-const MAX_BRIGHTNESS = 85;
+const MAX_BRIGHTNESS = 110;
 /** Added to the darkened game, so that the panel can be seen over black space */
 const TINT = [0, 6, 22];
 
@@ -37,7 +39,7 @@ export function helpRows(): HelpRow[] {
 }
 
 /** Lines of the picture that the text takes */
-export const HELP_HEIGHT = helpRows().length * CHAR;
+export const HELP_HEIGHT = helpRows().length * CHAR + (HELP_GROUPS.length - 1) * GROUP_GAP;
 
 /** Darken a colour value: dim objects keep most of their brightness, bright ones are held back */
 const DIMMED = Uint8Array.from({ length: 256 }, (_, v) =>
@@ -52,14 +54,15 @@ export function renderHelp(imageData: ImageData): void {
 
   const rows = helpRows();
   const left = Math.floor((PF_WIDTH - Math.max(...rows.map(r => r.text.length)) * CHAR) / 2);
-  const top = PF_Y_OFFSET + Math.floor((PANEL_Y_OFFSET - PF_Y_OFFSET - HELP_HEIGHT) / 2);
+  let line = PF_Y_OFFSET + Math.floor((PANEL_Y_OFFSET - PF_Y_OFFSET - HELP_HEIGHT) / 2);
   rows.forEach(({ text, keyLength }, i) => {
-    const line = top + i * CHAR;
     if (keyLength === 0) {
+      if (i > 0) line += GROUP_GAP;
       drawRomTextAt(text, imageData, left, line, HEADING_COLOR);
-      return;
+    } else {
+      drawRomTextAt(text.slice(0, keyLength), imageData, left, line, KEY_COLOR);
+      drawRomTextAt(text.slice(keyLength), imageData, left + keyLength * CHAR, line, ACTION_COLOR);
     }
-    drawRomTextAt(text.slice(0, keyLength), imageData, left, line, KEY_COLOR);
-    drawRomTextAt(text.slice(keyLength), imageData, left + keyLength * CHAR, line, ACTION_COLOR);
+    line += CHAR;
   });
 }
