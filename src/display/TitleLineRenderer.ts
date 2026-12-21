@@ -29,14 +29,15 @@ export class TitleLineRenderer {
    * @param text Text to show, '' for none
    * @param imageData Target image buffer
    * @param yOffset Y offset in the image where the title starts (usually 0)
+   * @param background Atari color
    */
-  renderToImageData(text: string, imageData: ImageData, yOffset: number): void {
+  renderToImageData(text: string, imageData: ImageData, yOffset: number, background = PFCOLORTAB[9]): void {
     const data = imageData.data;
     const imgWidth = imageData.width;
 
     // DLI colors for title area
     const fgColor = atariColorToRGB(PFCOLORTAB[7]); // PF2 for title text
-    const bgColor = atariColorToRGB(PFCOLORTAB[9]); // DLI background
+    const bgColor = atariColorToRGB(background);
 
     // Fill title area with background
     for (let row = 0; row < TITLE_HEIGHT; row++) {

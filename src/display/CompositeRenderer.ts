@@ -24,7 +24,7 @@ import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
-import { FlashLimiter, signalColors } from './Signals';
+import { FlashLimiter, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { renderHelp } from './HelpRenderer';
 
@@ -37,6 +37,7 @@ export class CompositeRenderer {
   private gcRenderer: GalacticChartRenderer;
   private lrsRenderer: LongRangeScanRenderer;
   private flashLimiter = new FlashLimiter();
+  private panelLimiter = new FlashLimiter(PFCOLORTAB[9]);
   private imageData: ImageData;
 
   constructor(screen: ScreenGeometry, private options: DisplayOptions) {
@@ -63,7 +64,8 @@ export class CompositeRenderer {
     const { background, bright } = signalColors(state);
     const spaceColor = this.flashLimiter.apply(background, state);
     const [bgR, bgG, bgB] = atariColorToRGB(spaceColor);         // Normal BG
-    const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(PFCOLORTAB[9]); // DLI BG
+    const panelColor = this.panelLimiter.apply(panelBackground(state), state);
+    const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(panelColor); // DLI BG
 
     for (let row = 0; row < SCREEN_HEIGHT; row++) {
       let r: number, g: number, b: number;
@@ -88,7 +90,7 @@ export class CompositeRenderer {
     // --- View-dependent rendering ---
     if (state.viewMode === ViewMode.GalacticChart) {
       // Galactic Chart: sector grid + GC panel replace playfield + control panel
-      this.gcRenderer.render(state, this.imageData, PF_Y_OFFSET);
+      this.gcRenderer.render(state, this.imageData, PF_Y_OFFSET, panelColor);
 
     } else if (state.viewMode === ViewMode.LongRangeScan) {
       // Long Range Scan: z-x plane map in playfield area
@@ -98,7 +100,7 @@ export class CompositeRenderer {
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
-      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
 
     } else {
       // Front / Aft view: playfield stars + PLAYER sprites
@@ -111,7 +113,7 @@ export class CompositeRenderer {
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
-      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
     }
 
     // --- Outcome of a finished mission, over the stars ---
@@ -125,7 +127,7 @@ export class CompositeRenderer {
     }
 
     // --- Render title line (always, rows 0-15) ---
-    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0);
+    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0, panelColor);
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);

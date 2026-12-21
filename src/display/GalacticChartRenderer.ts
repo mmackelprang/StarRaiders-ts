@@ -40,8 +40,9 @@ export class GalacticChartRenderer {
    * @param state Game state
    * @param imageData Target image buffer
    * @param pfYOffset Y offset where playfield area starts
+   * @param background Atari color
    */
-  render(state: GameState, imageData: ImageData, pfYOffset: number): void {
+  render(state: GameState, imageData: ImageData, pfYOffset: number, background = PFCOLORTAB[9]): void {
     if (state.viewMode !== ViewMode.GalacticChart) return;
 
     // DLI colors for GC (uses same DLI color set as title/panel)
@@ -51,7 +52,7 @@ export class GalacticChartRenderer {
       atariColorToRGB(PFCOLORTAB[7]),  // PF2
       atariColorToRGB(PFCOLORTAB[8]),  // PF3
     ];
-    const bgColor = atariColorToRGB(PFCOLORTAB[9]);
+    const bgColor = atariColorToRGB(background);
 
     // Build the 20×9 character grid
     const grid = this.buildGrid(state);

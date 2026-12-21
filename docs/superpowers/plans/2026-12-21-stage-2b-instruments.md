@@ -42,8 +42,8 @@
 
 **Interfaces:** Produces: `readInstruments(state): Instruments` with theta, phi, range and tracked digit as the characters the ROM shows; blip column and row; three lock-on flags; chart values. Pure: it never changes state.
 
-- [ ] Follow UPDPANEL for signs, digits, and what is shown with no target or a damaged computer.
-- [ ] Panel colours for failed shields and low energy (asm 8792-8826), from #19.
+- [x] Follow UPDPANEL for signs, digits, and what is shown with no target or a damaged computer.
+- [x] Panel colours for failed shields and low energy (asm 8792-8826), from #19.
 
 ### Task 3: Crosshairs and attack computer
 
