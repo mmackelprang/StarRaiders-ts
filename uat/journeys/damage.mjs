@@ -13,14 +13,16 @@ export async function run(game) {
   await game.press('0');
   await game.set({ subsystemDamage: { [ENGINES]: DESTROYED } });
   await game.press('9');
-  let state = await game.step(130);
-  // The limit tests the bit for destroyed engines, not for damaged ones: asm 7202-7203, 6796 and 6810
-  game.expect('destroyed engines go no faster than speed 5', state.speed === 16, state.speed);
+  const speeds = [];
+  for (let i = 0; i < 40; i++) speeds.push((await game.step(5)).speed);
+  // Damage makes the engines jitter (asm 9784-9789). The limit tests the bit for destroyed engines, not for damaged ones: asm 7202-7203, 6796 and 6810
+  game.expect('destroyed engines go no faster than speed 5', Math.max(...speeds) <= 16 && speeds.some(s => s > 0), speeds);
+  game.expect('damaged engines run unevenly', new Set(speeds.slice(20)).size > 2, speeds);
 
   await game.press('0');
   await game.set({ subsystemDamage: { [ENGINES]: 0, [SHIELDS]: DESTROYED } });
   await game.press('s');
-  state = await game.step(2);
+  const state = await game.step(2);
   game.expect('destroyed shields give no protection', !state.shieldsOn, state.shieldsOn); // asm 8812-8825
 
   await game.press('s');

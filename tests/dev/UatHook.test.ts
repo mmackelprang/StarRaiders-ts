@@ -102,6 +102,15 @@ describe('snapshot', () => {
     expect(s.message).toBe('(no text for phrase $ee)');
   });
 
+  it('reads the title bar as the player does', () => {
+    const { api, state } = install('?uat');
+    state.titlePhrase = 0x52; // A blank part of the damage report
+    expect(api.snapshot().message).toBeNull();
+    state.titlePhrase = 0x07;
+    state.isPaused = true;
+    expect(api.snapshot().message).toBe('PAUSED');
+  });
+
   it('reports why a mission ended, once the game records it', () => {
     const { api, state } = install('?uat');
     Object.assign(state, { missionResult: { reason: 'aborted' } });

@@ -5,9 +5,11 @@
  */
 
 import { join } from 'node:path';
+import { installEar } from './lib/ear.mjs';
 
 /** The classic layout, which every graphics mode keeps: title bar, space view, status bar */
 export const LAYOUT = { width: 160, height: 224, spaceTop: 16, spaceHeight: 192 };
+export const SPACE_VIEW = { top: LAYOUT.spaceTop, height: LAYOUT.spaceHeight };
 export const LEVELS = ['novice', 'pilot', 'warrior', 'commander'];
 
 /** Colour difference (sum of R, G and B) that counts as "drawn differently" */
@@ -32,13 +34,17 @@ export class Picture {
     return cells;
   }
 
+  /** The commonest colour of a region */
+  background(region) {
+    const counts = new Map();
+    for (const c of this.#region(region)) counts.set(this.rgb[c], (counts.get(this.rgb[c]) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+  }
+
   /** How many cells stand out from the region's commonest colour */
   drawnCells(region) {
-    const cells = this.#region(region);
-    const counts = new Map();
-    for (const c of cells) counts.set(this.rgb[c], (counts.get(this.rgb[c]) ?? 0) + 1);
-    const [background] = [...counts].sort((a, b) => b[1] - a[1])[0];
-    return cells.filter(c => Picture.#difference(this.rgb[c], background) > VISIBLE_DIFFERENCE).length;
+    const background = this.background(region);
+    return this.#region(region).filter(c => Picture.#difference(this.rgb[c], background) > VISIBLE_DIFFERENCE).length;
   }
 
   /** How many cells look different in another picture */
@@ -72,6 +78,19 @@ export class Game {
     Object.assign(this, { page, url, seed, name, resultsDir });
   }
 
+  // --- Listening ---
+
+  /** Notice from the next open() on what the page plays. This sees requests to the browser, not real sound */
+  async listen() {
+    await this.page.addInitScript(installEar);
+    this.isListening = true;
+  }
+
+  /** What was audible in each frame since the last call: lists of {kind: 'tone' | 'noise', hz, level} */
+  async sounds() {
+    return this.page.evaluate(() => window.__ear.takeFrames());
+  }
+
   // --- Starting ---
 
   /** Load the page and stop its clock. Every open starts from the same seed */
@@ -85,6 +104,7 @@ export class Game {
     }));
     await this.page.waitForFunction(() => window.__uat);
     await this.page.evaluate(n => { window.__uat.freeze(true); window.__uat.seed(n); }, seed);
+    if (this.isListening) await this.page.evaluate(() => window.__ear.followFrames(window.__uat));
     return this.step(1);
   }
 

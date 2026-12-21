@@ -1,4 +1,4 @@
-import { LAYOUT } from '../driver.mjs';
+import { SPACE_VIEW } from '../driver.mjs';
 import { sectorAt } from '../lib/play.mjs';
 
 export const name = 'zylon-movement';
@@ -52,7 +52,7 @@ export async function run(game) {
 
   // Our own sector flashes with the frame counter
   await game.step((arranged.tick - moved.tick + 256) % 8);
-  const changed = (await game.picture()).changedCells(before, { top: LAYOUT.spaceTop, height: LAYOUT.spaceHeight });
+  const changed = (await game.picture()).changedCells(before, SPACE_VIEW);
   await game.screenshot('after');
   game.expect(rest[3], changed >= 6, `${changed} cells`);
 }

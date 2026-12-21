@@ -1,4 +1,4 @@
-import { around } from '../driver.mjs';
+import { around, SPACE_VIEW } from '../driver.mjs';
 import { isAbout, nearestSector, selectSector } from '../lib/play.mjs';
 
 export const name = 'warp';
@@ -42,6 +42,12 @@ async function trip(game, where, sector) {
   game.expect(labels[3], isAbout(cost, inside.warpEnergy, 14) && isAbout(chosen.warpEnergy, inside.warpEnergy, 30),
     { chart: chosen.warpEnergy, onEntry: inside.warpEnergy, paid: cost });
   const announced = await game.step(1);
+  // The signal changes every 32 frames (asm 3773-3789)
+  announced.backgrounds = [];
+  for (let i = 0; i < 3; i++) {
+    announced.backgrounds.push((await game.picture()).background(SPACE_VIEW));
+    await game.step(32);
+  }
   const { speed } = await game.step(260);
   game.expect(labels[4], speed === 0, speed);
   return announced;
@@ -56,12 +62,14 @@ export async function run(game) {
 
   state = await game.state();
   const battle = await trip(game, 'Zylon sector', nearestSector(state, c => c >= 2 && c <= 4));
-  const labels = ['Zylon sector: red alert is announced', 'Zylon sector: two Zylons are ahead'];
+  const labels = ['Zylon sector: red alert is announced', 'Zylon sector: two Zylons are ahead', 'Zylon sector: red alert flashes'];
   if (!battle) {
     game.cannotCheck(labels, 'Zylon sector: the ship arrives');
     return;
   }
   game.expect(labels[0], battle.message?.trim() === 'RED ALERT', battle.message); // asm 4884
+  game.expect(labels[2], new Set(battle.backgrounds).size === 2 && new Set(quiet?.backgrounds).size === 1,
+    { alert: battle.backgrounds, quiet: quiet?.backgrounds });
   const ships = (await game.state()).objects.slice(0, 2);
   await game.screenshot('zylons');
   game.expect(labels[1], ships.every(s => s.active && s.kind.startsWith('zylon') && s.z > 0 && s.z < 0x4000), ships);

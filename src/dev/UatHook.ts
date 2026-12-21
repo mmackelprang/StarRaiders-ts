@@ -7,6 +7,7 @@
 
 import { GameState } from '../core/GameState';
 import { TITLE_PHRASES } from '../data/PhraseTable';
+import { titleText } from '../display/TitleLineRenderer';
 import { seedRandom, signedToVel } from '../math/FixedPoint';
 import { coordFromSigned, coordToSigned } from '../math/PositionVector';
 import { NUM_PLAYER_OBJECTS } from '../constants';
@@ -43,9 +44,12 @@ const WARP_STATES: Record<number, string> = { 0: 'off', 0x7F: 'engaged', 0xFF: '
 
 const hex = (byte: number) => byte.toString(16).padStart(2, '0');
 
-function messageText(phrase: number): string | null {
-  if (phrase === 0xFF) return null;
-  return TITLE_PHRASES[phrase] ?? `(no text for phrase $${hex(phrase)})`;
+/** What the title bar says; null for nothing, also for the blank parts of a message */
+function messageText(s: GameState): string | null {
+  if (!s.isPaused && s.titlePhrase !== 0xFF && !(s.titlePhrase in TITLE_PHRASES)) {
+    return `(no text for phrase $${hex(s.titlePhrase)})`;
+  }
+  return titleText(s) || null;
 }
 
 /** PLAYER slots 0-4: Zylon ships, Zylon torpedo or starbase, our torpedoes */
@@ -79,7 +83,7 @@ function takeSnapshot({ state: s, screen }: UatTarget) {
     over: s.isGameOver,
     /** Why the mission ended; null while the game does not record a reason */
     result: missionResult?.reason ?? null,
-    message: messageText(s.titlePhrase),
+    message: messageText(s),
     speed: (s.velocityHi << 8) | s.velocityLo,
     targetSpeed: s.newVelocity,
     /** Null when the digits are not decimal: see energyDigits */

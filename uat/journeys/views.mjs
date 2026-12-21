@@ -1,4 +1,4 @@
-import { LAYOUT } from '../driver.mjs';
+import { LAYOUT, SPACE_VIEW as SPACE } from '../driver.mjs';
 
 export const name = 'views';
 export const stage = 1;
@@ -9,7 +9,6 @@ const VIEWS = [
   ['g', 'chart', 'GALACTIC CHART'],
   ['f', 'front', 'FRONT VIEW'],
 ];
-const SPACE = { top: LAYOUT.spaceTop, height: LAYOUT.spaceHeight };
 const TITLE_BAR = { top: 0, height: LAYOUT.spaceTop };
 const STATUS_BAR = { top: LAYOUT.spaceTop + LAYOUT.spaceHeight };
 

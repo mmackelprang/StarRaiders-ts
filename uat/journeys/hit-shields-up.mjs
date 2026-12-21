@@ -10,6 +10,7 @@ export async function run(game) {
   await game.start();
   await game.press('0');
   await game.press('s');
+  await game.step(20); // The tint of the shields shows
   await faceAttacker(game);
 
   const quiet = await game.picture();
@@ -25,6 +26,7 @@ export async function run(game) {
   game.expect(after[0], isAbout(loss, 100, 1), loss);
   game.expect(after[1], !hit.after.over && hit.after.shieldsOn, { over: hit.after.over, shields: hit.after.shieldsOn });
   // The torpedo burst right at our ship. Its debris belongs around the middle, or out of sight
+  await game.step(24); // The flash of the hit is over (asm 8852-8856)
   const corner = (await game.picture()).changedCells(quiet, { top: LAYOUT.spaceTop, width: 20, height: 24 });
   game.expect(after[3], corner === 0, `${corner} cells`);
   const fired = await game.press('Space');

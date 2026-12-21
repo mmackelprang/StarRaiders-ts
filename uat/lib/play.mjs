@@ -1,6 +1,6 @@
 /** Situations and manoeuvres that several journeys need */
 
-import { LAYOUT } from '../driver.mjs';
+import { SPACE_VIEW } from '../driver.mjs';
 
 /** At rest in a sector, with the frame counter away from the moments when Zylons act */
 const AT_REST = { newVelocity: 0, velocityLo: 0, velocityHi: 0, count256: 1 };
@@ -99,8 +99,7 @@ export async function warpTo(game, sector) {
 export async function expectOutcomeShown(game, before) {
   await game.step(150); // The explosion is over, and Space works again
   await game.screenshot('end');
-  const space = { top: LAYOUT.spaceTop, height: LAYOUT.spaceHeight };
-  const cells = (await game.picture()).changedCells(before, space);
+  const cells = (await game.picture()).changedCells(before, SPACE_VIEW);
   game.expect('the outcome is shown on the screen', cells >= 400, `${cells} cells`);
 }
 

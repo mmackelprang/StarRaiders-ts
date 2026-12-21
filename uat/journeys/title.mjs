@@ -12,6 +12,9 @@ export async function run(game) {
   for (const [i, level] of LEVELS.entries()) {
     const state = await game.start({ level });
     game.expect(`Right ${i} times then Space starts a ${level} mission`, state.level === i, state.level);
+    // Level + 3 sectors each with 2, 3 and 4 ships, and with a starbase (asm 8515-8558)
+    game.expect(`a ${level} mission has ${27 + 9 * i} Zylon ships and ${3 + i} starbases`,
+      state.zylonsLeft === 27 + 9 * i && state.starbases === 3 + i, [state.zylonsLeft, state.starbases]);
   }
 
   await game.open();
