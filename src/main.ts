@@ -139,6 +139,7 @@ function startGame(): void {
 function returnToTitle(): void {
   state.reset();
   sound.silence();
+  options.showScreen('title');
   titleTriggerPrev = true; // Starting a new mission takes another press
   appState = 'title';
 }
@@ -178,6 +179,7 @@ function onFrame(): void {
   sound.update(state);
 
   // Render
+  options.showScreen(state.isGameOver ? 'end' : 'mission');
   renderer.render(state);
 }
 
