@@ -40,8 +40,6 @@ export class ScreenGeometry {
   readonly pageCtx: CanvasRenderingContext2D;
   /** Drawing context of the 160×224 buffer. Call showBuffer() to put it on the page */
   readonly ctx: CanvasRenderingContext2D;
-  /** Device pixels per scan line */
-  pixelsPerLine = 1;
   /** The buffer enlarged in whole steps */
   private readonly enlarged: CanvasRenderingContext2D;
   private pixelRatio = 1;
@@ -60,7 +58,6 @@ export class ScreenGeometry {
   resize(): void {
     this.pixelRatio = window.devicePixelRatio || 1;
     const size = pictureSize(window.innerWidth, window.innerHeight, this.pixelRatio);
-    this.pixelsPerLine = size.height / SCREEN_HEIGHT;
     this.canvas.width = size.width;
     this.canvas.height = size.height;
     this.enlarged.canvas.width = size.enlargedWidth;

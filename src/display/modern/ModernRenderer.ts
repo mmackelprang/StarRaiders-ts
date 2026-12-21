@@ -4,7 +4,7 @@
  */
 
 import { GameState } from '../../core/GameState';
-import { PF_Y_OFFSET } from '../../constants';
+import { PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT } from '../../constants';
 import { CompositeRenderer } from '../CompositeRenderer';
 import { Renderer } from '../Renderer';
 import { ScreenGeometry } from '../ScreenGeometry';
@@ -29,8 +29,11 @@ export class ModernRenderer implements Renderer {
       return;
     }
 
-    const { pageCtx, pixelsPerLine } = this.screen;
-    pageCtx.setTransform(pixelsPerLine, 0, 0, pixelsPerLine, 0, PF_Y_OFFSET * pixelsPerLine);
+    const { pageCtx } = this.screen;
+    // Rounded to whole pixels, the sides of the canvas differ a little in scale
+    const scaleX = pageCtx.canvas.width / (PF_WIDTH * PIXEL_ASPECT);
+    const scaleY = pageCtx.canvas.height / SCREEN_HEIGHT;
+    pageCtx.setTransform(scaleX, 0, 0, scaleY, 0, PF_Y_OFFSET * scaleY);
     this.spaceView.draw(pageCtx, state, alpha);
     this.classic.renderAroundSpaceView(state);
   }

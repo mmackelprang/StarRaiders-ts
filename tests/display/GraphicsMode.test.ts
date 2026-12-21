@@ -14,6 +14,7 @@ import { InputState } from '../../src/input/InputState';
 import { KeyboardInput } from '../../src/input/KeyboardInput';
 import { seedRandom, randomByte } from '../../src/math/FixedPoint';
 import { GameCommand, ViewMode } from '../../src/types';
+import { RecordingCanvas, stubPage } from '../helpers/RecordingCanvas';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -63,29 +64,12 @@ it('the V key asks for the other graphics mode once per press', () => {
 });
 
 describe('drawing', () => {
+  let page: RecordingCanvas;
   let screen: ScreenGeometry;
-  let drawn = 0;
 
   beforeEach(() => {
-    drawn = 0;
-    const context = (): unknown => new Proxy({} as Record<string, unknown>, {
-      get: (target, name: string) => {
-        if (name in target) return target[name];
-        if (name === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
-        if (name.endsWith('Gradient')) return (...numbers: number[]) => {
-          if (!numbers.every(Number.isFinite)) throw new Error(`${name}(${numbers})`);
-          return { addColorStop: (stop: number) => { if (!(stop >= 0 && stop <= 1)) throw new Error(`stop ${stop}`); } };
-        };
-        return (...values: unknown[]) => {
-          drawn++;
-          if (values.some(v => typeof v === 'number' && !Number.isFinite(v))) throw new Error(`${name}(${values})`);
-          if (name === 'arc' && (values[2] as number) < 0) throw new Error('negative radius');
-        };
-      },
-    });
-    vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} });
-    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: context }) });
-    screen = { ctx: context(), pageCtx: context(), pixelsPerLine: 3, showBuffer() {}, resize() {} } as unknown as ScreenGeometry;
+    ({ page } = stubPage({ innerWidth: 700, innerHeight: 448 }));
+    screen = new ScreenGeometry(page as unknown as HTMLCanvasElement);
   });
 
   /** Play 2,000 steps of a mission, drawing with the renderer that `pick` chooses for each step */
@@ -119,7 +103,7 @@ describe('drawing', () => {
     const classic = play(() => 'classic');
     const modern = play(() => 'modern');
     const both = play(n => (Math.floor(n / 71) % 2 ? 'modern' : 'classic'));
-    expect(drawn).toBeGreaterThan(10_000);
+    expect(page.context.marks.length).toBeGreaterThan(5000);
     expect(modern).toEqual(classic);
     expect(both).toEqual(classic);
   });

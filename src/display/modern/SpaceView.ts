@@ -11,6 +11,7 @@ import { PFCOLORTAB } from '../../data/ColorTables';
 import { PLSHAPBRITTAB, PLSHAPCOLORTAB } from '../../data/ShapeMetadata';
 import { ShapeType, ViewMode } from '../../types';
 import { atariColorToRGB } from '../AtariPalette';
+import { playersBackToFront } from '../PlayerRenderer';
 import { shimmer } from '../Shimmer';
 import { Motion, MovingObject, projectSmooth } from './Motion';
 import { OUTLINES, Outline, shapeColumns, WARP_MARKER } from './Shapes';
@@ -30,6 +31,8 @@ const STREAK_FADE_IN = 3;
 const FIRST_FRAGMENT = NUMSPCOBJ_NORM;
 /** Duration of the flash at the start of an explosion, in game steps */
 const FLASH_STEPS = 14;
+/** explLife after the step in which an explosion started */
+const FIRST_EXPL_LIFE = 0x7F;
 
 const mix = (a: RGB, b: RGB, part: number): RGB =>
   [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * part)) as RGB;
@@ -96,7 +99,7 @@ export class SpaceView {
     const spots = Array.from({ length: MAX_SPACE_OBJECTS }, (_, i) => this.spot(state, i, alpha));
     this.drawStars(ctx, state, spots);
     this.drawFragments(ctx, state, spots);
-    for (let i = 0; i < NUM_PLAYER_OBJECTS; i++) {
+    for (const i of playersBackToFront(state)) {
       const spot = spots[i];
       if (spot && spot.distance < VANISHING_DISTANCE) this.drawPlayer(ctx, state, i, spot, this.motion.time(alpha));
     }
@@ -167,7 +170,7 @@ export class SpaceView {
     if (fragments.length === 0 || state.explLife === 0) return;
 
     // All fragments start at one point. One flash there, as 32 glows would add up to a solid ball
-    const age = fragments[0].object.age;
+    const age = FIRST_EXPL_LIFE - state.explLife;
     const spread = clamp(age / FLASH_STEPS, 0, 1);
     if (spread < 1) {
       const middle = (axis: 'x' | 'y') => fragments.reduce((sum, spot) => sum + spot[axis], 0) / fragments.length;

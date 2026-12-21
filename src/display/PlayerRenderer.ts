@@ -15,7 +15,7 @@ import {
   PLSHAPOFFTAB, PLSHAPCOLORTAB, PLSHAPBRITTAB, SHAPE_USES_TABLE1, shapeLines,
 } from '../data/ShapeMetadata';
 import { atariColorToRGB } from './AtariPalette';
-import { PF_WIDTH, PF_LINES, LINES_PER_ROW, NUM_PLAYER_OBJECTS } from '../constants';
+import { PF_WIDTH, PF_LINES, LINES_PER_ROW } from '../constants';
 import { ShapeType, ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
 import { shimmer } from './Shimmer';
@@ -34,6 +34,14 @@ function topLine(shapeType: ShapeType, cell: number, row: number): number {
   return isWing ? top + WING_LINES_DOWN : top;
 }
 
+/**
+ * PLAYER0 is in front of PLAYER1 and so on (asm lines 2825-2829). But in the front view of a
+ * starbase sector PLAYER4, the transfer vessel, is in front of them all (asm lines 6022-6033).
+ */
+export function playersBackToFront(state: GameState): readonly number[] {
+  return state.isStarbaseSector && state.viewMode === ViewMode.Front ? [3, 2, 1, 0, 4] : [4, 3, 2, 1, 0];
+}
+
 export class PlayerRenderer {
   /**
    * Render all PLAYER sprites into an ImageData buffer.
@@ -49,7 +57,7 @@ export class PlayerRenderer {
       return;
     }
 
-    for (let i = 0; i < NUM_PLAYER_OBJECTS; i++) {
+    for (const i of playersBackToFront(state)) {
       this.renderPlayer(state, i, imageData, pfYOffset);
     }
   }
@@ -80,15 +88,15 @@ export class PlayerRenderer {
     const table = SHAPE_USES_TABLE1[shapeType] ? PLSHAP1TAB : PLSHAP2TAB;
 
     // Color: hue from color table, brightness from distance
-    let colorEntry = PLSHAPCOLORTAB[shapeType];
-    // A basestar changes colour at random (asm lines 3760-3762)
-    if (shapeType === ShapeType.ZylonBasestar) colorEntry = Math.floor(shimmer(state.count256) * 16) << 4;
+    const colorEntry = PLSHAPCOLORTAB[shapeType];
     const hue = colorEntry & 0xF0;
     // For shape type 9 (hyperwarp marker), the color entry includes full brightness
     const brightness = (colorEntry & 0x0F) ? (colorEntry & 0x0F) : PLSHAPBRITTAB[brightnessIdx];
     // Brightness pulsates in a starbase sector (asm lines 3719-3722 and 3766)
     const pulse = state.isStarbaseSector ? state.count256 & 0x0F : 0;
-    const color = (hue | brightness) ^ pulse;
+    // A basestar changes hue and brightness at random (asm lines 3760-3762)
+    const random = shapeType === ShapeType.ZylonBasestar ? Math.floor(shimmer(state.count256) * 256) : 0;
+    const color = (hue | brightness) ^ pulse ^ random;
     const [r, g, b] = atariColorToRGB(color);
 
     const startLine = topLine(shapeType, cell, row);
