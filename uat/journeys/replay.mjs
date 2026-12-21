@@ -26,7 +26,8 @@ async function makeAMess(game) {
   if (!await warpTo(game, nearestSector(start, c => c === 0))) throw new Error('The warp did not finish');
   await game.press('g');
   await game.hold('ArrowDown', 30);
-  for (const key of ['a', 's', 'c', 't', 'Space']) await game.press(key);
+  // Two shots, three with the one before: the next would come from the other side
+  for (const key of ['a', 's', 'c', 't', 'Space', 'Space']) await game.press(key);
   await game.hold('ArrowRight', 5);
   await game.press('f');
   await faceAttacker(game);

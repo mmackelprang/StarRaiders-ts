@@ -23,15 +23,18 @@ async function arriveBeside(game) {
   return game.step(1);
 }
 
-/** The starbase is behind the vessel, so compare with the same picture once the vessel is elsewhere */
+/**
+ * How much of the picture the vessel changes. The starbase behind it flickers, so move
+ * the vessel over empty space for a moment and compare that place without it
+ */
 async function lookAtVessel(game, vessel) {
-  const region = around(vessel, 12);
-  const picture = await game.picture();
-  await game.set({ objects: { [VESSEL]: { x: 20000 } } });
-  await game.step(1);
   const without = await game.picture();
+  await game.set({ objects: { [VESSEL]: { x: -1500 } } });
+  const moved = (await game.step(1)).objects[VESSEL];
+  const cells = moved.column < 0 ? 0 : (await game.picture()).changedCells(without, around(moved, 12));
+  await game.screenshot('vessel');
   await game.set({ objects: { [VESSEL]: { x: vessel.x } } });
-  return { drawn: picture.drawnCells(region), moved: picture.changedCells(without, region) };
+  return { column: moved.column, row: moved.row, cells };
 }
 
 /** The player's part: steer until the starbase sits on the crosshairs, close in, stop */
@@ -70,9 +73,8 @@ export async function run(game) {
   }
   const underway = await game.until(s => s.objects[VESSEL].kind === 'transfer vessel' && s.objects[VESSEL].z < 2000, 600);
   const vessel = underway?.objects[VESSEL];
-  await game.screenshot('vessel');
-  const { drawn, moved } = vessel ? await lookAtVessel(game, vessel) : {};
-  game.expect(REST[2], drawn >= 4 && moved >= 4, { vessel, drawn, moved });
+  const seen = vessel && await lookAtVessel(game, vessel);
+  game.expect(REST[2], seen?.cells >= 4, { vessel, seen });
 
   const full = await game.until(s => s.message === 'TRANSFER COMPLETE', 1500);
   await game.screenshot('transfer');
