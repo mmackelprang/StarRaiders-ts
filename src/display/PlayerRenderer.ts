@@ -18,6 +18,7 @@ import { atariColorToRGB } from './AtariPalette';
 import { PF_WIDTH, PF_LINES, LINES_PER_ROW, NUM_PLAYER_OBJECTS } from '../constants';
 import { ShapeType, ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
+import { shimmer } from './Shimmer';
 
 /** Starbase wings start this many lines below the top of the centre (asm line 3714) */
 const WING_LINES_DOWN = 4;
@@ -79,7 +80,9 @@ export class PlayerRenderer {
     const table = SHAPE_USES_TABLE1[shapeType] ? PLSHAP1TAB : PLSHAP2TAB;
 
     // Color: hue from color table, brightness from distance
-    const colorEntry = PLSHAPCOLORTAB[shapeType];
+    let colorEntry = PLSHAPCOLORTAB[shapeType];
+    // A basestar changes colour at random (asm lines 3760-3762)
+    if (shapeType === ShapeType.ZylonBasestar) colorEntry = Math.floor(shimmer(state.count256) * 16) << 4;
     const hue = colorEntry & 0xF0;
     // For shape type 9 (hyperwarp marker), the color entry includes full brightness
     const brightness = (colorEntry & 0x0F) ? (colorEntry & 0x0F) : PLSHAPBRITTAB[brightnessIdx];
