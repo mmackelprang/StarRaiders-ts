@@ -35,6 +35,12 @@ export class PlayfieldRenderer {
     this.bgColor = atariColorToRGB(PFCOLORTAB[offset + 4]);
   }
 
+  /** Colors that change with the state of the game, as Atari colors */
+  setSignalColors(background: number, bright: number): void {
+    this.bgColor = atariColorToRGB(background);
+    this.pfColors[2] = atariColorToRGB(bright);
+  }
+
   /** Clear the playfield to background color */
   clear(): void {
     this.pixels.fill(0);

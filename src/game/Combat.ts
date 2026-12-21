@@ -262,12 +262,14 @@ export function initExplosion(state: GameState, sourceIdx: number): void {
 export function updateExplosion(state: GameState): void {
   if (state.explLife === 0) return;
 
+  // The flash of a hit ends early (asm lines 8852-8856)
+  if (state.explLife < 112) state.hitBadness = HitBadness.NoHit;
+
   state.explLife--;
 
   if (state.explLife === 0) {
     // Explosion over — reset to normal object count
     state.maxSpaceObjIndex = 16; // NUMSPCOBJ_NORM - 1
-    state.hitBadness = HitBadness.NoHit;
   }
 }
 

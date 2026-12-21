@@ -170,7 +170,8 @@ function destroyStarbase(state: GameState): void {
 
 /** Launch transfer vessel from starbase. */
 function launchTransferVessel(state: GameState): void {
-  // Wait for title to clear before launching
+  // Wait until "ORBIT ESTABLISHED" and "STANDBY" were shown (asm lines 6257-6261)
+  state.queuedTitlePhrase = 0;
   if (state.titleLifetime > 0) return;
 
   // Position behind starbase

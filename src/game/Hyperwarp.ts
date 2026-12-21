@@ -249,6 +249,7 @@ function completeWarp(state: GameState): void {
     // Zylon sector — spawn enemies and red alert
     spawnZylons(state);
     state.redAlertLife = 255;
+    state.newTitlePhrase = 0x75; // "RED ALERT", instead of "HYPERWARP COMPLETE"
   }
 }
 

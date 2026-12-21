@@ -152,6 +152,8 @@ export class GameState {
   newTitlePhrase = 0xFF; // $FF = hidden
   titlePhrase = 0xFF;
   titleLifetime = 0;
+  /** Shown whenever nothing else is, until replaced; 0 = none (NEWTITLEPHR, $65) */
+  queuedTitlePhrase = 0;
 
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
@@ -258,6 +260,7 @@ export class GameState {
     this.titlePhrase = 0xFF;
     this.newTitlePhrase = 0xFF;
     this.titleLifetime = 0;
+    this.queuedTitlePhrase = 0;
 
     this.pixelColumn.fill(0);
     this.pixelRow.fill(0);

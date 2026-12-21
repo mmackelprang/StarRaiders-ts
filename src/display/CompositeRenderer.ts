@@ -24,6 +24,7 @@ import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
+import { FlashLimiter, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { renderHelp } from './HelpRenderer';
 
@@ -35,6 +36,7 @@ export class CompositeRenderer {
   private titleRenderer: TitleLineRenderer;
   private gcRenderer: GalacticChartRenderer;
   private lrsRenderer: LongRangeScanRenderer;
+  private flashLimiter = new FlashLimiter();
   private imageData: ImageData;
 
   constructor(screen: ScreenGeometry, private options: DisplayOptions) {
@@ -58,7 +60,9 @@ export class CompositeRenderer {
     const data = this.imageData.data;
 
     // --- Fill background regions ---
-    const [bgR, bgG, bgB] = atariColorToRGB(PFCOLORTAB[4]);      // Normal BG
+    const { background, bright } = signalColors(state);
+    const spaceColor = this.flashLimiter.apply(background, state);
+    const [bgR, bgG, bgB] = atariColorToRGB(spaceColor);         // Normal BG
     const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(PFCOLORTAB[9]); // DLI BG
 
     for (let row = 0; row < SCREEN_HEIGHT; row++) {
@@ -89,7 +93,7 @@ export class CompositeRenderer {
     } else if (state.viewMode === ViewMode.LongRangeScan) {
       // Long Range Scan: z-x plane map in playfield area
       const fgColor = atariColorToRGB(PFCOLORTAB[0]);  // PF0 for blips
-      const brightColor = atariColorToRGB(PFCOLORTAB[2]); // PF2 for starship
+      const brightColor = atariColorToRGB(bright); // PF2 for starship
       this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET, fgColor, brightColor);
 
       // Normal control panel with live values
@@ -98,6 +102,7 @@ export class CompositeRenderer {
 
     } else {
       // Front / Aft view: playfield stars + PLAYER sprites
+      this.playfield.setSignalColors(spaceColor, bright);
       this.playfield.clear();
       this.playfield.drawStars(state);
       this.playfield.renderToImageData(this.imageData, PF_Y_OFFSET);

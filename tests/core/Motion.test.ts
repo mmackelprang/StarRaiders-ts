@@ -226,7 +226,7 @@ describe('docking', () => {
     spawnStarbase(state);
     place(state, 2, 0, 10, 300);
     state.energyHi = 0x10;
-    for (let f = 0; f < 700; f++) loop.tick();
+    for (let f = 0; f < 760; f++) loop.tick(); // Including 60 of STANDBY
     expect(state.dockState).toBe(DockState.TransferComplete);
   });
 });

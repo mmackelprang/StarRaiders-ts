@@ -58,6 +58,7 @@ describe('docking messages', () => {
   it('names orbit and transfer', () => {
     state.velocityLo = 0;
     expect(nextMessage(2)).toBe('ORBIT ESTABLISHED');
+    expect(nextMessage(61)).toBe('STANDBY');
     expect(nextMessage(800)).toBe('TRANSFER COMPLETE');
   });
 
@@ -73,8 +74,8 @@ describe('TITLE_PHRASES', () => {
     const phrases = new Map<number, string>();
     let offset = 0;
     for (const tokens of PHRASETAB) {
-      const text = tokens.map(t => WORDTAB[t & 0x3F].trim()).join(' ');
-      phrases.set(text === 'RED ALERT' ? 0x75 : offset, text);
+      const text = tokens.map(t => (WORDTAB[t & 0x3F] ?? '').trim()).join(' ');
+      phrases.set(offset, text);
       offset += tokens.length;
     }
     for (const [key, text] of Object.entries(TITLE_PHRASES)) {

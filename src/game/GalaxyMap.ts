@@ -12,7 +12,10 @@ import { GameState } from '../core/GameState';
 import { COMPASSOFFTAB, MOVEPROBTAB } from '../data/GalaxyTables';
 import { GC_COLUMNS, GC_ROWS, GC_SECTORS, ZYLON_TIMER_RESET } from '../constants';
 import { randomByte } from '../math/FixedPoint';
+import { SectorType, SubSystem } from '../types';
 import { endMission } from './Mission';
+
+const STARBASE = SectorType.Starbase;
 
 /**
  * Update Zylon movement on the Galactic Chart (Phase 25).
@@ -33,8 +36,7 @@ export function updateGalaxyMovement(state: GameState): void {
   // Decrement score by 1 for time passing
   state.score--;
 
-  // Check for surrounded starbases
-  checkStarbasesSurrounded(state);
+  destroySurroundedStarbases(state);
 
   // Update hunt target periodically
   state.huntTimer--;
@@ -46,6 +48,7 @@ export function updateGalaxyMovement(state: GameState): void {
   // Move each Zylon unit
   if (state.huntSector >= 0) {
     moveZylonUnits(state);
+    warnOfSurroundedStarbase(state);
   }
 
   // Check if all Zylons eliminated (win condition)
@@ -68,45 +71,43 @@ function pickHuntTarget(state: GameState): void {
   state.huntSector = starbases[randomByte() % starbases.length];
 }
 
-/** Check if any starbase is surrounded by Zylons (all 8 neighbors occupied). */
-function checkStarbasesSurrounded(state: GameState): void {
+/**
+ * True if the sectors to the north, east, south and west are occupied. The ROM reads other
+ * memory for a sector at the edge of the chart, where it never places a starbase; here such
+ * a sector is never surrounded. Asm reference: ISSURROUNDED at lines 9713-9720.
+ */
+function isSurrounded(state: GameState, sector: number): boolean {
+  const column = sector % GC_COLUMNS;
+  if (column === 0 || column === GC_COLUMNS - 1) return false;
+  return [-1, 1, -GC_COLUMNS, GC_COLUMNS].every(offset => (state.galaxyMap[sector + offset] ?? 0) !== 0);
+}
+
+const isRadioDestroyed = (state: GameState) => state.subsystemDamage[SubSystem.SubSpaceRadio] >= 2;
+
+/** Starbases that are still surrounded are lost. Asm reference: lines 8901-8936. */
+function destroySurroundedStarbases(state: GameState): void {
+  let isLost = false;
   for (let i = 0; i < GC_SECTORS; i++) {
-    if (state.galaxyMap[i] !== 5) continue;
+    if (state.galaxyMap[i] !== STARBASE || !isSurrounded(state, i)) continue;
+    state.galaxyMap[i] = 2; // Replace with 2 Zylon ships
+    state.starbasesDestroyed++;
+    state.score -= 18;
+    isLost = true;
+  }
+  if (isLost && !isRadioDestroyed(state)) state.newTitlePhrase = 0x15; // "STARBASE DESTROYED"
+}
 
-    // Check all 8 adjacent sectors
-    let surrounded = true;
-
-    for (let d = 0; d < 8; d++) {
-      const offset = COMPASSOFFTAB[d];
-      const neighbor = i + offset;
-      const nCol = neighbor & 0x0F;
-      const nRow = (neighbor >>> 4) & 0x07;
-
-      // Check bounds
-      if (nCol < 0 || nCol >= GC_COLUMNS || nRow < 0 || nRow >= GC_ROWS) {
-        surrounded = false;
-        break;
-      }
-      if (neighbor < 0 || neighbor >= GC_SECTORS) {
-        surrounded = false;
-        break;
-      }
-
-      // Check if Zylon occupied
-      const val = state.galaxyMap[neighbor];
-      if (val === 0 || val === 5) {
-        surrounded = false;
-        break;
-      }
-    }
-
-    if (surrounded) {
-      // Starbase destroyed by siege
-      state.galaxyMap[i] = 2; // Replace with 2 Zylon ships
-      state.starbasesDestroyed++;
-      state.score -= 18;
-      state.zylonUnitTimer = 99; // Reset to longer timer
-    }
+/**
+ * Report a starbase that has just been surrounded, and give our ship more time to save it.
+ * Without a radio there is neither (asm lines 8991-9008).
+ */
+function warnOfSurroundedStarbase(state: GameState): void {
+  if (isRadioDestroyed(state)) return;
+  for (let i = 0; i < GC_SECTORS; i++) {
+    if (state.galaxyMap[i] !== STARBASE || !isSurrounded(state, i)) continue;
+    state.zylonUnitTimer = 99;
+    state.newTitlePhrase = 0x13; // "STARBASE SURROUNDED"
+    return;
   }
 }
 
