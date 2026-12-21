@@ -3,7 +3,7 @@
  *
  * Each shape type has 8 "cells" (distance-dependent LODs).
  * PLSHAPOFFTAB: byte offset into PLSHAP1TAB or PLSHAP2TAB
- * PLSHAPHEIGHTTAB: height in scan lines (0 = invisible)
+ * PLSHAPHEIGHTTAB: height in scan lines, minus 1 (see shapeLines)
  *
  * Shape types 0,3,5,6,9 use PLSHAP1TAB; types 1,2,4,7,8 use PLSHAP2TAB.
  */
@@ -43,7 +43,7 @@ export const PLSHAPOFFTAB: readonly (readonly number[])[] = [
 
 /**
  * Shape height table — 10 shape types × 8 cells.
- * Height in scan lines for each distance cell.
+ * Height in scan lines, minus 1, for each distance cell.
  * Asm: PLSHAPHEIGHTTAB at line 11169.
  */
 // prettier-ignore
@@ -59,6 +59,14 @@ export const PLSHAPHEIGHTTAB: readonly (readonly number[])[] = [
   /* 8: Zylon basestar  */ [0x09, 0x09, 0x06, 0x06, 0x04, 0x03, 0x01, 0x01],
   /* 9: Hyperwarp marker*/ [0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x01, 0x0B],
 ];
+
+/**
+ * Scan lines of a shape cell. The ROM's copy loop ends with BPL (asm lines 3279-3290), so
+ * it copies one byte more than the height table says. An invisible cell is one blank line.
+ */
+export function shapeLines(shapeType: number, cell: number): number {
+  return PLSHAPHEIGHTTAB[shapeType][cell] + 1;
+}
 
 /**
  * PLAYER shape color table (upper nibble of color/brightness).

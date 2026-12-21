@@ -16,10 +16,9 @@
 import { GameState } from '../core/GameState';
 import { DockState, ShapeType, ViewMode } from '../types';
 import { POS_SIGN_POS, NEG } from '../constants';
-import { PLSHAPHEIGHTTAB } from '../data/ShapeMetadata';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
-import { initExplosion, removeTarget, viewRangeHi } from './Combat';
+import { initExplosion, removeTarget } from './Combat';
 import { repairAllSubsystems } from './Damage';
 
 const CENTER = 2;
@@ -77,27 +76,25 @@ export function spawnStarbase(state: GameState): void {
 }
 
 /**
- * Make the wings follow the centre of the starbase, in space and on screen: 8 pixels
- * to either side, their top 4 shape lines below its top. Asm reference: lines 3700-3717.
+ * Make the wings follow the centre of the starbase, in space and on screen: 8 pixels to
+ * either side, on the same row. Asm reference: lines 3700-3717. The ROM sets the top of the
+ * wings 4 scan lines below the top of the centre, which puts their middles within a line of
+ * each other; PlayerRenderer draws that.
  */
 export function placeStarbaseWings(state: GameState): void {
   if (!state.isStarbaseSector) return;
 
   const column = state.pixelColumn[CENTER];
   const row = state.pixelRow[CENTER];
-  const cell = Math.min(viewRangeHi(state, CENTER), 15) >> 1;
-  const halfHeight = (shape: ShapeType) => PLSHAPHEIGHTTAB[shape][cell] >> 1;
 
   for (const wing of WINGS) {
     state.setX(wing.slot, state.getX(CENTER));
     state.setY(wing.slot, state.getY(CENTER));
     state.setZ(wing.slot, state.getZ(CENTER));
 
-    // pixelRow is the middle of a shape
     const isHidden = column < 0 || row < 0 || column + wing.column < 0;
     state.pixelColumn[wing.slot] = isHidden ? -1 : column + wing.column;
-    state.pixelRow[wing.slot] = isHidden ? -1 : Math.max(
-      0, row - halfHeight(ShapeType.StarbaseCenter) + 4 + halfHeight(wing.shape));
+    state.pixelRow[wing.slot] = isHidden ? -1 : row;
   }
 }
 

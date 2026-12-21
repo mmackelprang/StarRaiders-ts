@@ -12,13 +12,26 @@
 import { GameState } from '../core/GameState';
 import { PLSHAP1TAB, PLSHAP2TAB } from '../data/ShapeTables';
 import {
-  PLSHAPOFFTAB, PLSHAPHEIGHTTAB, PLSHAPCOLORTAB,
-  PLSHAPBRITTAB, SHAPE_USES_TABLE1,
+  PLSHAPOFFTAB, PLSHAPCOLORTAB, PLSHAPBRITTAB, SHAPE_USES_TABLE1, shapeLines,
 } from '../data/ShapeMetadata';
 import { atariColorToRGB } from './AtariPalette';
-import { PF_WIDTH, PF_HEIGHT, NUM_PLAYER_OBJECTS } from '../constants';
-import { ViewMode } from '../types';
+import { PF_WIDTH, PF_LINES, LINES_PER_ROW, NUM_PLAYER_OBJECTS } from '../constants';
+import { ShapeType, ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
+
+/** Starbase wings start this many lines below the top of the centre (asm line 3714) */
+const WING_LINES_DOWN = 4;
+
+/**
+ * First scan line of a shape, relative to the top of the space view. Shapes are centred
+ * on their object's row; the wings of a starbase hang from the top of its centre.
+ */
+function topLine(shapeType: ShapeType, cell: number, row: number): number {
+  const isWing = shapeType === ShapeType.StarbaseLeft || shapeType === ShapeType.StarbaseRight;
+  const lines = shapeLines(isWing ? ShapeType.StarbaseCenter : shapeType, cell);
+  const top = row * LINES_PER_ROW + 1 - (lines >> 1);
+  return isWing ? top + WING_LINES_DOWN : top;
+}
 
 export class PlayerRenderer {
   /**
@@ -61,10 +74,8 @@ export class PlayerRenderer {
     const cell = brightnessIdx >> 1; // 0=closest, 7=farthest
 
     // Look up shape metadata
-    const height = PLSHAPHEIGHTTAB[shapeType]?.[cell] ?? 0;
-    if (height === 0) return;
-
-    const offset = PLSHAPOFFTAB[shapeType]?.[cell] ?? 0;
+    const height = shapeLines(shapeType, cell);
+    const offset = PLSHAPOFFTAB[shapeType][cell];
     const table = SHAPE_USES_TABLE1[shapeType] ? PLSHAP1TAB : PLSHAP2TAB;
 
     // Color: hue from color table, brightness from distance
@@ -77,14 +88,13 @@ export class PlayerRenderer {
     const color = (hue | brightness) ^ pulse;
     const [r, g, b] = atariColorToRGB(color);
 
-    // Center sprite vertically on the object's pixel row
-    const startRow = row - Math.floor(height / 2);
+    const startLine = topLine(shapeType, cell, row);
     const data = imageData.data;
     const imgWidth = imageData.width;
 
     for (let line = 0; line < height; line++) {
-      const scanRow = startRow + line;
-      if (scanRow < 0 || scanRow >= PF_HEIGHT) continue;
+      const scanLine = startLine + line;
+      if (scanLine < 0 || scanLine >= PF_LINES) continue;
 
       const shapeByte = table[offset + line] ?? 0;
 
@@ -94,7 +104,7 @@ export class PlayerRenderer {
           const pixCol = col - 4 + bit; // Center horizontally (8px wide)
           if (pixCol < 0 || pixCol >= PF_WIDTH) continue;
 
-          const canvasIdx = ((scanRow + pfYOffset) * imgWidth + pixCol) * 4;
+          const canvasIdx = ((scanLine + pfYOffset) * imgWidth + pixCol) * 4;
           data[canvasIdx] = r;
           data[canvasIdx + 1] = g;
           data[canvasIdx + 2] = b;
