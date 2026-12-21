@@ -130,8 +130,7 @@ function updateTitleScreen(): void {
 
 function startGame(): void {
   appState = 'playing';
-  state.reset();
-  state.missionLevel = selectedDifficulty as MissionLevel;
+  state.reset(selectedDifficulty as MissionLevel);
   state.newTitlePhrase = 0xF0; // "FRONT VIEW"
   state.oldTrig0 = 0; // The press that starts the mission does not fire
 }

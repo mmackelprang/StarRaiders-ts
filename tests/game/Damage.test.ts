@@ -137,7 +137,10 @@ describe('Damage', () => {
         const state = newGame();
         state.zylonTorpedoLife = life;
         state.drainAttComp = 2;
-        for (let i = 0; i < 100 && state.subsystemDamage[SubSystem.Computer] === 0; i++) applyDamage(state);
+        for (let i = 0; i < 100 && state.subsystemDamage[SubSystem.Computer] === 0; i++) {
+          state.subsystemDamage[SubSystem.SectorScan] = 0; // Without it the computer is never destroyed
+          applyDamage(state);
+        }
         expect(state.drainAttComp).toBe(drain);
       }
     });

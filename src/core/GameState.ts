@@ -8,10 +8,10 @@
  */
 
 import {
-  MissionLevel, MissionResult, ViewMode, DockState, HitBadness, SoundEvent,
+  MissionLevel, MissionResult, SectorType, ViewMode, DockState, HitBadness, SoundEvent,
 } from '../types';
 import {
-  MAX_SPACE_OBJECTS, GC_SECTORS, NUMSPCOBJ_NORM,
+  MAX_SPACE_OBJECTS, GC_COLUMNS, GC_SECTORS, NUMSPCOBJ_NORM,
   CLOCK_PERIOD, ZYLON_TIMER_INIT,
 } from '../constants';
 import { Coordinate, coordFromSigned } from '../math/PositionVector';
@@ -191,7 +191,8 @@ export class GameState {
   }
 
   /** Reset all state for a new game (mirrors INITCOLD + INITIALIZE) */
-  reset(): void {
+  reset(missionLevel = this.missionLevel): void {
+    this.missionLevel = missionLevel;
     // Clear all space object arrays
     for (const arr of Object.values(this.obj)) {
       (arr as Uint8Array).fill(0);
@@ -280,33 +281,37 @@ export class GameState {
   }
 
   /**
-   * Initialize the Galactic Chart with Zylon units and starbases.
-   * Our ship's own sector starts empty (asm lines 8515-8518 and 8576).
+   * Fill the Galactic Chart: mission level + 3 sectors each with 2, 3 and 4 Zylon ships,
+   * and then as many with a starbase. Our ship's own sector starts empty.
+   * Asm reference: lines 8515-8558 and 8576-8577.
    */
   private initGalaxyMap(): void {
     this.galaxyMap.fill(0);
-
-    // Place Zylon units — approximately 48 Zylons across the map
-    // (the original distributes them semi-randomly)
-    let zylonsPlaced = 0;
-    const targetZylons = 48;
-    while (zylonsPlaced < targetZylons) {
-      const sector = randomByte() & 0x7F; // 0..127
-      if (sector !== this.currentSector && this.galaxyMap[sector] < 4) {
-        this.galaxyMap[sector]++;
-        zylonsPlaced++;
+    for (const type of [SectorType.Zylon2, SectorType.Zylon3, SectorType.Zylon4, SectorType.Starbase]) {
+      // The ROM's comment says level + 2, but its loop (lines 8523-8556) runs once more
+      for (let i = 0; i < this.missionLevel + 3; i++) {
+        let sector: number;
+        do {
+          sector = randomByte() & 0x7F;
+        } while (!this.canPlace(type, sector));
+        this.galaxyMap[sector] = type;
       }
     }
+  }
 
-    // Place 2-3 starbases
-    const numStarbases = 2 + (randomByte() & 1);
-    for (let i = 0; i < numStarbases; i++) {
-      let sector: number;
-      do {
-        sector = randomByte() & 0x7F;
-      } while (sector === this.currentSector || this.galaxyMap[sector] !== 0);
-      this.galaxyMap[sector] = 5; // Starbase
-    }
+  /**
+   * True if the setup may put this into a sector. Starbases need free sectors around them,
+   * away from the edge of the chart, so none is surrounded from the start (asm lines 8537-8550).
+   */
+  private canPlace(type: SectorType, sector: number): boolean {
+    const isFree = (i: number) => this.galaxyMap[i] === 0 && i !== this.currentSector;
+    if (!isFree(sector)) return false;
+    if (type !== SectorType.Starbase) return true;
+
+    const column = sector % GC_COLUMNS;
+    const isOnEdge = sector < GC_COLUMNS || sector >= GC_SECTORS - GC_COLUMNS
+      || column === 0 || column === GC_COLUMNS - 1;
+    return !isOnEdge && [-1, 1, -GC_COLUMNS, GC_COLUMNS].every(offset => isFree(sector + offset));
   }
 
   /**
