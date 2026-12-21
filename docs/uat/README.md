@@ -38,6 +38,8 @@ are fine. Every run first deletes the old results, so without a report nothing w
 Always read "This suite does not check" at the end of the report, and look at the screenshots: the
 suite knows that something was drawn, not that it looks right.
 
+A busy computer makes a run slower, but does not fail it: a journey stops only when nothing happens for a minute.
+
 ## 2. Play live
 
 Start a server on a port nobody uses (3000 may be the owner's) and open it with `?uat`:

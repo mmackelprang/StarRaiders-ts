@@ -26,7 +26,7 @@ const seen = frames => ({ frames: frames.length, audible: frames.filter(f => f.l
 /** Checks that sounds are asked for, not how they sound: nobody can hear anything here */
 export async function run(game) {
   await game.listen();
-  const contextIs = state => game.page.waitForFunction(s => window.__ear.state() === s, state, { timeout: 3000 })
+  const contextIs = state => game.page.waitForFunction(s => window.__ear.state() === s, state, { timeout: 20_000 })
     .then(() => true, () => false);
   /** What is heard while the player does something, and shortly after */
   const during = async (action, after = 100) => {

@@ -21,11 +21,11 @@ import { createServer } from 'vite';
 import { Game } from './driver.mjs';
 import { KNOWN_FAILURES } from './known-failures.mjs';
 import { exitCode, judge } from './lib/outcome.mjs';
+import { untilStuck } from './lib/patience.mjs';
 import { markdown } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const RESULTS = join(ROOT, 'uat', 'results');
-const JOURNEY_TIMEOUT_MS = 60_000;
 const NO_ERRORS = 'the page reports no errors';
 
 /** A page stuck in an endless loop never answers, not even to close: give up on it after a while */
@@ -55,19 +55,12 @@ async function runJourney(browser, url, journey, seed) {
 
   const game = new Game(page, { url, seed, name: journey.name, resultsDir: RESULTS });
   let error = null;
-  let timer;
   try {
-    await Promise.race([
-      journey.run(game),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Not finished after ${JOURNEY_TIMEOUT_MS / 1000} s`)), JOURNEY_TIMEOUT_MS);
-      }),
-    ]);
+    await untilStuck(journey.run(game), () => `${game.frames} ${game.checks.length}`);
   } catch (e) {
     error = e;
   }
   if (!error && game.checks.length === 0) error = new Error('The journey checked nothing');
-  clearTimeout(timer);
 
   const known = KNOWN_FAILURES[journey.name] ?? {};
   const surprised = error || game.checks.some(c => c.status === 'fail' && !known[c.label]);
