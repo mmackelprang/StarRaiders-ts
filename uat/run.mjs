@@ -11,6 +11,7 @@
  * 2 the suite could not run.
  */
 
+import { createServer as createHttpServer } from 'node:http';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -24,8 +25,15 @@ import { markdown } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const RESULTS = join(ROOT, 'uat', 'results');
-const JOURNEY_TIMEOUT_MS = 90_000;
+const JOURNEY_TIMEOUT_MS = 60_000;
 const NO_ERRORS = 'the page reports no errors';
+
+/** A page stuck in an endless loop never answers, not even to close: give up on it after a while */
+const orGiveUp = promise => {
+  let timer;
+  const patience = new Promise(done => { timer = setTimeout(done, 3000); });
+  return Promise.race([promise.catch(() => {}), patience]).finally(() => clearTimeout(timer));
+};
 
 async function loadJourneys({ only, stage }) {
   const files = (await readdir(join(ROOT, 'uat', 'journeys'))).filter(f => f.endsWith('.mjs')).sort();
@@ -63,10 +71,9 @@ async function runJourney(browser, url, journey, seed) {
 
   const known = KNOWN_FAILURES[journey.name] ?? {};
   const surprised = error || game.checks.some(c => c.status === 'fail' && !known[c.label]);
-  // A page that hangs cannot be photographed
-  if (surprised) await Promise.race([game.screenshot('failed').catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+  if (surprised) await orGiveUp(game.screenshot('failed'));
   game.expect(NO_ERRORS, pageErrors.length === 0, pageErrors.slice(0, 5));
-  await context.close();
+  await orGiveUp(context.close());
 
   return {
     name: journey.name,
@@ -99,17 +106,19 @@ async function main() {
   await rm(RESULTS, { recursive: true, force: true });
   await mkdir(RESULTS, { recursive: true });
 
-  // Port 0 picks a free one. No file watching: an edit must not reload a page mid-journey
-  const server = await createServer({
+  // No file watching: an edit must not reload a page mid-journey
+  const vite = await createServer({
     root: ROOT,
     logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, watch: null },
   });
+  // Our own server, because Vite takes port 0 to mean its fixed default port
+  const server = createHttpServer(vite.middlewares);
   let browser;
   const results = [];
   try {
-    await server.listen();
-    const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
+    await new Promise(ready => server.listen(0, '127.0.0.1', ready));
+    const url = `http://127.0.0.1:${server.address().port}/`;
     browser = await chromium.launch();
     queue.sort((a, b) => (b.slow ?? 0) - (a.slow ?? 0));
     await Promise.all(Array.from({ length: jobs }, async () => {
@@ -120,8 +129,10 @@ async function main() {
       }
     }));
   } finally {
-    await browser?.close();
-    await server.close();
+    await orGiveUp(browser?.close() ?? Promise.resolve());
+    server.closeAllConnections();
+    server.close();
+    await vite.close();
   }
 
   results.sort((a, b) => a.name.localeCompare(b.name));
