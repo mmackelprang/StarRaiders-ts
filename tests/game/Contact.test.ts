@@ -47,12 +47,12 @@ describe('contact of shapes (asm line 6967)', () => {
   it('agrees with the pixels on screen, near and far and at the edges', () => {
     let touches = 0;
     let misses = 0;
-    for (const [column, row] of [[80, 48], [2, 1], [157, 94]]) {
+    for (const [column, row] of [[80, 48], [1, 1], [158, 94]]) {
       for (const [shape, zHi] of [
         [ShapeType.ZylonFighter, 2], [ShapeType.ZylonCruiser, 6], [ShapeType.ZylonBasestar, 9], [ShapeType.ZylonFighter, 18],
       ]) {
         put(0, shape, column, row, zHi);
-        for (let dx = -9; dx <= 9; dx += 3) {
+        for (const dx of [-9, -6, -4, -1, 0, 1, 4, 6, 9]) {
           for (let dy = -7; dy <= 7; dy++) {
             putTorpedo(column + dx, row + dy, zHi);
             const torpedo = painted(3);

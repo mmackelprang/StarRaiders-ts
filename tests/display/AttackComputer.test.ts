@@ -203,6 +203,13 @@ describe('lock-on (asm lines 4545-4581)', () => {
     expect(picture(119, 148, 84, 85)).toEqual(Array(2).fill('-........##...-..##..........-'));
   });
 
+  it('needs the front view', () => {
+    placeTarget(0, 0, 0x0B00);
+    state.viewMode = ViewMode.Aft;
+    settle();
+    expect(state.lockOnMarkers).toBe(0);
+  });
+
   it('is lost for a while after a shot without full lock-on, but not with it', () => {
     placeTarget(0, 0, 0x0C00);
     settle();
