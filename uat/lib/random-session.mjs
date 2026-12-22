@@ -98,10 +98,10 @@ export async function playAtRandom(game, seed) {
         return game.press('f');
       },
     });
-    // Above novice the marker drifts, and the ship may arrive next door. A player who needs a starbase jumps again
-    for (let again = 0; again < 2 && wantsStarbase && !looksAway; again++) {
+    // Above novice the marker drifts, and the ship may arrive next door, in empty space. Then a player jumps again
+    for (let again = 0; again < 2 && !looksAway; again++) {
       state = await game.state();
-      if (state.over || state.paused || state.inStarbaseSector || state.chart[sector] !== 5) break;
+      if (state.over || state.paused || state.chart[state.sector] !== 0 || state.chart[sector] === 0) break;
       await warp(game, sector, { maxFrames: LONGEST_WARP + 100 });
     }
     await mash(random(150));
