@@ -7,7 +7,7 @@
  * keys in one below the rank.
  */
 
-import { PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT } from '../../constants';
+import { PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT } from '../../constants';
 import { HelpGroup, HelpLine, HelpScreen, helpGroups } from '../../input/KeyBindings';
 import { BLACK, COLORS, css, mix, roundRect, RGB } from './Paint';
 import { drawText, textWidth, TextStyle } from './Text';
@@ -62,7 +62,7 @@ export function helpPanels(screen: HelpScreen, hasGamepad: boolean): HelpPanel[]
   const sideOf = (name: HelpGroup['name']) =>
     (screen === 'title' ? ['START', 'FLIGHT', 'GAMEPAD'] : ['VIEWS', 'SYSTEMS']).includes(name);
   const style = screen === 'title' ? TITLE : MISSION;
-  return [true, false].map(isLeft => {
+  const panels = [true, false].map(isLeft => {
     const panel = { ...style, groups: groups.filter(g => sideOf(g.name) === isLeft) };
     const width = WIDTHS[screen][isLeft ? 0 : 1];
     const margin = screen === 'title' ? 6 : 2;
@@ -70,10 +70,13 @@ export function helpPanels(screen: HelpScreen, hasGamepad: boolean): HelpPanel[]
       ...panel,
       width,
       left: isLeft ? margin : PF_WIDTH - margin - width,
-      top: screen === 'title' ? 16 : PF_Y_OFFSET + 4,
+      top: PF_Y_OFFSET + 4,
       height: height(panel),
     };
   });
+  if (screen !== 'title') return panels;
+  const top = (SCREEN_HEIGHT - Math.max(...panels.map(p => p.height))) / 2;
+  return panels.map(panel => ({ ...panel, top }));
 }
 
 /** Draw the help over a finished picture */

@@ -5,8 +5,9 @@ import { MissionResult } from '../../types';
 import { endScreenTexts } from '../EndScreenRenderer';
 import { LEVEL_NAMES, TITLE_TEXTS, TitleScreen } from '../TitleScreen';
 import { fillBar } from './Bars';
+import { CHART_STRIP } from './ChartView';
 import { drawKeyText } from './HelpView';
-import { COLORS, css, mix, pulse, roundRect } from './Paint';
+import { BLACK, COLORS, css, mix, pulse, roundRect } from './Paint';
 import { drawText, textWidth, TextStyle } from './Text';
 
 const MIDDLE = PF_CENTER_X;
@@ -68,16 +69,22 @@ export function drawEndScreen(ctx: CanvasRenderingContext2D, result: MissionResu
   if (canContinue) drawKeyText(ctx, [['SPACE'], 'CONTINUE'], MIDDLE, PF_Y_OFFSET + 130, 6);
 }
 
-/** Over a view that may show anything, so the word brings its own background */
-export function drawPause(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(0, PF_Y_OFFSET, PF_WIDTH * PIXEL_ASPECT, SCREEN_HEIGHT - 2 * PF_Y_OFFSET);
-  const style: TextStyle = { size: 11, color: COLORS.orange, weight: 700, align: 'center', spacing: 0.12 };
-  const y = SCREEN_HEIGHT / 2;
-  const width = textWidth(ctx, 'PAUSED', style) * PIXEL_ASPECT + 26;
-  ctx.fillStyle = css(COLORS.bar, 0.8);
+/**
+ * Over a view that may show anything, so the word brings its own background. The Galactic Chart
+ * stays as it is, and the word stands above it: a pause is a good time to plan
+ */
+export function drawPause(ctx: CanvasRenderingContext2D, isChart: boolean): void {
+  if (!isChart) {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(0, PF_Y_OFFSET, PF_WIDTH * PIXEL_ASPECT, SCREEN_HEIGHT - 2 * PF_Y_OFFSET);
+  }
+  const [y, size] = isChart ? [CHART_STRIP, 6.2] : [SCREEN_HEIGHT / 2, 11];
+  const style: TextStyle = { size, color: COLORS.orange, weight: 700, align: 'center', spacing: 0.12 };
+  const height = size * 2.1;
+  const width = textWidth(ctx, 'PAUSED', style) * PIXEL_ASPECT + size * 2.4;
+  ctx.fillStyle = css(mix(COLORS.bar, BLACK, 0.35), 0.85);
   ctx.beginPath();
-  roundRect(ctx, MIDDLE * PIXEL_ASPECT - width / 2, y - 12, width, 24, 4);
+  roundRect(ctx, MIDDLE * PIXEL_ASPECT - width / 2, y - height / 2, width, height, size * 0.36);
   ctx.fill();
   drawText(ctx, 'PAUSED', MIDDLE, y, style);
 }

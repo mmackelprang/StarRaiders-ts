@@ -18,20 +18,8 @@ import { SCAN_SHIP } from './Shapes';
 const SCALE = 81 / 0x10000;
 /** Middle of our ship, which has its nose at the middle of the scan */
 const SHIP_Y = (PF_CENTER_Y + 2.5) * LINES_PER_ROW;
-/** A damaged scan makes up its mind anew about each object after this many game steps */
-const ECHO_STEPS = 20;
-const ECHO_FADE_STEPS = 6;
 const COLOR_STEPS = 16;
 const FADE_IN_STEPS = 10;
-
-/** How much of an object a damaged scan shows at the false place: all or nothing, with a short fade between them */
-function echoShare(time: number, i: number): number {
-  const n = Math.floor(time / ECHO_STEPS);
-  // Of every two decisions one is false, so the scan never seems sure for long
-  const isFalse = (k: number) => ((shimmer(Math.floor(k / 2) * 256 + i + 100) < 0.5) === (k % 2 === 0) ? 1 : 0);
-  const part = clamp((time - n * ECHO_STEPS) / ECHO_FADE_STEPS, 0, 1);
-  return isFalse(n - 1) + (isFalse(n) - isFalse(n - 1)) * part;
-}
 
 /** Any colour, as in the ROM, but gliding, and always bright enough to be seen */
 function blipColor(time: number, i: number): RGB {
@@ -55,7 +43,7 @@ export class ScanView {
 
     if (state.subsystemDamage[SubSystem.SectorScan] < 2) {
       for (let i = NUM_PLAYER_OBJECTS; i <= state.maxSpaceObjIndex; i++) {
-        this.eachPlace(state, i, alpha, time, (x, y, opacity) => {
+        this.eachPlace(state, i, alpha, (x, y, opacity) => {
           ctx.fillStyle = css(COLORS.line, opacity);
           ctx.beginPath();
           ctx.arc(x, y, 0.95, 0, Math.PI * 2);
@@ -71,7 +59,7 @@ export class ScanView {
     if (state.subsystemDamage[SubSystem.SectorScan] < 2) {
       for (const i of playersBackToFront(state)) {
         const color = blipColor(time, i);
-        this.eachPlace(state, i, alpha, time, (x, y, opacity) => this.drawBlip(ctx, x, y, color, opacity));
+        this.eachPlace(state, i, alpha, (x, y, opacity) => this.drawBlip(ctx, x, y, color, opacity));
       }
     }
     ctx.restore();
@@ -85,16 +73,20 @@ export class ScanView {
     ctx.fill();
   }
 
-  /** Where an object is shown: once, or while a damaged scan is unsure also at the false place */
+  /**
+   * Where an object is shown: once, or by a damaged scan at the true and the false place, both at half
+   * strength. The ROM shows it at one of them at random 60 times a second, which looks much the same
+   */
   private eachPlace(
-    state: GameState, i: number, alpha: number, time: number, draw: (x: number, y: number, opacity: number) => void,
+    state: GameState, i: number, alpha: number, draw: (x: number, y: number, opacity: number) => void,
   ): void {
     const object = this.motion.view(i, alpha);
     if (!object) return;
     const fadeIn = i < NUM_PLAYER_OBJECTS ? 1 : clamp((object.age + 1) / FADE_IN_STEPS, 0, 1);
-    const echo = state.subsystemDamage[SubSystem.SectorScan] === 1 ? echoShare(time, i) : 0;
-    for (const [z, share] of [[object.z, 1 - echo], [-object.z, echo]]) {
-      const place = share > 0 ? placeOf(object, z) : null;
+    const isUnsure = state.subsystemDamage[SubSystem.SectorScan] === 1;
+    const share = isUnsure ? 0.5 : 1;
+    for (const z of isUnsure ? [object.z, -object.z] : [object.z]) {
+      const place = placeOf(object, z);
       if (place) draw(place.x, place.y, share * fadeIn);
     }
   }

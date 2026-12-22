@@ -3,6 +3,9 @@ import { Clock } from '../../src/core/Clock';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
 import { Motion, projectSmooth } from '../../src/display/modern/Motion';
+import { controlShip } from '../../src/game/Commands';
+import { engageHyperwarp } from '../../src/game/Hyperwarp';
+import { InputState } from '../../src/input/InputState';
 import { initExplosion, updateExplosion } from '../../src/game/Combat';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { coordFromSigned } from '../../src/math/PositionVector';
@@ -278,5 +281,59 @@ describe('a star trail that wraps around far behind the ship (#23)', () => {
     expect(motion.view(20, 0.5)!.z).toBeCloseTo(-65_050);
     place(65_236);
     for (const alpha of [0, 0.5, 1]) expect(motion.view(20, alpha)!.z).toBe(65_236);
+  });
+});
+
+describe('torpedoes that follow a target', () => {
+  it('glide to the hit in every step, both of them, and nothing streaks through the warp afterwards', () => {
+    seedRandom(5);
+    const state = new GameState();
+    state.reset();
+    state.newVelocity = 0;
+    state.drainAttComp = 2;
+    state.galaxyMap.fill(0);
+    state.galaxyMap[0] = 1; // The mission goes on
+    state.galaxyMap[state.currentSector] = 1;
+    const loop = new GameLoop(state);
+    const motion = new Motion();
+    const input = new InputState();
+    const tick = () => { loop.tick(); motion.capture(state); };
+    for (let i = 0; i < 30; i++) {
+      state.shapeType[0] = ShapeType.ZylonFighter;
+      for (const [axis, value] of [['setX', 450], ['setY', 400], ['setZ', 2600]] as const) state[axis](0, coordFromSigned(value));
+      state.obj.xVel[0] = state.obj.yVel[0] = state.obj.zVel[0] = 0;
+      state.count256 = 1; // No attack
+      tick();
+    }
+
+    const turns = [new Set<number>(), new Set<number>()];
+    const flying = [0, 0];
+    for (let n = 0; n < 60 && state.killCount === 0; n++) {
+      input.trigger = n < 3;
+      controlShip(state, loop, input);
+      state.count256 = 1;
+      tick();
+      for (const torpedo of [0, 1]) {
+        const [from, middle, to] = [0, 0.5, 1].map(alpha => motion.view(torpedo + 3, alpha));
+        if (!from || !middle || !to) continue;
+        if (flying[torpedo]++ > 0) expect(from.isNew, `torpedo ${torpedo}, step ${n}`).toBe(false);
+        for (const axis of ['x', 'y', 'z'] as const) expect(middle[axis]).toBeCloseTo((from[axis] + to[axis]) / 2);
+        turns[torpedo].add(state.obj.xVel[torpedo + 3]);
+      }
+    }
+    expect(state.killCount).toBe(1);
+    expect(Math.min(...flying)).toBeGreaterThan(5);
+    for (const speeds of turns) expect(speeds.size).toBeGreaterThan(2); // They did change direction
+
+    // The left torpedo becomes the marker of the warp: it must not fly there
+    engageHyperwarp(state);
+    tick();
+    for (let n = 0; n < 200; n++) {
+      const before = motion.view(3, 1);
+      tick();
+      const [from, to] = [motion.view(3, 0), motion.view(3, 1)];
+      if (!before || !from || !to || to.isNew) continue;
+      expect(Math.hypot(to.x - from.x, to.y - from.y), `warp step ${n}`).toBeLessThan(200);
+    }
   });
 });

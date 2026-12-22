@@ -36,6 +36,44 @@ export function paletteColor(hue: number, brightness: number): RGB {
   return mix(atariColorToRGB(hue | from * 2), atariColorToRGB(hue | Math.min(7, from + 1) * 2), step - from);
 }
 
+/** Relative luminance, 0 to 1, as WCAG defines it */
+function luminance(color: RGB): number {
+  const [r, g, b] = color.map(c => (c <= 10.31 ? c / 3294.6 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Contrast of two colours, 1 to 21. Text is easy to read from 4.5 on */
+export function contrast(a: RGB, b: RGB): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+export const TEXT_CONTRAST = 4.5;
+
+/**
+ * The colour itself where it stands out enough from the background, or else the nearest shade of
+ * it that does: lighter, or darker where even white would not do. One of the two always does.
+ */
+export function readable(color: RGB, background: RGB, minimum = TEXT_CONTRAST): RGB {
+  if (contrast(color, background) >= minimum) return color;
+  const goal = contrast(WHITE, background) >= minimum ? WHITE : BLACK;
+  for (let part = 0.05; part < 1; part += 0.05) {
+    const shade = mix(color, goal, part);
+    if (contrast(shade, background) >= minimum) return shade;
+  }
+  return goal;
+}
+
+/** Between the background and the readable shade of a colour, as faint as the contrast allows */
+export function faint(color: RGB, background: RGB, contrastWanted: number): RGB {
+  const strong = readable(color, background);
+  for (let part = 0.05; part < 1; part += 0.05) {
+    const shade = mix(background, strong, part);
+    if (contrast(shade, background) >= contrastWanted) return shade;
+  }
+  return strong;
+}
+
 /** 0 to 1 and back, once in `period` game steps */
 export const pulse = (time: number, period: number) => 0.5 - 0.5 * Math.cos(time / period * 2 * Math.PI);
 
@@ -49,6 +87,20 @@ export function fillSharp(ctx: CanvasRenderingContext2D, x: number, y: number, w
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillRect(left, top, w, h);
+  ctx.restore();
+}
+
+/** The outline of a rectangle in whole canvas pixels. The coordinates are the middle of the lines */
+export function strokeSharp(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number, thickness: number): void {
+  const { a, d, e, f } = ctx.getTransform();
+  const line = Math.max(1, Math.round(thickness * d));
+  // Each edge is rounded once, so that all sides meet in the corners
+  const [x1, x2] = [left, right].map(x => Math.round(x * a + e - line / 2));
+  const [y1, y2] = [top, bottom].map(y => Math.round(y * d + f - line / 2));
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const y of [y1, y2]) ctx.fillRect(x1, y, x2 - x1 + line, line);
+  for (const x of [x1, x2]) ctx.fillRect(x, y1, line, y2 - y1 + line);
   ctx.restore();
 }
 

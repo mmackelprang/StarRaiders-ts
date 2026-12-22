@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (757 tests)
+npm test              # single run (850 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -84,7 +84,7 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 | Key | Action |
 |-----|--------|
 | Enter or Space | Start the mission (title screen) |
-| P | Pause / unpause. The title line, or the middle of the view in modern graphics, says PAUSED |
+| P | Pause / unpause. The title line says PAUSED, or in modern graphics the middle of the view or the space above the chart |
 | Escape | Abort mission |
 | ? or F1 | Show / hide the help |
 | V | Classic or modern graphics (works everywhere, and is remembered) |

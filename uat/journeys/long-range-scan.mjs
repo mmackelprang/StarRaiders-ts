@@ -37,7 +37,17 @@ export async function run(game) {
     echoes.push((await game.picture()).changedCells(honest, opposite) >= 2);
   }
   await game.screenshot('damaged');
-  game.expect('a damaged scan shows false echoes some of the time', echoes.includes(true) && echoes.includes(false), echoes.filter(Boolean).length);
+  const seen = echoes.filter(Boolean).length;
+  if (game.graphics === 'classic') game.expect('a damaged scan shows false echoes some of the time', seen > 0 && seen < echoes.length, seen);
+  else {
+    // Both places at once instead of one or the other
+    game.expect('a damaged scan shows false echoes all the time', seen === echoes.length, seen);
+    const [now, there] = [await game.picture(), around(objects[0], 10)];
+    await game.set({ objects: { 0: { z: 0 } } });
+    await game.step(1);
+    const gone = (await game.picture()).changedCells(now, there);
+    game.expect('and the true place as well', gone >= 2, gone);
+  }
   const isDrawn = (await game.picture()).drawnCells(SPACE);
   game.expect('and still shows the picture', isDrawn > 10, isDrawn);
 }

@@ -8,7 +8,7 @@ import { GameState } from '../../core/GameState';
 import { isComputerWorking, LOCK_ON } from '../../game/AttackComputer';
 import { ShapeType, ViewMode } from '../../types';
 import { Glide } from './Glide';
-import { COLORS, css, fillIcon, fillSharp, mix, roundRect, WHITE } from './Paint';
+import { COLORS, css, fillIcon, fillSharp, mix, roundRect, strokeSharp, WHITE } from './Paint';
 import { OUTLINES } from './Shapes';
 
 /** Thickness of lines, in scan lines */
@@ -43,9 +43,7 @@ function drawLine(ctx: CanvasRenderingContext2D, [column1, row1, column2, row2]:
 }
 
 function drawFrame(ctx: CanvasRenderingContext2D, [left, top, right, bottom]: Line): void {
-  for (const line of [[left, top, right, top], [left, bottom, right, bottom], [left, top, left, bottom], [right, top, right, bottom]]) {
-    drawLine(ctx, line as Line);
-  }
+  strokeSharp(ctx, toX(left), toY(top), toX(right), toY(bottom), THIN);
 }
 
 export class AttackComputer {

@@ -7,9 +7,12 @@ import { RANK_NAMES } from '../../../src/data/RankTables';
 import { atariColorToRGB } from '../../../src/display/AtariPalette';
 import { CompositeRenderer } from '../../../src/display/CompositeRenderer';
 import { DisplayOptions } from '../../../src/display/DisplayOptions';
+import { drawStatusBar, drawTitleBar } from '../../../src/display/modern/Bars';
+import { ChartView } from '../../../src/display/modern/ChartView';
 import { HelpPanel, helpPanels } from '../../../src/display/modern/HelpView';
 import { ModernRenderer } from '../../../src/display/modern/ModernRenderer';
 import { Motion } from '../../../src/display/modern/Motion';
+import { RGB } from '../../../src/display/modern/Paint';
 import { LEVEL_NAMES } from '../../../src/display/TitleScreen';
 import { ScreenGeometry } from '../../../src/display/ScreenGeometry';
 import { LOCK_ON } from '../../../src/game/AttackComputer';
@@ -74,6 +77,16 @@ const texts = (all = marks()) => all.filter(m => m.kind === 'text');
 const words = (all = marks()) => texts(all).map(m => m.text).join('').split(' ').join('');
 const rgba = (color: number) => `rgba(${atariColorToRGB(color).join()},1)`;
 
+const rgbOf = (style: unknown) => /rgba?\(([^)]*)\)/.exec(String(style))![1].split(',').slice(0, 3).map(Number);
+const sum = (color: number[]) => color.reduce((a, b) => a + b, 0);
+/** As WCAG defines it, worked out apart from the game's own function */
+function contrast(a: number[], b: number[]): number {
+  const [low, high] = [a, b].map(color => color.map(v => v / 255)
+    .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)).sort((p, q) => p - q);
+  return (high + 0.05) / (low + 0.05);
+}
+
 /** Texts and their neighbours: nothing leaves the picture and nothing overlaps */
 function expectTidy(all: Mark[], what: string): void {
   const boxes = texts(all).map(m => ({ text: m.text, left: m.x, right: m.x + m.width, top: m.y - 0.72 * m.height, bottom: m.y }));
@@ -128,6 +141,43 @@ describe('title and status bar', () => {
     for (const value of ['REDALERT', 'V16', 'K27', 'E1234', 'T1', 'θ−', 'φ+', 'R+']) expect(all).toContain(value);
     state.isTrackCompOn = true;
     expect(words()).toContain('C1');
+  });
+
+  it('give every readout its classic colours', () => {
+    const [mint, pink, orange] = [5, 6, 7].map(i => rgba(PFCOLORTAB[i]));
+    state.plTracked = 1;
+    const all = texts();
+    for (const [label, color, valueColor] of [['V', mint, mint], ['K', pink, pink], ['E', orange, orange], ['T', mint, mint],
+      ['θ', mint, mint], ['φ', pink, mint], ['R', orange, mint]]) {
+      const at = all.findIndex(m => m.text === label);
+      expect([all[at].style, all[at + 1].style], label).toEqual([color, valueColor]);
+    }
+  });
+
+  it('can be read on every bar, also while it changes its colour, and so can the chart', () => {
+    const bars = [0x90, 0x44, 0x26].map(atariColorToRGB);
+    const { context } = page;
+    const ctx = context as unknown as CanvasRenderingContext2D;
+    state.titlePhrase = 0x75;
+    for (const [from, to] of [[0, 1], [0, 2], [1, 2]]) {
+      for (let part = 0; part <= 1.001; part += 0.05) {
+        const bar = bars[from].map((v, i) => v + (bars[to][i] - v) * part) as RGB;
+        const what = `bar ${bar.map(Math.round)}`;
+        context.marks = [];
+        drawTitleBar(ctx, state, bar);
+        drawStatusBar(ctx, state, bar);
+        new ChartView().draw(ctx, state, { column: 0, row: 0 }, { column: 0, row: 0 }, 0, bar);
+        const all = texts(context.marks);
+        expect(all.length).toBeGreaterThan(40);
+        for (const m of all) expect(contrast(rgbOf(m.style), bar), `${m.text} on ${what}`).toBeGreaterThanOrEqual(4.45); // Rounding
+        const lines = context.marks.filter(m => m.kind === 'rect' && Math.min(m.width, m.height) < 5);
+        expect(lines).toHaveLength(15 + 7 + 4);
+        // All lines are lighter than the bar, or all are darker
+        expect(new Set(lines.map(m => Math.sign(sum(rgbOf(m.style)) - sum(bar)))).size, `lines on ${what}`).toBe(1);
+        for (const m of lines) expect(contrast(rgbOf(m.style), bar), `grid on ${what}`).toBeGreaterThanOrEqual(1.85);
+        for (const m of lines.slice(-4)) expect(contrast(rgbOf(m.style), bar), `frame on ${what}`).toBeGreaterThanOrEqual(4.45);
+      }
+    }
   });
 
   it('keep digits in their place while they change', () => {
@@ -197,6 +247,20 @@ describe('crosshairs and attack computer', () => {
     expect(lines()).toHaveLength(16);
     state.viewMode = ViewMode.Aft;
     expect(lines()).toHaveLength(2);
+  });
+
+  it('have frames whose sides meet in the corners, in windows of every size', () => {
+    for (let innerHeight = 300; innerHeight < 1300; innerHeight += 37) {
+      ({ page } = stubPage({ innerWidth: 2560, innerHeight }));
+      renderer = new ModernRenderer(new ScreenGeometry(page as unknown as HTMLCanvasElement), classic, motion, options);
+      const frames = lines().slice(4, 12); // After the crosshairs: top, bottom, left and right of both frames
+      for (const [top, bottom, left, right] of [frames.slice(0, 4), frames.slice(4)]) {
+        const edges = (m: Mark) => ({ x1: m.x - m.width / 2, x2: m.x + m.width / 2, y1: m.y - m.height / 2, y2: m.y + m.height / 2 });
+        const [t, b, l, r] = [top, bottom, left, right].map(edges);
+        expect([t.x1, t.x2, t.y1, b.x1, b.x2, b.y2], `height ${innerHeight}`).toEqual([l.x1, r.x2, l.y1, l.x1, r.x2, r.y2]);
+        expect([l.y2, r.y1]).toEqual([b.y2, t.y1]);
+      }
+    }
   });
 
   it('go when the computer is off or destroyed, but not when it is damaged', () => {
@@ -293,11 +357,40 @@ describe('Galactic Chart', () => {
     for (const value of ['WARPENERGY0140', 'TARGETS3', 'STARDATE01.07', 'DCPESCLR']) expect(all).toContain(value);
   });
 
-  it('tells working, damaged and destroyed systems apart', () => {
-    [0, 1, 2, 0, 0, 0].forEach((damage, i) => { state.subsystemDamage[i] = damage; });
-    const letters = texts().slice(-6).map(m => m.style);
-    expect(new Set(letters.slice(0, 3)).size).toBe(3);
-    expect(letters[3]).toBe(letters[0]);
+  it('tells working, damaged and destroyed systems apart, and all can be read', () => {
+    [0, 1, 2, 0, 1, 2].forEach((damage, i) => { state.subsystemDamage[i] = damage; });
+    // The box of a letter is the last path that is filled or outlined before it
+    const boxes = new Map<number, { how: string; style: string }>();
+    const { context } = page;
+    const [fill, stroke] = [context.fill, context.stroke];
+    const note = (how: string, style: unknown) => boxes.set(context.marks.length, { how, style: String(style) });
+    for (const color of [0x90, 0x44, 0x26]) {
+      const background = atariColorToRGB(color);
+      boxes.clear();
+      context.marks = [];
+      context.fill = function (this: typeof context, path) { if (!path) note('filled', this.fillStyle); fill.call(this, path); };
+      context.stroke = function (this: typeof context) { stroke.call(this); note('outlined', this.strokeStyle); };
+      new ChartView().draw(context as unknown as CanvasRenderingContext2D, state, { column: 0, row: 0 }, { column: 0, row: 0 }, 0, background);
+      Object.assign(context, { fill, stroke });
+      const letters = texts(context.marks).slice(-6);
+      expect(letters.map(m => m.text).join('')).toBe('PESCLR');
+      const looks = letters.map(letter => ({ letter: String(letter.style), box: boxes.get(context.marks.indexOf(letter)) }));
+      expect(looks.map(l => l.box?.how)).toEqual([undefined, 'outlined', 'filled', undefined, 'outlined', 'filled']);
+      for (const { letter, box } of looks) {
+        const behind = box?.how === 'filled' ? rgbOf(box.style) : background;
+        expect(contrast(rgbOf(letter), behind), `${letter} on ${behind}`).toBeGreaterThanOrEqual(4.5);
+        if (box) expect(contrast(rgbOf(box.style), background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('leaves room between the icons and the lines', () => {
+    [state.chartMap[20], state.chartMap[21], state.chartMap[22]] = [5, 4, 2];
+    for (const icon of icons()) {
+      const column = icon.x / COLUMN % 8;
+      expect(column - icon.width / COLUMN / 2).toBeGreaterThan(0.4);
+      expect(column + icon.width / COLUMN / 2).toBeLessThan(7.6);
+    }
   });
 
   it('moves the markers smoothly, except to a new place', () => {
@@ -344,23 +437,22 @@ describe('Long-Range Scan', () => {
     expect(blips().filter(b => b.width > 3)).toEqual([]);
   });
 
-  it('is unsure about what is ahead and behind while damaged, without sudden changes', () => {
-    for (let i = 1; i < 17; i++) put(i, 0, -60_000); // Beyond the scan, or their false places would count too
-    put(0, 0, 10_000, ShapeType.ZylonFighter);
+  it('shows the true and the false place alike while damaged, both faint and without flicker', () => {
+    for (let i = 1; i < 17; i++) put(i, 0, -60_000); // Beyond the scan
+    put(0, 6000, 10_000, ShapeType.ZylonFighter);
     step(20);
+    const ships = () => blips().filter(b => b.width > 3);
+    const [honest] = ships();
+    expect(honest.opacity).toBe(1);
     state.subsystemDamage[SubSystem.SectorScan] = 1;
-    const ahead = Array.from({ length: 400 }, () => {
+    for (let n = 0; n < 100; n++) {
       step();
-      return blips().filter(b => b.width > 3 && b.y < 96).reduce((sum, b) => sum + b.opacity, 0);
-    });
-    // Never sure for long: both places are shown within a second
-    for (let n = 0; n + 60 <= 400; n++) {
-      const second = ahead.slice(n, n + 60);
-      expect([Math.min(...second), Math.max(...second)], `from step ${n}`).toEqual([0, 1]);
+      const [first, second, ...others] = ships();
+      expect(others).toEqual([]);
+      expect([first.opacity, second.opacity]).toEqual([0.5, 0.5]);
+      expect([first.x, second.x]).toEqual([honest.x, honest.x].map(x => expect.closeTo(x)));
+      expect([first.y, second.y].sort((p, q) => p - q)).toEqual([honest.y, 194 - honest.y - 2].map(y => expect.closeTo(y, 0)));
     }
-    expect(ahead.filter(o => o === 0).length).toBeGreaterThan(80);
-    expect(ahead.filter(o => o === 1).length).toBeGreaterThan(80);
-    for (let n = 1; n < 400; n++) expect(Math.abs(ahead[n] - ahead[n - 1])).toBeLessThan(0.35);
   });
 
   it('shows only our ship when destroyed, and not even that without the computer', () => {
@@ -393,6 +485,20 @@ describe('pause', () => {
     expect(letters.map(m => m.text).join('')).toBe('PAUSED');
     expect((letters[0].x + letters[5].x + letters[5].width) / 2).toBeCloseTo(page.width / 2, 0);
     expect(all.some(m => m.style === 'rgba(0,0,0,0.35)' && m.width > page.width - 2)).toBe(true);
+  });
+
+  it('says it above the Galactic Chart, which stays as it is', () => {
+    state.viewMode = ViewMode.GalacticChart;
+    const before = marks();
+    state.isPaused = true;
+    const all = marks();
+    expect(all.slice(0, before.length)).toEqual(before);
+    const letters = all.slice(before.length);
+    expect(letters.map(m => m.text).join('')).toBe('PAUSED');
+    for (const m of letters) {
+      expect(m.y - 0.72 * m.height).toBeGreaterThan(16 * LINE);
+      expect(m.y).toBeLessThan(32 * LINE);
+    }
   });
 });
 
@@ -428,6 +534,13 @@ describe('help', () => {
     }
   });
 
+  it.each([false, true])('stands in the middle of the title screen: gamepad %s', pad => {
+    const panels = helpPanels('title', pad);
+    const [top, bottom] = [Math.min(...panels.map(p => p.top)), Math.max(...panels.map(p => p.top + p.height))];
+    expect(top).toBeCloseTo(SCREEN_HEIGHT - bottom);
+    expect(top).toBeGreaterThan(0);
+  });
+
   it('leaves free what a player looks at during a mission', () => {
     // In columns and lines: crosshairs and all around them, the Attack Computer, the chart's values, both bars
     const free = [[62, 16, 99, 208], [119, 156, 149, 190], [16, 166, 144, 204], [0, 0, 160, 16], [0, 208, 160, SCREEN_HEIGHT]];
@@ -444,14 +557,10 @@ describe('help', () => {
     options.isHelpOpen = true;
     const [r, g, b, opacity] = /rgba\((.*)\)/.exec(String(panelStyle()))![1].split(',').map(Number);
     expect(opacity).toBeLessThan(0.8);
-    const light = (color: number[]) => color.map(v => v / 255)
-      .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
     for (const color of [0, 0xA0, 0x42, 0x52, 0x24, 0x90, 0x26, 0x44]) {
       const behind = atariColorToRGB(color).map((c, i) => c * (1 - opacity) + [r, g, b][i] * opacity);
       for (const m of texts().filter(m => m.x < 33 * COLUMN && m.y > 20 * LINE && m.y < 200 * LINE)) {
-        const letters = String(m.style).slice(5).split(',').slice(0, 3).map(Number);
-        expect((light(letters) + 0.05) / (light(behind) + 0.05), `${m.text} on ${color}`).toBeGreaterThan(4.5);
+        expect(contrast(rgbOf(m.style), behind), `${m.text} on ${color}`).toBeGreaterThan(4.5);
       }
     }
   });

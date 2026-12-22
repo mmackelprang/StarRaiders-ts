@@ -74,7 +74,7 @@ do not have this limit (asm 7202-7206), but any damage makes the speed jump abou
 one (asm 9784-9789). Faster flight, shields and the attack
 computer use more energy (asm 10532). A letter without a meaning shows WHATS WRONG?.
 
-**Pause (P).** PAUSED in the title bar, or in the middle of the view in modern graphics, and silence. Only P, Escape and the help keys work. A key pressed
+**Pause (P).** PAUSED in the title bar, or in modern graphics in the middle of the view or above the chart, and silence. Only P, Escape and the help keys work. A key pressed
 during the pause does nothing later either.
 
 **Help (? or F1).** Lists the keys, on every screen; `src/input/KeyBindings.ts` defines them. During a mission
@@ -109,7 +109,7 @@ past its target, as in the original: both rise by the position of the left one. 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
 upper half. Ships, torpedoes and the starbase are dots that flicker in all colours; in modern
 graphics their colours glide. While damaged it also shows
-objects ahead that are behind and the reverse; destroyed, only your ship is left (asm 9493-9498).
+objects ahead that are behind and the reverse, in modern graphics both places at once and faint; destroyed, only your ship is left (asm 9493-9498).
 
 **Galactic Chart (G).** 16 by 8 sectors with Zylon groups and starbases; the arrows move the warp marker
 (asm 7534-7564). Two flickering dots mark your ship and the destination; in modern

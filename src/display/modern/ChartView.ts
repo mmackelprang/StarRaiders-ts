@@ -7,7 +7,7 @@ import { GC_COLUMNS, GC_ROWS, PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT
 import { GameState } from '../../core/GameState';
 import { ShapeType } from '../../types';
 import { ChartPlace } from './Motion';
-import { BLACK, COLORS, css, fillIcon, fillSharp, mix, pulse, RGB, roundRect, WHITE } from './Paint';
+import { BLACK, COLORS, css, faint, fillIcon, fillSharp, mix, pulse, readable, RGB, roundRect, strokeSharp, WHITE } from './Paint';
 import { CHART_ZYLON, OUTLINES } from './Shapes';
 import { drawText, TextStyle } from './Text';
 
@@ -16,6 +16,8 @@ const CELL_LINES = 16;
 const GRID_COLUMN = 16;
 const LEFT = GRID_COLUMN * PIXEL_ASPECT;
 const TOP = PF_Y_OFFSET + 16;
+/** Middle of the empty strip above the grid */
+export const CHART_STRIP = PF_Y_OFFSET + 8;
 const CELL_WIDTH = CELL_COLUMNS * PIXEL_ASPECT;
 const WIDTH = GC_COLUMNS * CELL_WIDTH;
 const HEIGHT = GC_ROWS * CELL_LINES;
@@ -29,6 +31,8 @@ const GROUPS: Record<number, { size: number; places: [x: number, y: number][] }>
   3: { size: 0.35, places: [[0, -3], [-2.85, 3], [2.85, 3]] },
   4: { size: 0.35, places: [[-2.85, -3], [2.85, -3], [-2.85, 3], [2.85, 3]] },
 };
+/** Of the lines between the sectors: seen, but behind everything else */
+const GRID_CONTRAST = 1.9;
 /** Middle of the three rows of values */
 const VALUE_ROWS = [172, 184, 196].map(line => line + 2);
 const VALUE_COLUMN = 62;
@@ -37,29 +41,28 @@ const SYSTEMS = 'PESCLR';
 const SYSTEM_COLUMNS = 7.2;
 
 export class ChartView {
-  /** Draw into the whole picture below the title bar */
+  /** Draw the whole picture, except for the title bar's text */
   draw(ctx: CanvasRenderingContext2D, state: GameState, ship: ChartPlace, target: ChartPlace, time: number, background: RGB): void {
     ctx.fillStyle = css(background);
-    ctx.fillRect(0, PF_Y_OFFSET, PF_WIDTH * PIXEL_ASPECT, SCREEN_HEIGHT - PF_Y_OFFSET);
-    this.drawSector(ctx, ship, 0.1 + 0.16 * pulse(time, 120));
-    this.drawGrid(ctx);
+    ctx.fillRect(0, 0, PF_WIDTH * PIXEL_ASPECT, SCREEN_HEIGHT); // Also behind the title bar, or a seam shows
+    this.drawSector(ctx, ship, readable(COLORS.light, background), 0.1 + 0.16 * pulse(time, 120));
+    this.drawGrid(ctx, background);
     state.chartMap.forEach((content, sector) => this.drawContent(ctx, content, sector, background));
     this.drawMarkers(ctx, ship, target, background);
     this.drawValues(ctx, state, background);
   }
 
-  private drawGrid(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = css(COLORS.mint, 0.42);
+  private drawGrid(ctx: CanvasRenderingContext2D, background: RGB): void {
+    ctx.fillStyle = css(faint(COLORS.mint, background, GRID_CONTRAST));
     for (let c = 1; c < GC_COLUMNS; c++) fillSharp(ctx, LEFT + c * CELL_WIDTH - 0.2, TOP, 0.4, HEIGHT);
     for (let r = 1; r < GC_ROWS; r++) fillSharp(ctx, LEFT, TOP + r * CELL_LINES - 0.2, WIDTH, 0.4);
-    ctx.fillStyle = css(COLORS.mint);
-    for (const x of [LEFT, LEFT + WIDTH]) fillSharp(ctx, x - 0.4, TOP - 0.4, 0.8, HEIGHT + 0.8);
-    for (const y of [TOP, TOP + HEIGHT]) fillSharp(ctx, LEFT - 0.4, y - 0.4, WIDTH + 0.8, 0.8);
+    ctx.fillStyle = css(readable(COLORS.mint, background));
+    strokeSharp(ctx, LEFT, TOP, LEFT + WIDTH, TOP + HEIGHT, 0.8);
   }
 
   /** Light up the sector that a marker is in */
-  private drawSector(ctx: CanvasRenderingContext2D, { column, row }: ChartPlace, opacity: number): void {
-    ctx.fillStyle = css(COLORS.light, opacity);
+  private drawSector(ctx: CanvasRenderingContext2D, { column, row }: ChartPlace, color: RGB, opacity: number): void {
+    ctx.fillStyle = css(color, opacity);
     const x = LEFT + Math.floor(Math.round(column) / CELL_COLUMNS) * CELL_WIDTH;
     fillSharp(ctx, x, TOP + Math.floor(Math.round(row) / CELL_LINES) * CELL_LINES, CELL_WIDTH, CELL_LINES);
   }
@@ -68,12 +71,12 @@ export class ChartView {
     if (content === 0) return;
     const x = LEFT + (sector % GC_COLUMNS + 0.5) * CELL_WIDTH;
     const y = TOP + (Math.floor(sector / GC_COLUMNS) + 0.5) * CELL_LINES;
-    ctx.fillStyle = css(COLORS.mint);
+    ctx.fillStyle = css(readable(COLORS.mint, background));
     if (content >= 5) { // A starbase, with the dark opening in its middle
-      fillIcon(ctx, OUTLINES[ShapeType.StarbaseCenter]!, x, y, 0.32);
+      fillIcon(ctx, OUTLINES[ShapeType.StarbaseCenter]!, x, y, 0.26);
       ctx.fillStyle = css(background);
       ctx.beginPath();
-      ctx.arc(x, y, 0.9, 0, Math.PI * 2);
+      ctx.arc(x, y, 0.8, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
@@ -97,7 +100,7 @@ export class ChartView {
     ctx.fillStyle = css(WHITE);
     ctx.fill();
 
-    for (const [style, width] of [[dark, 2.4], [css(COLORS.orange), 1.1]] as const) {
+    for (const [style, width] of [[dark, 2.4], [css(readable(COLORS.orange, background)), 1.1]] as const) {
       ctx.strokeStyle = style;
       ctx.lineWidth = width;
       circle(x(target), y(target), 4.4);
@@ -116,13 +119,14 @@ export class ChartView {
       ['TARGETS', String(state.chartTargets), COLORS.orange],
       ['STAR DATE', `${date.slice(0, 2)}.${date.slice(2)}`, COLORS.lightPink],
     ];
-    rows.forEach(([label, value, color], i) => {
+    rows.forEach(([label, value, normalColor], i) => {
+      const color = readable(normalColor, background);
       drawText(ctx, label, GRID_COLUMN, VALUE_ROWS[i], { size: 5.4, color, maxWidth: VALUE_COLUMN - GRID_COLUMN - 2 });
       drawText(ctx, value, VALUE_COLUMN, VALUE_ROWS[i], { size: 6, color, weight: 700, isReadout: true });
     });
 
     const first = GRID_COLUMN + GC_COLUMNS * CELL_COLUMNS - SYSTEMS.length * SYSTEM_COLUMNS;
-    drawText(ctx, 'DC', first - 3, VALUE_ROWS[1], { size: 5.4, color: COLORS.mint, align: 'right' });
+    drawText(ctx, 'DC', first - 3, VALUE_ROWS[1], { size: 5.4, color: readable(COLORS.mint, background), align: 'right' });
     [...SYSTEMS].forEach((letter, i) => {
       this.drawSystem(ctx, letter, first + (i + 0.5) * SYSTEM_COLUMNS, VALUE_ROWS[1], state.subsystemDamage[i], background);
     });
@@ -130,7 +134,7 @@ export class ChartView {
 
   /** A letter that works is plain, a damaged one has a frame, and a destroyed one stands out from a filled box */
   private drawSystem(ctx: CanvasRenderingContext2D, letter: string, column: number, y: number, damage: number, background: RGB): void {
-    const color = [COLORS.mint, COLORS.orange, COLORS.lightPink][damage];
+    const color = readable([COLORS.mint, COLORS.orange, COLORS.lightPink][damage], background);
     const style: TextStyle = { size: 5.4, color, weight: 700, align: 'center' };
     if (damage > 0) {
       const [w, h] = [SYSTEM_COLUMNS * PIXEL_ASPECT - 1.8, 10];

@@ -76,7 +76,7 @@ export class ModernRenderer implements Renderer {
     drawTitleBar(ctx, state, bar);
 
     if (state.missionResult) drawEndScreen(ctx, state.missionResult, state.endScreenFrames >= END_SCREEN_DELAY);
-    if (state.isPaused) drawPause(ctx);
+    if (state.isPaused) drawPause(ctx, state.viewMode === ViewMode.GalacticChart);
     if (this.options.isHelpOpen) drawHelp(ctx, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
   }
 
