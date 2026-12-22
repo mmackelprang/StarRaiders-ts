@@ -74,14 +74,15 @@ do not have this limit (asm 7202-7206), but any damage makes the speed jump abou
 one (asm 9784-9789). Faster flight, shields and the attack
 computer use more energy (asm 10532). A letter without a meaning shows WHATS WRONG?.
 
-**Pause (P).** PAUSED in the title bar, and silence. Only P, Escape and the help keys work. A key pressed
+**Pause (P).** PAUSED in the title bar, or in the middle of the view in modern graphics, and silence. Only P, Escape and the help keys work. A key pressed
 during the pause does nothing later either.
 
 **Help (? or F1).** Lists the keys, on every screen; `src/input/KeyBindings.ts` defines them. During a mission
-it stays at the top and bottom, the game goes on behind it, and all keys work. The end of a mission closes it.
+it stays at the top and bottom, or in modern graphics in two see-through panels at the sides, the game goes on behind it, and all keys work. The end of a mission closes it.
 
-**Graphics (V).** Classic or modern, on every screen, and remembered for the next visit. The front and aft view are
-smooth shapes in modern graphics; so far everything else looks the same. The rules of the game do not change.
+**Graphics (V).** Classic or modern, on every screen, and remembered for the next visit. Modern graphics show
+the same things in the same places and colours, but as smooth shapes and text that glide. Nothing on any screen may be
+pixelated, jump or flicker there, and nothing of one look may stay behind after switching. The rules of the game do not change.
 
 **Colours of space.** Greenish while the shields are up, flashing red during RED ALERT, and flashing after a
 hit (asm 3773-3789, 4051-4063). Unlike the original, never more than three flashes a second.
@@ -104,11 +105,13 @@ original. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get
 **Aft view (A).** Stars shrink towards the centre. Torpedoes fly backwards.
 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
-upper half. Ships, torpedoes and the starbase are dots that flicker in all colours. While damaged it also shows
+upper half. Ships, torpedoes and the starbase are dots that flicker in all colours; in modern
+graphics their colours glide. While damaged it also shows
 objects ahead that are behind and the reverse; destroyed, only your ship is left (asm 9493-9498).
 
 **Galactic Chart (G).** 16 by 8 sectors with Zylon groups and starbases; the arrows move the warp marker
-(asm 7534-7564). Two flickering dots mark your ship and the destination. Below are the
+(asm 7534-7564). Two flickering dots mark your ship and the destination; in modern
+graphics a white dot in a pulsing sector, and a ring. One and two Zylon ships look the same, as in the original. Below are the
 energy and targets of the chosen sector, the star date, and a letter for each system that changes colour with
 damage. While the radio is damaged or destroyed the chart keeps its old contents. Whole
 groups of Zylons move towards starbases, one sector a turn: first after 70 seconds, then about every 35
@@ -193,6 +196,7 @@ offers; `uat/lib/play.mjs` has common manoeuvres.
   with `export const looks = 'both'` the journey also runs in modern graphics. `picture()` reduces any resolution to the
   classic 160x224 layout, and `around(object)` finds an object in it. Shields, a red alert or a hit colour the
   whole space view: compare pictures only when these are the same, about 20 frames after a hit. In modern
-  graphics wait 12 frames after any change of colour.
+  graphics wait 12 frames after any change of colour. Where the looks show something in different places, keep
+  a table of regions by `game.graphics`, and ask the same of both.
 - To check sound, call `listen()` before `start()`, then `sounds()`.
 - Break the game on purpose once, and see the journey fail.

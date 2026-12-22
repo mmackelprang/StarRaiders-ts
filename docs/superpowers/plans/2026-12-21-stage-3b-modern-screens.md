@@ -34,37 +34,37 @@
 
 **Interfaces:** Produces: `drawText(ctx, text, x, y, style): void`, in classic coordinates, never wider than a given limit. Letters keep their natural shape despite the 12:7 pixel stretch.
 
-- [ ] Take the font from the official Inter release (github.com/rsms/inter), only the weights used, as woff2. State its version and size in the pull request.
-- [ ] Draw the fallback until the font is ready. No request leaves the page's own origin.
+- [x] Take the font from the official Inter release (github.com/rsms/inter), only the weights used, as woff2. State its version and size in the pull request.
+- [x] Draw the fallback until the font is ready. No request leaves the page's own origin.
 
 ### Task 2: Title bar and status bar
 
-- [ ] Same bands, words, digits and colours as classic, including the failed-shields and low-energy colours. Readouts do not jitter as digits change.
+- [x] Same bands, words, digits and colours as classic, including the failed-shields and low-energy colours. Readouts do not jitter as digits change.
 
 ### Task 3: Crosshairs and attack computer
 
-- [ ] Thin sharp lines in the same place and proportions, front and aft; the blip glides between its positions and does not flicker.
-- [ ] A close ship is drawn in front of the crosshairs, as in classic.
+- [x] Thin sharp lines in the same place and proportions, front and aft; the blip glides between its positions and does not flicker.
+- [x] A close ship is drawn in front of the crosshairs, as in classic.
 
 ### Task 4: Galactic Chart
 
-- [ ] Same 16x8 grid. Clean icons show starbases and group size at a glance. The current sector pulses gently, the target marker moves smoothly, and all values below the chart appear.
+- [x] Same 16x8 grid. Clean icons show starbases and group size at a glance. The current sector pulses gently, the target marker moves smoothly, and all values below the chart appear.
 
 ### Task 5: Long-Range Scan
 
-- [ ] Round blips, a clean ship icon in the centre, smooth motion like the space view. False echoes when damaged, nothing when destroyed.
+- [x] Round blips, a clean ship icon in the centre, smooth motion like the space view. False echoes when damaged, nothing when destroyed.
 
 ### Task 6: Title screen, end screen, pause and help
 
-- [ ] The title screen leaves `main.ts` and gets a classic and a modern version, both listing V and help.
-- [ ] End screen: outcome and rank centred. Pause: PAUSED centred over a slightly dimmed view.
-- [ ] Help: same content from `helpGroups`, semi-transparent, the middle of the view clear in play, readable over red alert, shields and the chart. In modern mode it does not hide the chart's values if there is room to avoid it (see #21).
+- [x] The title screen leaves `main.ts` and gets a classic and a modern version, both listing V and help.
+- [x] End screen: outcome and rank centred. Pause: PAUSED centred over a slightly dimmed view.
+- [x] Help: same content from `helpGroups`, semi-transparent, the middle of the view clear in play, readable over red alert, shields and the chart. In modern mode it does not hide the chart's values if there is room to avoid it (see #21).
 
 ### Task 7: Leftovers
 
-- [ ] The stray streak in long warps. Closes #23.
-- [ ] A test that fails when the flash limit for the title and status bar colours in `CompositeRenderer.ts` (`panelColor`) is bypassed, and one for the gamepad flag in `main.ts`. With the help change, closes #21 if nothing of it is left.
-- [ ] README and its controls and screenshots text match the game.
+- [x] The stray streak in long warps. Closes #23.
+- [x] A test that fails when the flash limit for the title and status bar colours in `CompositeRenderer.ts` (`panelColor`) is bypassed, and one for the gamepad flag in `main.ts`. With the help change, closes #21 if nothing of it is left.
+- [x] README and its controls and screenshots text match the game.
 
 ## Finishing
 
