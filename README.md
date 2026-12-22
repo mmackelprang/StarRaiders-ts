@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (582 tests)
+npm test              # single run (669 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -101,7 +101,7 @@ Press **G** to view the strategic map. The chart is a 16x8 grid of sectors. Each
 - **1-4 Zylon ships** (numbered)
 - **A starbase** (special icon) — dock here for repairs and refueling
 
-Use the joystick (arrow keys) to move the hyperwarp destination marker, then press **H** to engage hyperwarp. The further you warp, the more energy it costs.
+Two dots flicker on the chart: your ship and the hyperwarp destination. Move the destination with the joystick (arrow keys), then press **H** to engage hyperwarp. Below the grid the chart shows the energy that this warp costs, the Zylon ships in the chosen sector, the star date, and a letter for each subsystem (photon torpedoes, engines, shields, computer, long-range scan, radio), which changes color when it is damaged and again when it is destroyed.
 
 Zylons will gradually advance toward your starbases. When they occupy the sectors to the north, east, south and west of one, the title line warns STARBASE SURROUNDED. Destroy one of the four units before they move again, or the starbase is lost.
 
@@ -109,7 +109,9 @@ Zylons will gradually advance toward your starbases. When they occupy the sector
 
 When you enter a sector with Zylons, the title line shows RED ALERT and the background flashes. You'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
 
-Turn on the **attack computer** (C) to see a targeting display with range and bearing information. The **tracking computer** (T) will automatically keep tracked targets in view.
+Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** of the attack computer (C). The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too.
+
+The control panel shows the tracked target after T, and below that its bearings and range. Hold Right while the first bearing (theta) is positive and Down, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means that the target is behind you. Press **M** to track the other ship. The **Long-Range Scan** (L) shows your surroundings from above: whatever is ahead of you is above your ship.
 
 Zylons fire back. While your shields are up (S), space is tinted. A torpedo hit then flashes your screen once and may damage a subsystem, which the title line reports. If shields are down, a direct hit destroys your ship.
 
@@ -133,9 +135,9 @@ Enemy hits can damage or destroy any of six subsystems:
 | Photon Torpedoes | Can't fire (or single barrel only) |
 | Engines | Speed drops at random. When destroyed: also at most speed 5 |
 | Shields | When damaged: fail for short moments. When destroyed: no protection, even if switched on — next hit is fatal |
-| Attack Computer | Forced off, no targeting display |
-| Long-Range Scan | LRS view blank |
-| Sub-Space Radio | When destroyed: no starbase warnings, and no extra time to save one |
+| Attack Computer | When damaged: bearings and range freeze. When destroyed: no crosshairs, no targeting display |
+| Long-Range Scan | When damaged: also shows false echoes. When destroyed: shows nothing but your ship |
+| Sub-Space Radio | The Galactic Chart is no longer updated. When destroyed: also no target count, no starbase warnings, and no extra time to save one |
 
 Dock at a starbase to repair everything.
 
@@ -148,7 +150,7 @@ From the Galactic Chart, move the arrival marker with the joystick and press **H
 3. **Hyperspace** — energy is consumed based on distance
 4. **Deceleration** — you arrive at the destination sector
 
-On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Press any speed key (**0-9**) during warp to abort (costs 100 energy). You cannot fire during warp.
+On higher difficulty levels, the target marker veers off course — you must steer to compensate or you may arrive in the wrong sector. Stay in the Front view there: with another view open when you enter hyperspace, you arrive somewhere else. Press any speed key (**0-9**) during warp to abort (costs 100 energy). You cannot fire during warp.
 
 ### Scoring and Rank
 
