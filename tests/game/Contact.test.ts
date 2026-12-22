@@ -156,7 +156,7 @@ describe('the sparkle of torpedoes (asm lines 3285, 3302 and 3319)', () => {
   it('counts what touched in the picture of the last step, at the distance of now', () => {
     put(0, ShapeType.ZylonFighter, 80, 48, 2);
     putTorpedo(80, 48, 2);
-    while (state.contact[0] < 0) notePicture(state);
+    for (let n = 0; n < 40 && state.contact[0] < 0; n++) notePicture(state);
     state.pixelColumn[3] = 120; // They have moved apart since then
     state.obj.zHi[0] = state.obj.zHi[3] = 0x10;
     expect(checkCollisions(state)).toBe(0);
@@ -173,7 +173,7 @@ describe('the sparkle of torpedoes (asm lines 3285, 3302 and 3319)', () => {
   it('is taken by every game step, and forgets a target that is gone', () => {
     put(0, ShapeType.ZylonFighter, 80, 48, 2);
     putTorpedo(80, 48, 2);
-    while (state.contact[0] < 0) notePicture(state);
+    for (let n = 0; n < 40 && state.contact[0] < 0; n++) notePicture(state);
     removeTarget(state, 0);
     new GameLoop(state).tick();
     expect(state.contact).toEqual([-1, -1]);

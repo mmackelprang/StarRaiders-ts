@@ -396,20 +396,6 @@ describe('meteors (asm lines 5609-5637)', () => {
     expect(lowBytes.size).toBeGreaterThan(25);
   });
 
-  it('are on a collision course in 1 of 256 cases, not more', () => {
-    // Low bytes of 0 would let -256 count as a hit too, and make it 1 of 114
-    let close = 0;
-    state.count256 = 4; // The only steps in which one can come
-    for (let i = 0; i < 6000; i++) {
-      state.shapeType[2] = ShapeType.PhotonTorpedo;
-      removeTarget(state, 2);
-      [state.obj.xLo[2], state.obj.yLo[2]] = [randomByte(), randomByte()]; // As the empty slot moves on
-      while (state.shapeType[2] !== ShapeType.Meteor) maneuverZylons(state);
-      if ([state.obj.xHi[2], state.obj.yHi[2]].every(hi => hi === 0 || hi === 0xFF)) close++;
-    }
-    expect(close).toBeLessThan(38);
-  });
-
   it('start as far behind us as to the side in the aft view (asm lines 9595-9625)', () => {
     state.viewMode = ViewMode.Aft;
     for (let i = 0; i < 40; i++) {

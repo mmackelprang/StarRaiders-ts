@@ -108,6 +108,20 @@ describe('Pacer', () => {
     expect(log).toBe('sbbbbbsb');
   });
 
+  it('does not run a step that falls due in the frame of the pause', () => {
+    work = FRAME * 1.4;
+    pacer.runFrame();
+    isRunning = false;
+    pacer.runUntil(1);
+    pacer.runFrame();
+    expect(log).toBe('sbb');
+    isRunning = true;
+    pacer.runUntil(0.3);
+    expect(log).toBe('sbb');
+    pacer.runUntil(0.5);
+    expect(log).toBe('sbbs');
+  });
+
   it('advances by one step with the frames before it, or by one frame while the game stands still', () => {
     work = FRAME * 2.5;
     pacer.advance();

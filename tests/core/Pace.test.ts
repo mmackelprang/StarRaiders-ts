@@ -44,6 +44,19 @@ describe('work of a game step, measured on the ROM in frames of 1/60 second', ()
     expect(Math.abs(frames() - expected)).toBeLessThan(0.08);
   });
 
+  it.each([
+    ['scan', ViewMode.LongRangeScan, 0, false, 0.50, 1.34], ['scan', ViewMode.LongRangeScan, 1, false, 0.71, 1.94],
+    ['scan', ViewMode.LongRangeScan, 2, false, 0.91, 2.53], ['chart', ViewMode.GalacticChart, 0, false, 0.54, 1.25],
+    ['chart during a warp', ViewMode.GalacticChart, 0, true, 0.26, 0.91],
+  ])('%s, steering on %3$i axes: %5$f frames, and %6$f with fragments', (_, view, axes, isWarp, quiet, full) => {
+    state.viewMode = view;
+    state.warpState = isWarp ? 0x7F : 0;
+    steer(axes);
+    expect(Math.abs(frames() - quiet)).toBeLessThan(0.05);
+    addFragments();
+    expect(Math.abs(frames() - full)).toBeLessThan(0.05);
+  });
+
   it('steering is free on the chart, where nothing turns', () => {
     state.viewMode = ViewMode.GalacticChart;
     const still = frames();

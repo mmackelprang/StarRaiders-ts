@@ -356,7 +356,7 @@ describe('the pace of the game', () => {
     const pressed: Key[] = [];
     let [steps, explosions] = [0, 0];
     let last = state.count256;
-    while (pressed.length < keys.length) {
+    for (let n = 0; n < 12 * hertz && pressed.length < keys.length; n++) {
       frames(1, hertz);
       steps += (state.count256 - last) & 0xFF;
       last = state.count256;
@@ -386,6 +386,35 @@ describe('the pace of the game', () => {
       const { pressed: _, explosions: __, ...there } = await fight(mode === 'classic' ? 'modern' : 'classic', 60, pressed);
       expect(here).toEqual(there);
     });
+
+  it('starts every mission anew, and the press that starts it does not fire', async () => {
+    const { GameState } = await import('../src/core/GameState');
+    const reset = vi.spyOn(GameState.prototype, 'reset');
+    const key = (type: string, code: string) => win.dispatchEvent(Object.assign(new Event(type), { code, key: '', repeat: false }));
+    const begin = () => {
+      key('keydown', 'Space');
+      frames(1);
+      const state = reset.mock.contexts[0] as InstanceType<typeof GameState>;
+      const steps = Array.from({ length: 12 }, () => { frames(1); return state.count256; });
+      expect(state.torpedoLife).toEqual([0, 0]);
+      expect(state.drainShields).toBe(0);
+      key('keyup', 'Space');
+      frames(1);
+      return steps;
+    };
+    const first = begin();
+    key('keydown', 'KeyC'); // A long step, with more keys waiting for its end
+    frames(2);
+    key('keydown', 'KeyS');
+    key('keydown', 'Space');
+    frames(1);
+    key('keyup', 'Space');
+    press('Escape');
+    frames(70);
+    press('Space');
+    expect(begin()).toEqual(first);
+    reset.mockRestore();
+  });
 
   it('moves the picture in every frame of a long step in modern graphics', async () => {
     saved.set(GRAPHICS_KEY, 'modern');

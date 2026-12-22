@@ -106,7 +106,7 @@ describe('pause and abort', () => {
 
   it('keys and shots from before the pause still count, those during it do not', () => {
     frame({ commands: [GameCommand.Shields, GameCommand.Pause], trigger: false });
-    frame({ commands: [GameCommand.Speed0], trigger: true, joystickX: 1 });
+    frame({ commands: [GameCommand.Shields], trigger: true, joystickX: 1 });
     frame({ commands: [GameCommand.Speed0, GameCommand.Pause, GameCommand.Speed9], trigger: true });
     expect(step()).toBe(false);
     expect(state.drainShields).toBe(8);
