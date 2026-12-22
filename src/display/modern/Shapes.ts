@@ -94,6 +94,16 @@ export const OUTLINES: Partial<Record<ShapeType, Outline>> = {
   [ShapeType.Meteor]: METEOR,
 };
 
+/** A Zylon ship on the Galactic Chart: the fighter, simple and bold enough to be recognised when it is tiny */
+export const CHART_ZYLON: Outline = mirrored(8, [
+  [0, -2.6], [1.6, -2.6, 2.3, -1.6], [2.3, -6], [4, -6], [4, 6], [2.3, 6], [2.3, 1.6], [1.6, 2.6, 0, 2.6],
+]);
+
+/** Our ship from above, in the Long-Range Scan */
+export const SCAN_SHIP: Outline = mirrored(5, [
+  [0, -5], [0.45, -4.4, 0.6, -1.6], [2.4, 2.4], [2.4, 4.6], [0.7, 3.2], [0, 3.9],
+]);
+
 /** The four corners of the warp marker, each a line through 3 points */
 export const WARP_MARKER: [number, number][][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
   .map(([x, y]) => [[x, 6 * y], [x, 1.5 * y], [3.5 * x, 1.5 * y]]);
