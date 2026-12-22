@@ -1,14 +1,13 @@
 /**
- * Which space object the instruments follow, and where it is.
+ * Which space object the instruments follow, where it is, and the view that shows it.
  *
- * Asm reference: lines 3855-3885, 4750, 6168 and 9790-9823.
- *
- * The T key only changes the letter in front of the target number: switching the view to
- * follow the target (asm lines 3887-3900) is left out on purpose.
+ * Asm reference: lines 3855-3900, 4750, 6168 and 9790-9823.
  */
 
+import { POS_SIGN_POS } from '../constants';
 import { GameState } from '../core/GameState';
-import { SubSystem } from '../types';
+import { GameCommand, SubSystem, ViewMode } from '../types';
+import { isComputerWorking } from './AttackComputer';
 import { isEmptyTarget } from './Combat';
 
 const STARBASE = 2;
@@ -18,7 +17,7 @@ const WARP_MARKER = 3;
 export function updateTracking(state: GameState): void {
   if (state.warpState === 0x7F) state.plTracked = WARP_MARKER;
   else if (state.isStarbaseSector) state.plTracked = STARBASE;
-  else if (state.drainAttComp !== 0 && state.subsystemDamage[SubSystem.Computer] < 2) trackZylon(state);
+  else if (isComputerWorking(state)) trackZylon(state);
 
   // A damaged computer freezes the bearings (BMI at asm lines 9793, 9803 and 9813)
   const i = state.plTracked;
@@ -36,6 +35,22 @@ function trackZylon(state: GameState): void {
   }
   if (isTargetAlive(state, i)) state.plTracked = i;
   else if (isTargetAlive(state, i ^ 1)) state.plTracked = i ^ 1;
+}
+
+/**
+ * The tracking computer (T) presses F or A when the open one of these views does not show the
+ * target (asm lines 3887-3900). Like all of phase 23 this needs a working attack computer.
+ *
+ * Differs from the ROM in one detail: there a destroyed ship flies on unseen, and once it has passed
+ * us the view turns aft to nothing. Here it has no position (see Homing.ts), so the view stays.
+ */
+export function viewKeyForTarget(state: GameState): GameCommand | null {
+  const i = state.plTracked;
+  if (!state.isTrackCompOn || !isComputerWorking(state) || !isTargetAlive(state, i)) return null;
+  const isAhead = state.obj.zSign[i] === POS_SIGN_POS;
+  if (state.viewMode === ViewMode.Front && !isAhead) return GameCommand.AftView;
+  if (state.viewMode === ViewMode.Aft && isAhead) return GameCommand.FrontView;
+  return null;
 }
 
 /** Manual target selector, the M key (asm lines 7324-7327) */

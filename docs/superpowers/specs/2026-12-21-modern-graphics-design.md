@@ -25,11 +25,17 @@ A separate project covers "real" 3D. This one stays close to the original.
 
 - 3D models, lighting, ship rotation, new gameplay, new sounds, touch controls.
 - Game rules or timing that depart from the ROM. Classic mode keeps its pixels.
-- Automatic view switching by the tracking computer.
 
 Zylon attack logic and meteors were on this list too. The owner included them on 2026-12-21 (issue #25):
 `src/game/Maneuver.ts` follows MANEUVER (asm 5524-5849), checked against the ROM's own code. Meteors came
 with it because the same routine creates them, in the object of the Zylon torpedo.
+
+Automatic view switching by the tracking computer (T) was on the list as well. The owner included it on 2026-12-22,
+because Zylons now attack from behind. `viewKeyForTarget` in `src/game/Tracking.ts` follows asm 3887-3900: it presses F or A
+when the open one of these views does not show the target, in every game step, and only with a working attack
+computer. Two details differ from the ROM. There a destroyed ship flies on unseen, and once it has passed us the view turns aft to
+nothing; here it has no position, so the view stays. And the port names the new view in the title line, which the ROM
+never does, unless that would take away another message.
 
 What would make this a failure even if it works: it feels like a different game, or the two modes
 disagree about where something is or whether a shot hit.

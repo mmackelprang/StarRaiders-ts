@@ -71,7 +71,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
 
   { codes: ['KeyS'], command: GameCommand.Shields, keyLabel: 'S', action: 'SHIELDS', group: 'SYSTEMS' },
   { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'COMPUTER', longAction: 'ATTACK COMPUTER', group: 'SYSTEMS' },
-  { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING', longAction: 'TRACKING COMPUTER', group: 'SYSTEMS' },
+  { codes: ['KeyT'], command: GameCommand.Tracking, keyLabel: 'T', action: 'TRACKING', longAction: 'VIEW TRACKS TARGET', group: 'SYSTEMS' },
   { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'WARP', longAction: 'HYPERWARP', group: 'SYSTEMS' },
   { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'TARGET', longAction: 'NEXT TARGET', group: 'SYSTEMS' },
 

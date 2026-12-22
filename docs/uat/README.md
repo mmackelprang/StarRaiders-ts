@@ -68,7 +68,7 @@ starbase. x is right, y is up, z is ahead, in KM.
 ## 3. What correct play looks like
 
 **Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
-energy E, the tracked target T, and below that its bearings and range (asm 9790-9823). M tracks the other ship; T puts a C before the target number. Speed keys 0 to 9 give 0, 1, 2, 4,
+energy E, the tracked target T, and below that its bearings and range (asm 9790-9823). M tracks the other ship; T puts a C before the target number, and lets the view follow the target. Speed keys 0 to 9 give 0, 1, 2, 4,
 8, 16, 32, 64, 96 and 112 (asm 10497), one step a frame. Destroyed engines stop at key 5; damaged ones
 do not have this limit (asm 7202-7206), but any damage makes the speed jump about below the chosen
 one (asm 9784-9789). Faster flight, shields and the attack
@@ -108,6 +108,12 @@ target, and if the trigger is still held one frame later the other barrel fires 
 past its target, as in the original: both rise by the position of the left one. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get close (asm 7009).
 
 **Aft view (A).** Stars shrink towards the centre. Torpedoes fly backwards.
+
+**Tracking computer (T).** With C on too, the view switches between front and aft by itself, one frame after the target
+has passed us (asm 3887-3900), and names itself unless another message is showing. F or A by hand then lasts one frame if the target is
+on the other side. The scan and the chart stay open. Nothing switches without a target, or with the computer destroyed.
+During a warp the target is the marker, so the front view opens. A starbase left behind turns the view aft in hyperspace.
+A target exactly beside us can make the view go back and forth while we turn, as in the original.
 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
 upper half. Ships, torpedoes and the starbase are dots that flicker in all colours; in modern

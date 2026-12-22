@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (899 tests)
+npm test              # single run (922 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -75,7 +75,7 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 |-----|--------|
 | S | Toggle shields (on/off) |
 | C | Toggle attack computer (targeting display) |
-| T | Toggle tracking computer: the letter before the target number becomes C. It does not switch views as in the original |
+| T | Toggle tracking computer: the view switches between front and aft by itself to follow the target, while the attack computer (C) is on too. The letter before the target number becomes C |
 | M | Track the other Zylon ship |
 | H | Engage hyperwarp (from Galactic Chart) |
 
@@ -122,6 +122,8 @@ Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** 
 The control panel shows the tracked target after T, and below that its bearings and range. Hold Right while the first bearing (theta) is positive and Down, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means that the target is behind you. Press **M** to track the other ship. The **Long-Range Scan** (L) shows your surroundings from above: whatever is ahead of you is above your ship.
 
 New ships appear far ahead and come to you. They fly past, turn around and attack again, and turning away does not shake them off: they follow your turns. While a ship is near and about level with you, it shoots again soon after its last torpedo is gone. Its torpedoes home in on you, the more so the higher the level. On all levels but Novice ships also shoot from behind you, and Warriors and Commanders meet some that prefer to stay there, so watch for the minus sign before the range and use the Aft view (A). A Zylon torpedo can be shot down.
+
+With the attack computer (C) and the **tracking computer** (T) both on, you need not watch for that sign: the view turns aft by itself when the tracked target passes you, and back to the front when the target is ahead again. The ship that fires becomes the target. As in the original, F and A then have no lasting effect while the target is on the other side; turn T off to look around freely. The scan and the chart stay open. During a warp the Front view opens, so that you can steer. Leaving a starbase that way ends in the Aft view, because the starbase is behind you.
 
 **Meteors** drift slowly through every sector without a starbase. They are worth nothing, but hit like a torpedo.
 
