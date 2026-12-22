@@ -403,9 +403,9 @@ describe('help panel', () => {
       return false;
     }
 
-    /** Steer the target one step at a time. Returns every move of a block: its key, and when */
+    /** Steer the target one step at a time. Returns every move of a key in the grid, and when */
     function steer(state: GameState, help: ChartHelp, steps: [number, number][]) {
-      const placesOf = () => new Map(help.layout(state, false).filter(t => t.line >= 16 && t.line < 144 && 'HLP ESC'.includes(t.text))
+      const placesOf = () => new Map(help.layout(state, false).filter(t => t.line >= 16 && t.line < 144)
         .map(t => [t.text, t]));
       const moves: { key: string; step: number; hadSafePlace: boolean }[] = [];
       let before = placesOf();
@@ -414,7 +414,12 @@ describe('help panel', () => {
         state.warpArrivalRow = (state.warpArrivalRow + y) & 0x7F;
         const after = placesOf();
         const [dotColumn, dotRow] = [(state.warpArrivalColumn >> 3) + 2, state.warpArrivalRow];
+        for (const { text, column, line } of after.values()) {
+          const isHidden = (line - 16) >> 4 === dotRow >> 4 || (dotColumn >= column && dotColumn < column + text.length);
+          if (isHidden) expect.fail(`${text} covers the row or column of ${dotColumn},${dotRow}`);
+        }
         for (const [key, was] of before) {
+          if (!['H', 'L', 'P', 'ESC'].includes(key)) continue; // What they do moves with them
           const now = after.get(key)!;
           if (now.column === was.column && now.line === was.line) continue;
           moves.push({ key, step, hadSafePlace: hasSafePlace(state, after, key) });

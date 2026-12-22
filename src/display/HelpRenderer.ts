@@ -172,47 +172,56 @@ type MarkerPlace = ReturnType<typeof markerPlaces>[number];
 const isNeeded = (markers: readonly MarkerPlace[], row: number, column: number, width: number) =>
   markers.some(m => m.row === row || m.top === row || (m.column >= column && m.column < column + width));
 
-/** The best place in the grid, or null if the markers leave none */
-function placeInGrid(state: ChartState, width: number, taken: readonly GridBlock[]): { row: number; column: number } | null {
-  const markers = markerPlaces(state);
+/** Distance on a chart whose edges join: a marker that leaves on one side comes back on the other */
+function aroundChart(a: number, b: number, size: number): number {
+  const distance = Math.abs(a - b);
+  return Math.min(distance, size - distance);
+}
+
+/** Bits for columns */
+const span = (column: number, width: number) => ((1 << width) - 1) << column;
+
+/**
+ * The best place in the grid, or null if the markers leave none. Plain loops and one bit per column:
+ * it tries some hundred places, and may run in the middle of play.
+ */
+function placeInGrid({ chartMap }: ChartState, markers: readonly MarkerPlace[], width: number, taken: readonly GridBlock[]): { row: number; column: number } | null {
+  const [ship, target] = markers;
+  const costs = new Array<number>(COLUMNS).fill(0); // Of covering each column in one row
   let best: { row: number; column: number } | null = null;
   let least = Infinity;
   for (let row = 0; row < GC_ROWS; row++) {
+    if (isNeeded(markers, row, 0, 0)) continue;
+    let blocked = span(ship.column, 1) | span(target.column, 1);
+    let rowCost = aroundChart(row, target.row, GC_ROWS) <= 1 ? COST.inTheWay : 0;
+    let isApart = false;
+    for (const t of taken) {
+      if (t.row !== row) isApart = true;
+      else blocked |= span(t.column, t.width + 1) | span(Math.max(0, t.column - 1), 1); // With a gap on both sides
+    }
+    if (isApart) rowCost += COST.apart;
+    for (let column = GRID_COLUMN; column < GRID_COLUMN + GC_COLUMNS; column++) {
+      const content = chartMap[row * GC_COLUMNS + column - GRID_COLUMN];
+      costs[column] = COST.sector + (content >= STARBASE ? COST.starbase : content > 0 ? COST.zylons : 0);
+      const isNear = (m: MarkerPlace) => Math.abs(m.column - column) <= 1 && Math.abs(m.row - row) <= 1;
+      if (isNear(ship) || isNear(target)) costs[column] += COST.nextToMarker;
+    }
     for (let column = 0; column + width <= COLUMNS; column++) {
-      if (isNeeded(markers, row, column, width)) continue;
-      if (taken.some(t => t.row === row && column <= t.column + t.width && t.column <= column + width)) continue;
-      const cost = costOf(state, markers, row, column, width) + (taken.some(t => t.row !== row) ? COST.apart : 0);
-      if (cost < least) [best, least] = [{ row, column }, cost];
+      if (blocked & span(column, width)) continue;
+      let cost = rowCost;
+      let apart: number = GC_COLUMNS;
+      for (let c = column; c < column + width; c++) {
+        cost += costs[c];
+        if (costs[c] > 0) apart = Math.min(apart, aroundChart(c, target.column, GC_COLUMNS));
+      }
+      if (apart <= 2) cost += apart === 1 ? COST.inTheWay : COST.inTheWay / 2;
+      if (cost < least) {
+        least = cost;
+        best = { row, column };
+      }
     }
   }
   return best;
-}
-
-/** Distance on a chart whose edges join: a marker that leaves on one side comes back on the other */
-const aroundChart = (a: number, b: number, size: number) => Math.min((a - b + 2 * size) % size, (b - a + 2 * size) % size);
-
-function columnsApart(column: number, width: number, marker: number): number {
-  let least = GC_COLUMNS;
-  for (let c = Math.max(column, GRID_COLUMN); c < Math.min(column + width, GRID_COLUMN + GC_COLUMNS); c++) {
-    least = Math.min(least, aroundChart(c, marker, GC_COLUMNS));
-  }
-  return least;
-}
-
-function costOf({ chartMap }: ChartState, markers: readonly MarkerPlace[], row: number, column: number, width: number): number {
-  let cost = 0;
-  const [, target] = markers;
-  if (aroundChart(row, target.row, GC_ROWS) <= 1) cost += COST.inTheWay;
-  const apart = columnsApart(column, width, target.column);
-  if (apart <= 2) cost += apart === 1 ? COST.inTheWay : COST.inTheWay / 2;
-  for (let c = Math.max(column, GRID_COLUMN); c < Math.min(column + width, GRID_COLUMN + GC_COLUMNS); c++) {
-    const content = chartMap[row * GC_COLUMNS + c - GRID_COLUMN];
-    cost += COST.sector;
-    if (content >= STARBASE) cost += COST.starbase;
-    else if (content > 0) cost += COST.zylons;
-    if (markers.some(m => Math.abs(m.column - c) <= 1 && Math.abs(m.row - row) <= 1)) cost += COST.nextToMarker;
-  }
-  return cost;
 }
 
 const byAction = (lines: readonly HelpLine[], actions: readonly string[]) =>
@@ -298,7 +307,7 @@ export class ChartHelp {
     const width = Math.max(...byAction(CHART_TEXTS[0].lines, actions).map(({ keyLabel, action }) => (isNarrow
       ? Math.max(keyLabel.length, action.length)
       : keyLabel.length + 1 + action.length)));
-    const place = placeInGrid(state, width, this.blocks);
+    const place = placeInGrid(state, markerPlaces(state), width, this.blocks);
     if (place) this.blocks.push({ ...place, width, actions, isNarrow });
     else if (!isNarrow) for (const action of actions) this.place(state, [action], true);
   }
