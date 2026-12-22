@@ -1,4 +1,4 @@
-import { isAbout } from '../lib/play.mjs';
+import { isAbout, keepCalm } from '../lib/play.mjs';
 
 export const name = 'systems';
 export const stage = 1;
@@ -15,6 +15,7 @@ const FRAMES = 1024;
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(40);
 
   for (const { key, what, field, on, off, drain } of SYSTEMS) {

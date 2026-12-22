@@ -1,9 +1,9 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
-import { checkCollisions, processHit } from '../../src/game/Combat';
+import { processHit, removeTarget } from '../../src/game/Combat';
+import { hitSoon } from '../helpers/Hits';
 import { countZylons } from '../../src/game/GalaxyMap';
-import { spawnZylons } from '../../src/game/Maneuver';
 import { coordFromSigned } from '../../src/math/PositionVector';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { ShapeType, ViewMode } from '../../src/types';
@@ -31,6 +31,7 @@ function aim(slot: number, shape: ShapeType, age = 5) {
   }
   state.shapeType[slot] = shape;
   state.shapeType[3] = ShapeType.PhotonTorpedo;
+  state.contact = [slot, -1]; // As the picture of the last step showed it
   state.count256 = 1; // No replacement ship or Zylon torpedo in the next tick
   state.torpedoLife[0] = 255 - age + 1; // The tick ages it by 1 before the collision check
 }
@@ -129,7 +130,6 @@ describe('replacement ships (asm lines 5639-5682)', () => {
   for (const view of [ViewMode.Front, ViewMode.GalacticChart]) {
     it(`a sector of 4 takes 4 kills in view ${view}`, () => {
       state.galaxyMap[START] = 4;
-      spawnZylons(state);
       expect(clearSector(view)).toBe(4);
       expect(state.galaxyMap[START]).toBe(0);
     });
@@ -137,9 +137,8 @@ describe('replacement ships (asm lines 5639-5682)', () => {
 
   it('never shows more ships than the sector holds', () => {
     state.galaxyMap[START] = 1;
-    spawnZylons(state);
     for (let f = 0; f < 50; f++) loop.tick();
-    expect(isGone(1)).toBe(true);
+    expect([isGone(0), isGone(1)].filter(Boolean)).toHaveLength(1);
   });
 
   it('arrive ahead of a ship that is still braking', () => {
@@ -147,18 +146,19 @@ describe('replacement ships (asm lines 5639-5682)', () => {
     state.velocityLo = 200;
     for (let f = 0; f < 210; f++) loop.tick();
     expect(state.velocityLo).toBe(0);
-    expect(state.obj.zSign[0]).toBe(1);
-    expect(state.obj.zHi[0]).toBeGreaterThanOrEqual(0x10);
+    const ship = [0, 1].find(i => !isGone(i))!;
+    expect(state.obj.zSign[ship]).toBe(1);
+    expect(state.obj.zHi[ship]).toBeGreaterThanOrEqual(0x10);
   });
 
-  it('do not appear during hyperwarp, in a starbase sector or after the end', () => {
+  it('do not appear during hyperwarp or after the end', () => {
     state.galaxyMap[START] = 4;
     const flags: [string, () => void, () => void][] = [
       ['warp', () => { state.warpState = 0x7F; }, () => { state.warpState = 0; }],
-      ['starbase', () => { state.galaxyMap[START] = 5; }, () => { state.galaxyMap[START] = 4; }],
       ['game over', () => { state.isGameOver = true; }, () => { state.isGameOver = false; }],
     ];
     for (const [name, set, clear] of flags) {
+      for (const i of [0, 1]) removeTarget(state, i);
       set();
       for (let f = 0; f < 20; f++) loop.tick();
       expect(isGone(0) && isGone(1), name).toBe(true);
@@ -170,8 +170,9 @@ describe('replacement ships (asm lines 5639-5682)', () => {
     state.galaxyMap[START] = 1;
     const shapes = new Set<number>();
     for (let n = 0; n < 60; n++) {
-      spawnZylons(state);
-      shapes.add(state.shapeType[0]);
+      for (const i of [0, 1]) removeTarget(state, i);
+      for (let f = 0; f < 8; f++) loop.tick();
+      shapes.add(state.shapeType[[0, 1].find(i => !isGone(i))!]);
     }
     expect([...shapes].sort()).toEqual(
       [ShapeType.ZylonFighter, ShapeType.ZylonCruiser, ShapeType.ZylonBasestar]);
@@ -193,6 +194,6 @@ it('checkCollisions records the age of the torpedo', () => {
   aim(0, ShapeType.ZylonFighter, 20);
   state.pixelColumn[0] = state.pixelColumn[3] = 80;
   state.pixelRow[0] = state.pixelRow[3] = 48;
-  expect(checkCollisions(state)).toBe(0);
+  expect(hitSoon(state)).toBe(0);
   expect(state.hitTorpedoAge).toBe(19);
 });

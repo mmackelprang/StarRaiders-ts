@@ -221,7 +221,7 @@ describe('background of the space view', () => {
       if (f % 300 === 0) state.redAlertLife = 255;
       state.hitBadness = f % 40 < 17 ? HitBadness.ShieldsHit : HitBadness.NoHit;
       state.shieldsColor = f % 8 < 4 ? 0xA0 : 0; // Damaged shields at their worst
-      state.count256 = f & 0xFF;
+      state.frame = f;
       if (state.redAlertLife > 0) state.redAlertLife--;
       shown.push(limiter.apply(signalColors(state).background, state));
     }
@@ -235,8 +235,8 @@ describe('background of the space view', () => {
 
   it('follows a change of view at once, but not when the views change quickly', () => {
     const limiter = new FlashLimiter();
-    const shownAt = (loop: number, view: ViewMode) => {
-      state.count256 = loop;
+    const shownAt = (frame: number, view: ViewMode) => {
+      state.frame = frame;
       state.viewMode = view;
       return limiter.apply(background(), state);
     };
@@ -250,7 +250,7 @@ describe('background of the space view', () => {
   it('still changes to the color of the view when the game is paused just after a change of view', () => {
     const limiter = new FlashLimiter();
     const drawn = (count: number) => Array.from({ length: count }, () => {
-      if (!state.isPaused) state.count256 = (state.count256 + 1) & 0xFF;
+      state.frame++;
       return limiter.apply(background(), state);
     });
     state.viewMode = ViewMode.LongRangeScan;
@@ -272,7 +272,7 @@ describe('background of the space view', () => {
     let last = '';
     const changes: number[] = [];
     for (let f = 0; f < 600; f++) {
-      state.count256 = f & 0xFF;
+      state.frame = f;
       state.shieldsColor = f % 4 < 2 ? 0xA0 : 0;
       state.viewMode = f % 3 === 0 ? ViewMode.LongRangeScan : f % 3 === 1 ? ViewMode.Front : ViewMode.Aft;
       renderer.render(state);

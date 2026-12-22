@@ -1,5 +1,5 @@
 import { around } from '../driver.mjs';
-import { inSights, placeZylon, shootDown } from '../lib/play.mjs';
+import { inSights, keepCalm, placeZylon, shootDown } from '../lib/play.mjs';
 
 export const name = 'kill-zylon';
 export const stage = 1;
@@ -12,6 +12,8 @@ const AFTERMATH = [
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await game.step(1);
+  await keepCalm(game, { kind: 'torpedo' });
   await game.step(1);
   const empty = await game.picture(); // Nothing moves while the ship is at rest
   await placeZylon(game, inSights(await game.state()));
@@ -37,9 +39,10 @@ export async function run(game) {
   }
 
   // COLLISION, asm 7022-7025: shooting down a torpedo only explodes it
+  await keepCalm(game);
   await game.step(260);
   const quiet = await game.state();
-  await game.set({ count256: 1, objects: { 2: { kind: 'torpedo', ...inSights(quiet), vx: 0, vy: 0, vz: 0 } } });
+  await game.set({ zylonTorpedoLife: 60, objects: { 2: { kind: 'torpedo', ...inSights(quiet), vx: 0, vy: 0, vz: 0 } } });
   const shot = await shootDown(game);
   const label = 'shooting down a Zylon torpedo is not a kill';
   if (shot) {

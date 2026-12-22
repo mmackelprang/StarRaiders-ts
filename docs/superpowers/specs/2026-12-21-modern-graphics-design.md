@@ -25,8 +25,17 @@ A separate project covers "real" 3D. This one stays close to the original.
 
 - 3D models, lighting, ship rotation, new gameplay, new sounds, touch controls.
 - Game rules or timing that depart from the ROM. Classic mode keeps its pixels.
-- Zylon attack logic (ships you pass do not return) and meteors. Both are separate later work.
-- Automatic view switching by the tracking computer.
+
+Zylon attack logic and meteors were on this list too. The owner included them on 2026-12-21 (issue #25):
+`src/game/Maneuver.ts` follows MANEUVER (asm 5524-5849), checked against the ROM's own code. Meteors came
+with it because the same routine creates them, in the object of the Zylon torpedo.
+
+Automatic view switching by the tracking computer (T) was on the list as well. The owner included it on 2026-12-22,
+because Zylons now attack from behind. `viewKeyForTarget` in `src/game/Tracking.ts` follows asm 3887-3900: it presses F or A
+when the open one of these views does not show the target, in every game step, and only with a working attack
+computer. Two details differ from the ROM. There a destroyed ship, or one left behind by a
+warp (asm 4969-4976), flies on unseen, and once it has passed us the view turns aft to nothing; here it has no position, so the view stays. And the port names the new view in the title line, which the ROM
+never does, unless that would take away another message.
 
 What would make this a failure even if it works: it feels like a different game, or the two modes
 disagree about where something is or whether a shot hit.
@@ -93,6 +102,40 @@ computer has no lock-on.
 The ROM view is centred on row 50 and the port on row 48, so crosshair and attack computer rows from
 DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs.
 
+### Original pace (both modes)
+
+Decided by the owner on 2026-12-22, for both looks and without a switch. The ROM slows down when much is on the
+screen. At a steady 60 steps a second, fights ran 1.6 to 2.7 times too fast.
+
+- `src/core/Pace.ts` works out how long the ROM would take for a game step, in processor cycles. The numbers come from
+  about a million loops of the ROM in an emulator that counts cycles, including those the display takes away. Averages:
+
+  | Situation | Frames of 1/60 second per step |
+  |---|---|
+  | Front view, nothing special | 1.1 |
+  | Steering on one axis, on two axes | 1.3, 1.5 |
+  | Explosion ahead, without steering, on one axis, on two axes | 3.4, 4.0, 4.6 |
+  | Explosion behind us, front view | 1.8 |
+  | Galactic Chart, Long-Range Scan at rest | 1.0 |
+  | Once: a new view, or the keys S, C and T | about 3 more |
+
+- A step does not take a whole number of frames. The ROM's vertical blank only sets a flag (asm 3158-3162), so a loop of
+  1.3 frames is followed at once by the next one, in the middle of a frame. Only a loop shorter than a frame waits.
+  `src/core/Pacer.ts` does the same.
+- The length of a step follows only from the state of the game. The same seed and keys give the same game on
+  every display and in both looks.
+- 60 times a second, as in the ROM's vertical blank: sound. Also input, the flash limit, fades of colour and the wait on the
+  end screen. A key or a trigger press during a long step counts for the next one. Pause, Escape, help
+  and the graphics key act at once.
+- Classic graphics hold the picture during a long step, as the ROM did. Modern graphics keep moving.
+
+### Hits (both modes)
+
+The ROM draws each pixel of a photon torpedo only half of the time, at random (asm 3285, 3302, 3319), and its hit
+test sees that picture, which shows the positions of the loop before (asm 6954-7000). So a shot that only
+grazes a ship can miss. `notePicture` in `src/game/DrawnShapes.ts` does this once per game step for both looks. Classic graphics
+show the gaps, modern graphics draw the whole torpedo.
+
 ## Part 2: the modern renderer
 
 ### Structure
@@ -107,9 +150,10 @@ DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs
 
 ### Smooth motion
 
-- The game still advances 60 steps per second. The screen redraws on every display refresh.
-- Each redraw blends object positions between the last two game steps, then projects them with
-  decimals. It does not use the classic pixel positions.
+- The game advances at the pace of the original, up to 60 steps per second (see "Original pace"). The
+  screen redraws on every display refresh.
+- Each redraw blends object positions between the last two game steps, over the whole length of the
+  step, then projects them with decimals. It does not use the classic pixel positions.
 - An object that was just created, recycled or removed is not blended, so nothing streaks across the
   screen.
 - Size follows distance continuously. It matches the classic sprite size at each classic size step,

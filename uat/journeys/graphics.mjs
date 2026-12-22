@@ -1,5 +1,5 @@
 import { around, SPACE_VIEW } from '../driver.mjs';
-import { selectSector } from '../lib/play.mjs';
+import { endFight, placeZylon, selectSector } from '../lib/play.mjs';
 
 export const name = 'graphics';
 export const stage = 3;
@@ -42,12 +42,14 @@ export async function run(game) {
   await game.start(); // Classic again, by pressing V
   await game.press('0');
   await game.step(20);
+  await placeZylon(game, { x: 0, y: 40, z: 40_000 }); // Too far to be seen
+  await game.step(2);
   const empty = {};
   for (const look of ['modern', 'classic']) {
     await game.press('v');
     empty[look] = await game.picture();
   }
-  await game.set({ objects: { 0: { kind: 'zylon fighter', x: 0, y: 40, z: 400, vx: 0, vy: 0, vz: 0 } } });
+  await placeZylon(game, { x: 0, y: 40, z: 400 });
   await game.step(2);
   const before = await game.press('p');
   const ship = around(before.objects[0], 24);
@@ -67,7 +69,7 @@ export async function run(game) {
 
   await game.press('p');
   const { sector } = await game.state();
-  await game.set({ objects: { 0: { z: 0 } } });
+  await endFight(game);
   await expectNoLeftovers(game, 'chart', ['g']);
   await expectNoLeftovers(game, 'scan', ['l']);
   await expectNoLeftovers(game, 'aft view', ['a']);

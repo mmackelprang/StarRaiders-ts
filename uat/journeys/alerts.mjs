@@ -1,5 +1,5 @@
 import { SPACE_VIEW } from '../driver.mjs';
-import { besiege, faceAttacker, nextTurn, sectorAt, takeHits } from '../lib/play.mjs';
+import { besiege, endFight, faceAttacker, nextTurn, sectorAt, takeHits } from '../lib/play.mjs';
 
 export const name = 'alerts';
 export const stage = 2;
@@ -34,6 +34,7 @@ export async function run(game) {
   await faceAttacker(game);
   const hit = await game.until(s => s.exploding, 600);
   if (!hit) throw new Error('The Zylon did not hit');
+  await endFight(game);
   await game.step(12); // Modern graphics fade to the flash, which lasts 16 frames
   const flash = await background();
   await game.screenshot('hit');
@@ -49,8 +50,6 @@ export async function run(game) {
   if (state.over || !state.damage.some(d => d > 0)) {
     game.cannotCheck(report, 'sixteen hits did no damage');
   } else {
-    // The attacker must not add more
-    await game.set({ galaxyMap: { [state.sector]: 0 }, objects: { 0: { z: 0 }, 1: { z: 0 } } });
     const messages = new Set();
     for (let i = 0; i < 60; i++) messages.add((await game.step(5)).message);
     const system = state.damage.findIndex(d => d > 0);

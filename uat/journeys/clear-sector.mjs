@@ -26,10 +26,7 @@ export async function run(game) {
     const state = await game.state();
     const slot = state.objects.findIndex(isShip);
     // A fighter: a basestar only falls to a torpedo younger than 15 frames (asm 7009)
-    await game.set({
-      count256: 1,
-      objects: { [slot]: { kind: 'zylon fighter', ...inSights(state), vx: 0, vy: 0, vz: 0 } },
-    });
+    await placeZylon(game, inSights(state), { count: 5 - kill, slot });
     const hit = await shootDown(game);
     if (!hit) throw new Error(`The torpedo missed ship ${kill}`);
     game.expect(labels[1], hit.chart[hit.sector] === 4 - kill, hit.chart[hit.sector]);

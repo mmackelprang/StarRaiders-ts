@@ -1,5 +1,5 @@
 import { around } from '../driver.mjs';
-import { isAbout } from '../lib/play.mjs';
+import { isAbout, keepCalm } from '../lib/play.mjs';
 
 export const name = 'firing';
 export const stage = 1;
@@ -8,10 +8,12 @@ export const looks = 'both';
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(40);
 
   for (const [key, view, ahead] of [['f', 'front', 1], ['a', 'aft', -1]]) {
     await game.press(key);
+    await keepCalm(game, { z: 7900 * ahead });
     await game.step(260); // Earlier torpedoes are gone
     const before = await game.state();
     const empty = await game.picture();

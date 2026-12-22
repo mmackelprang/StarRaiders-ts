@@ -1,4 +1,4 @@
-import { isAbout, placeZylon, warpTo } from '../lib/play.mjs';
+import { endFight, isAbout, placeZylon, warpTo } from '../lib/play.mjs';
 
 export const name = 'homing';
 export const stage = 2;
@@ -11,8 +11,7 @@ const BOX = { left: 118, top: 154, width: 32, height: 38 };
 
 /** Wait until earlier torpedoes are gone and both barrels are loaded, with no Zylon around to shoot at us */
 async function clear(game) {
-  const { sector } = await game.state();
-  await game.set({ galaxyMap: { [sector]: 0 }, objects: { 0: { z: 0 }, 1: { z: 0 }, 2: { z: 0 } } });
+  await endFight(game);
   await game.step(260);
 }
 

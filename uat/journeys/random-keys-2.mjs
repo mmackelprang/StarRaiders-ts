@@ -2,6 +2,7 @@ import { playAtRandom } from '../lib/random-session.mjs';
 
 export const name = 'random-keys-2';
 export const stage = 1;
+export const meteors = true;
 export const slow = 1;
 /** To begin with: V is among the keys */
 export const graphics = 'modern';

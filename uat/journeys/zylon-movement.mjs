@@ -22,6 +22,7 @@ export async function run(game) {
     galaxyMap: Object.fromEntries(start.chart.map((_, sector) =>
       [sector, sector === STARBASE ? 5 : GROUPS.includes(sector) ? 2 : 0])),
   });
+  await game.press('s'); // A meteor could end the long wait
   await game.press('g');
   const arranged = await game.step(100);
   const hasMoved = s => JSON.stringify(s.chart) !== JSON.stringify(arranged.chart);

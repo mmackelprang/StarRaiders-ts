@@ -107,7 +107,7 @@ describe('drawing', () => {
       if (n % 90 < 40) loop.rotateField(n % 180 < 90 ? 1 : -1, n % 270 < 90 ? 1 : 0);
       loop.tick();
       motion.capture(state);
-      if (n % 5 === 0) renderers[pick(n)].render(state, (n * 0.37) % 1);
+      if (n % 5 === 0) renderers[pick(n)].render(state, (n * 0.37) % 1, n);
     }
     return { state, random: randomByte() };
   }

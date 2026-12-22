@@ -1,5 +1,5 @@
 import { around } from '../driver.mjs';
-import { placeZylon } from '../lib/play.mjs';
+import { hover, placeZylon } from '../lib/play.mjs';
 
 export const name = 'long-range-scan';
 export const stage = 2;
@@ -33,6 +33,7 @@ export async function run(game) {
   const echoes = [];
   await game.set({ subsystemDamage: { [SCAN]: 1 } });
   for (let i = 0; i < 20; i++) {
+    await game.set({ ...hover(0), objects: { 0: { x: -4000, y: 0, z: -6000 } } }); // It would fly on
     await game.step(5);
     echoes.push((await game.picture()).changedCells(honest, opposite) >= 2);
   }

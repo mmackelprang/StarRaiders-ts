@@ -21,7 +21,6 @@ import { BeepPattern, DockState, MissionLevel, SectorType, ShapeType, SubSystem,
 import { removeTarget } from './Combat';
 import { spawnStarbase } from './Docking';
 import { subtractEnergy } from './Energy';
-import { spawnZylons } from './Maneuver';
 
 /** Engage hyperwarp from Galactic Chart (keyboard 'H'). */
 export function engageHyperwarp(state: GameState): void {
@@ -304,8 +303,7 @@ function completeWarp(state: GameState): void {
   if (sectorVal === 5) {
     spawnStarbase(state);
   } else if (sectorVal > 0 && sectorVal <= 4) {
-    // Zylon sector — spawn enemies and red alert
-    spawnZylons(state);
+    // Zylon sector. The ships come within a few game loops (Maneuver.ts)
     state.redAlertLife = 255;
     state.newTitlePhrase = 0x75; // "RED ALERT", instead of "HYPERWARP COMPLETE"
     state.soundQueue.push({ type: 'beep', pattern: BeepPattern.RedAlert });

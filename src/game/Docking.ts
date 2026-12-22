@@ -19,7 +19,7 @@ import { POS_SIGN_POS, NEG } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
 import { clearAttackComputer } from './AttackComputer';
-import { initExplosion, removeTarget } from './Combat';
+import { initExplosion, removeTarget, slotZ } from './Combat';
 import { repairAllSubsystems } from './Damage';
 
 const CENTER = 2;
@@ -62,7 +62,7 @@ export function spawnStarbase(state: GameState): void {
     const value = (randomHi() << 8) | lo;
     return coordFromSigned(randomByte() & 1 ? value : -value);
   };
-  state.setZ(CENTER, { sign: POS_SIGN_POS, hi: randomHi() | 0x71, lo: state.obj.zLo[CENTER] });
+  state.setZ(CENTER, { sign: POS_SIGN_POS, hi: randomHi() | 0x71, lo: slotZ(state, CENTER).lo });
   state.setX(CENTER, randomSigned(state.obj.xLo[CENTER]));
   state.setY(CENTER, randomSigned(state.obj.yLo[CENTER]));
 

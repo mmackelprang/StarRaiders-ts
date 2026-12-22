@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (888 tests)
+npm test              # single run (1017 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -75,7 +75,7 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 |-----|--------|
 | S | Toggle shields (on/off) |
 | C | Toggle attack computer (targeting display) |
-| T | Toggle tracking computer: the letter before the target number becomes C. It does not switch views as in the original |
+| T | Toggle tracking computer: the view switches between front and aft by itself to follow the target, while the attack computer (C) is on too. The letter before the target number becomes C |
 | M | Track the other Zylon ship |
 | H | Engage hyperwarp (from Galactic Chart) |
 
@@ -117,11 +117,19 @@ Zylons will gradually advance toward your starbases. When they occupy the sector
 
 When you enter a sector with Zylons, the title line shows RED ALERT and the background flashes. You'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
 
-Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** of the attack computer (C). A Zylon basestar, which flickers in all colors, can only be destroyed from close up. The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too. With all of them lit, your torpedoes follow the target, and one press fires both barrels unless you let go at once. That costs twice the energy. The Aft view has no lock-on.
+Time slows down while something explodes or you steer, as on the original machine.
+
+Your torpedoes must touch a ship as it is drawn, and they sparkle, so a shot that only grazes a ship can miss. So aim with the **crosshairs** of the attack computer (C). A Zylon basestar, which flickers in all colors, can only be destroyed from close up. The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too. With all of them lit, your torpedoes follow the target, and one press fires both barrels unless you let go at once. That costs twice the energy. The Aft view has no lock-on.
 
 The control panel shows the tracked target after T, and below that its bearings and range. Hold Right while the first bearing (theta) is positive and Down, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means that the target is behind you. Press **M** to track the other ship. The **Long-Range Scan** (L) shows your surroundings from above: whatever is ahead of you is above your ship.
 
-Zylons fire back. While your shields are up (S), space is tinted. A torpedo hit then flashes your screen once and may damage a subsystem, which the title line reports. If shields are down, a direct hit destroys your ship.
+New ships appear far ahead and come to you. They fly past, turn around and attack again, and turning away does not shake them off: they follow your turns. While a ship is near and about level with you, it shoots again soon after its last torpedo is gone. Its torpedoes home in on you, the more so the higher the level. On all levels but Novice ships also shoot from behind you, and Warriors and Commanders meet some that prefer to stay there, so watch for the minus sign before the range and use the Aft view (A). A Zylon torpedo can be shot down.
+
+With the attack computer (C) and the **tracking computer** (T) both on, you need not watch for that sign: the view turns aft by itself when the tracked target passes you, and back to the front when the target is ahead again. The ship that fires becomes the target. As in the original, F and A then have no lasting effect while the target is on the other side; turn T off to look around freely. The scan and the chart stay open. If you start a warp in the Aft view, the Front view opens, so that you can steer. A warp away from a starbase ends in the Aft view, unless you open the scan or the chart again, because the starbase is behind you.
+
+**Meteors** drift slowly through every sector without a starbase. They are worth nothing, but hit like a torpedo.
+
+Raise your shields (S) before you enter a sector: space is then tinted. A torpedo hit then flashes your screen once and may damage a subsystem, which the title line reports. If shields are down, a direct hit destroys your ship.
 
 ### Energy Management
 
@@ -186,12 +194,14 @@ src/
   core/
     GameLoop.ts           # 33-phase main loop (mirrors asm GAMELOOP)
     GameState.ts          # All mutable state (mirrors zero-page $62-$E3)
-    Clock.ts              # 60 game steps per second, drawing on every display refresh
+    Clock.ts              # 60 frames per second, drawing on every display refresh
+    Pacer.ts              # Decides which frames have a game step
+    Pace.ts               # How long the original worked on a game step
   math/
     PositionVector.ts     # 3-byte coordinate arithmetic
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
     Projection.ts         # 8-iteration binary division + MAPTO80
-    FixedPoint.ts         # Integer helpers, LFSR random
+    FixedPoint.ts         # Integer helpers, random bytes
   assets/fonts/           # Inter, the font of modern graphics, with its licence
   data/                   # ~25 tables extracted verbatim from assembly
   display/                # Canvas renderers (playfield, sprites, HUD, chart)
@@ -207,7 +217,7 @@ src/
 - **Coordinates and velocities** — positions use 3 bytes (sign + hi + lo): negative positions are two's complement with a separate sign byte (1 = positive, 0 = negative). Velocities use 1 byte of sign-magnitude (B7=sign, B6-0=magnitude).
 - **Bug preservation** — the original torpedo forward-motion skip bug at $A3C1 is faithfully replicated.
 - **State in one place** — `GameState` holds all mutable state. Renderers are pure functions of state.
-- **Frame-locked** — each `requestAnimationFrame` tick = one game loop iteration, matching the original's VBI-locked design.
+- **Original pace** — the 1979 machine slowed down when much was on the screen, up to about five times. The port works out how long the original took for each game step and takes as long, on every display. Sound and input stay at 60 frames a second.
 
 ## Credits
 

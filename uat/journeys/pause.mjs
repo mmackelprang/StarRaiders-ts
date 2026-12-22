@@ -1,4 +1,5 @@
 import { LAYOUT } from '../driver.mjs';
+import { keepCalm } from '../lib/play.mjs';
 
 export const name = 'pause';
 export const stage = 1;
@@ -16,6 +17,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export async function run(game) {
   await game.start();
   await game.press('4');
+  await keepCalm(game);
   await game.step(100); // At 8 KM a frame, and no message is left
   const bare = await game.picture();
 

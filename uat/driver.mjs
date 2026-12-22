@@ -1,5 +1,5 @@
 /**
- * Plays the game in a real browser page: real key presses, stepped frames and
+ * Plays the game in a real browser page: real key presses, game steps on demand and
  * seeded randomness. Journeys use only this class, so how the game is drawn
  * and stored stays out of them.
  */
@@ -65,6 +65,19 @@ export function around(object, size = 14) {
   };
 }
 
+/**
+ * Runs inside the page. Moves every meteor aside. One that comes straight at a ship with its shields
+ * down ends the mission, as in the original (asm 3909-3966), whatever the journey is about: about
+ * one in 250 does. So only journeys that say `export const meteors = true` meet them
+ */
+function keepMeteorsAway() {
+  const uat = window.__uat;
+  uat.everyFrame(() => {
+    const { active, kind, x } = uat.snapshot().objects[2];
+    if (active && kind === 'meteor' && Math.abs(x) < 10_000) uat.set({ objects: { 2: { x: -15_000 } } });
+  });
+}
+
 export class Game {
   checks = [];
   screenshots = [];
@@ -72,13 +85,13 @@ export class Game {
   notes = [];
   /** Errors that the page reported */
   pageErrors = [];
-  /** Frames played since the journey began */
+  /** Game steps played since the journey began */
   frames = 0;
-  /** Optional function (state, frames) that sees the state after every step */
+  /** Optional function (state, steps) that sees the state after every step */
   onStep = null;
 
-  constructor(page, { url, seed, name, resultsDir, graphics = 'classic' }) {
-    Object.assign(this, { page, url, seed, name, resultsDir, graphics });
+  constructor(page, { url, seed, name, resultsDir, graphics = 'classic', meteors = false }) {
+    Object.assign(this, { page, url, seed, name, resultsDir, graphics, meteors });
   }
 
   // --- Listening ---
@@ -129,6 +142,7 @@ export class Game {
     }
     await this.page.evaluate(n => { window.__uat.freeze(true); window.__uat.seed(n); }, seed);
     if (this.isListening) await this.page.evaluate(() => window.__ear.followFrames(window.__uat));
+    if (!this.meteors) await this.page.evaluate(keepMeteorsAway);
     let state = await this.step(1);
     // The game remembers the choice when the page is loaded again
     if (state.graphics !== this.graphics) state = await this.press('v');
@@ -148,9 +162,19 @@ export class Game {
     return state;
   }
 
+  /** How long the game has been running, in frames of 1/60 second. A step takes 1 to 5 of them */
+  async clock() {
+    return this.page.evaluate(() => window.__uat.frames());
+  }
+
+  /** Start the game's randomness again, as when the page was opened */
+  async reseed() {
+    await this.page.evaluate(n => window.__uat.seed(n), this.seed);
+  }
+
   // --- Playing. Each of these returns the state afterwards ---
 
-  /** Tap a key: down for one frame, then up for one */
+  /** Tap a key: down for one step, then up for one. On screens that stand still a step is a frame */
   async press(key) {
     await this.page.keyboard.down(key);
     await this.step(1);

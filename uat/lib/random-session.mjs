@@ -1,5 +1,5 @@
 import { dock, fight, warp } from './pilot.mjs';
-import { nearestSector } from './play.mjs';
+import { endFight, nearestSector } from './play.mjs';
 import { createLogbook, LONGEST_WARP, randomSource } from './random-play.mjs';
 
 const FOUR_MINUTES = 4 * 60 * 60;
@@ -76,12 +76,13 @@ export async function playAtRandom(game, seed) {
     if (!await beReady()) break;
     if (state.warp !== 'off') await game.press('0');
 
-    const wantsStarbase = trip % 3 === 0 || (trip > 6 && played.dockings === 0 && trip % 2 === 1) || state.energy < 4000 || state.damage.includes(2);
+    // Every other trip looks elsewhere from some moment on until the arrival
+    const looksAway = trip % 2 === 1;
+    const wantsStarbase = trip % 3 === 0 || (trip > 6 && played.dockings === 0 && !looksAway) || state.energy < 4000 || state.damage.includes(2);
     const starbase = nearestSector(state, c => c === 5);
     const sector = wantsStarbase && starbase !== undefined ? starbase : nearestSector(state, c => c >= 1 && c <= 4);
     log.push(`${game.frames} warp to ${sector}`);
-    // Every other trip looks elsewhere from some moment on until the arrival
-    let lookAway = trip % 2 === 1 ? null : Infinity;
+    let lookAway = looksAway ? null : Infinity;
     let isAway = false;
     await warp(game, sector, {
       maxFrames: LONGEST_WARP + 100,
@@ -97,6 +98,12 @@ export async function playAtRandom(game, seed) {
         return game.press('f');
       },
     });
+    // Above novice the marker drifts, and the ship may arrive next door, in empty space. Then a player jumps again
+    for (let again = 0; again < 2 && !looksAway; again++) {
+      state = await game.state();
+      if (state.over || state.paused || state.chart[state.sector] !== 0 || state.chart[sector] === 0) break;
+      await warp(game, sector, { maxFrames: LONGEST_WARP + 100 });
+    }
     await mash(random(150));
     if (!await beReady()) break;
     // A starbase 60000 KM to the side can defeat our simple pilot: positions wrap at 65536, as in the ROM
@@ -112,7 +119,9 @@ export async function playAtRandom(game, seed) {
     hasPlayedEnough() && Object.keys(played.views).length === 4 && played.paused < played.frames / 5, played);
 
   await beReady();
-  const { tick } = await game.state();
+  await endFight(game); // A Zylon could end the mission between two keys
+  const { tick, trackingOn } = await game.state();
+  if (trackingOn) await game.press('t'); // It would choose between F and A for us
   const views = [];
   for (const key of 'algf') views.push((await game.press(key)).view);
   game.expect('afterwards the game still runs and obeys', views.join() === 'aft,scan,chart,front' &&

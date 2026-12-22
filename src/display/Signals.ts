@@ -57,28 +57,24 @@ export function panelBackground(state: GameState): number {
   return isEnergyLow && state.count256 >= 128 ? LOW_ENERGY_PANEL : PFCOLORTAB[9];
 }
 
-/** Game loops that a background color stays at least: at most 6 changes, so 3 flashes, a second */
-const MIN_LOOPS_PER_COLOR = 10;
+/** Frames that a background color stays at least: at most 6 changes, so 3 flashes, a second */
+const MIN_FRAMES_PER_COLOR = 10;
 
 /**
  * Keeps the background from flashing more than three times a second when signals
  * overlap, when the player switches views quickly, or when damaged shields fail and
- * recover up to 15 times a second.
+ * recover up to 15 times a second. It counts real time, not game steps, which differ in length.
  */
 export class FlashLimiter {
-  private lastLoop = 0;
-  /** Game loops since the last change. While paused there are none, so pictures count instead */
-  private age = MIN_LOOPS_PER_COLOR;
+  private changedAt = -MIN_FRAMES_PER_COLOR;
 
   /** @param color Color to start from */
   constructor(private color = 0) {}
 
   apply(color: number, state: GameState): number {
-    this.age += state.isPaused ? 1 : (state.count256 - this.lastLoop) & 0xFF;
-    this.lastLoop = state.count256;
-    if (color !== this.color && this.age >= MIN_LOOPS_PER_COLOR) {
+    if (color !== this.color && state.frame - this.changedAt >= MIN_FRAMES_PER_COLOR) {
       this.color = color;
-      this.age = 0;
+      this.changedAt = state.frame;
     }
     return this.color;
   }

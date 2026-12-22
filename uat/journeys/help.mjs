@@ -1,5 +1,5 @@
 import { LAYOUT, SPACE_VIEW } from '../driver.mjs';
-import { selectSector } from '../lib/play.mjs';
+import { keepCalm, selectSector } from '../lib/play.mjs';
 
 export const name = 'help';
 export const stage = 2;
@@ -42,6 +42,8 @@ const TARGETS = [0, 15, 112, 127, 68, 75];
 const TEXT = 300;
 /** Our sector on the chart flashes, and so does the level on the title screen */
 const CYCLE = 120;
+/** The star date runs on. From here it is the same after every CYCLE */
+const MIDNIGHT = { starDate: 0, clockTimer: 40 };
 
 /** Aim with the help open. In a pause nothing moves, so that only the help makes a difference */
 async function planWarps(game) {
@@ -70,12 +72,14 @@ async function planWarps(game) {
 export async function run(game) {
   /** Look at the picture at the same point of every flashing */
   const lookAfter = async key => {
+    await game.set(MIDNIGHT);
     await game.press(key);
     await game.step(CYCLE - 2);
     return game.picture();
   };
   /** Open and close the help on a screen that is at rest. Returns the open picture's difference in `places` */
   const tryHelp = async (where, key, places = {}, view = SPACE_VIEW) => {
+    await game.set(MIDNIGHT);
     await game.step(CYCLE);
     const before = await game.picture();
     const open = await lookAfter(key);
@@ -99,6 +103,7 @@ export async function run(game) {
   await game.step(100);
   for (const [key, view, helpKey] of [['f', 'front view', '?'], ['a', 'aft view', 'F1'], ['l', 'scan', '?']]) {
     await game.press(key);
+    await keepCalm(game, { z: { a: -7900, l: 22_000 }[key] });
     const cells = await tryHelp(view, helpKey, PLACES[game.graphics]);
     game.expect(`${view}: the keys are at the edges, the middle stays clear`,
       cells.keys.every(n => n >= TEXT / 2) && cells.clear.every(n => n <= 4), cells);
@@ -111,6 +116,7 @@ export async function run(game) {
   await planWarps(game);
 
   await game.press('f');
+  await keepCalm(game);
   await game.press('p');
   await tryHelp('paused', '?');
   const paused = await game.state();

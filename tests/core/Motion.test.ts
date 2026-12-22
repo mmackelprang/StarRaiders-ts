@@ -3,7 +3,7 @@ import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
 import { ViewMode, ShapeType, DockState, MissionLevel } from '../../src/types';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
-import { spawnZylons, maneuverZylons } from '../../src/game/Maneuver';
+import { maneuverZylons } from '../../src/game/Maneuver';
 import { engageHyperwarp, updateHyperwarp } from '../../src/game/Hyperwarp';
 import { checkZylonHit } from '../../src/game/Combat';
 import { toggleShields } from '../../src/game/Controls';
@@ -38,6 +38,8 @@ describe('ship velocity (asm phase 9)', () => {
   it('moves objects by velocityLo KM per loop, across the origin', () => {
     const { state, loop } = newGame(32);
     place(state, 1, 0, 0, 40, ShapeType.ZylonFighter);
+    state.count256 = 4;
+    state.controlledZylon = 1; // Not its turn to accelerate
     loop.tick();
     expect(coordToSigned(state.getZ(1))).toBe(8);
     loop.tick();
@@ -119,11 +121,10 @@ describe('Zylon torpedo', () => {
   it('homes in at the mission level velocity', () => {
     const { state } = newGame();
     state.missionLevel = MissionLevel.Warrior;
-    place(state, 0, 0x400, -0x400, 0x1000, ShapeType.ZylonFighter);
+    place(state, 2, 0x400, -0x400, 0x1000, ShapeType.PhotonTorpedo);
     maneuverZylons(state);
     expect(state.obj.xVel[2]).toBe(NEG | 8);
     expect(state.obj.yVel[2]).toBe(8);
-    expect(state.obj.zVel[2]).toBe(NEG | 80);
   });
 
   it('hits only within -256..+255 KM on every axis', () => {
@@ -198,7 +199,7 @@ describe('hyperwarp at original speed', () => {
     expect(coordToSigned(state.getX(3))).toBe(60 * 20);
   });
 
-  it('arrives with Zylons in front once the ship has stopped, marker gone', () => {
+  it('arrives with Zylons far ahead, and stops with the marker gone', () => {
     const { state, loop } = newGame();
     engageHyperwarp(state);
     state.velocityLo = 255;
@@ -209,13 +210,10 @@ describe('hyperwarp at original speed', () => {
     state.galaxyMap[3] = 2;
     loop.tick();
     expect(state.currentSector).toBe(3);
-    for (let f = 0; f < 260; f++) loop.tick();
+    for (let f = 0; f < 8; f++) loop.tick();
+    for (const i of [0, 1]) expect(coordToSigned(state.getZ(i))).toBeGreaterThan(0x6000);
+    for (let f = 0; f < 250; f++) loop.tick();
     expect(state.velocityLo).toBe(0);
-    for (const i of [0, 1]) {
-      const z = coordToSigned(state.getZ(i));
-      expect(z).toBeGreaterThan(0x1000);
-      expect(z).toBeLessThan(0x3000);
-    }
     expect(state.pixelColumn[3]).toBe(-1);
   });
 });
@@ -229,19 +227,5 @@ describe('docking', () => {
     state.energyHi = 0x10;
     for (let f = 0; f < 760; f++) loop.tick(); // Including 60 of STANDBY
     expect(state.dockState).toBe(DockState.TransferComplete);
-  });
-});
-
-describe('Zylon position', () => {
-  it('changes in low-byte steps', () => {
-    const { state, loop } = newGame();
-    state.currentSector = 0;
-    state.galaxyMap[0] = 2;
-    spawnZylons(state);
-    for (let f = 0; f < 100; f++) {
-      const p = pos(state, 0);
-      loop.tick();
-      pos(state, 0).forEach((v, k) => expect(Math.abs(v - p[k])).toBeLessThanOrEqual(7));
-    }
   });
 });

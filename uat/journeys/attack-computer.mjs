@@ -1,4 +1,4 @@
-import { inSights, placeZylon, shootDown } from '../lib/play.mjs';
+import { endFight, inSights, keepCalm, placeZylon, shootDown } from '../lib/play.mjs';
 
 export const name = 'attack-computer';
 export const stage = 2;
@@ -12,6 +12,7 @@ const BOX = { left: 118, top: 154, width: 32, height: 38 };
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(30);
   if (!(await game.state()).computerOn) await game.press('c');
   const on = await game.picture();
@@ -32,6 +33,8 @@ export async function run(game) {
   game.expect('a ship in line with a torpedo stands in the crosshairs', Math.abs(column - 80) <= 12 && Math.abs(row - 50) <= 12, { column, row });
   game.expect('a torpedo hits it there', await shootDown(game) !== null);
 
+  await endFight(game);
+  await keepCalm(game);
   await game.step(200);
   await game.set({ subsystemDamage: { [COMPUTER]: 2 } });
   await game.step(3);

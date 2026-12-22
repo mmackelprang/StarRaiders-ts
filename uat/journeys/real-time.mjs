@@ -1,4 +1,4 @@
-import { cellsOf } from '../lib/play.mjs';
+import { cellsOf, keepCalm } from '../lib/play.mjs';
 
 export const name = 'real-time';
 export const stage = 1;
@@ -7,10 +7,11 @@ export const stage = 1;
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(40);
   const run = await game.page.evaluate(async () => {
     const uat = window.__uat;
-    const start = { time: performance.now(), tick: uat.snapshot().tick };
+    const start = { time: performance.now(), frames: uat.frames(), tick: uat.snapshot().tick };
     let displayed = 0;
     uat.freeze(false);
     while (performance.now() - start.time < 2000) {
@@ -18,12 +19,16 @@ export async function run(game) {
       displayed++;
     }
     const seconds = (performance.now() - start.time) / 1000;
-    return { seconds, displayed, ticks: (uat.snapshot().tick - start.tick + 256) % 256 };
+    return { seconds, displayed, frames: uat.frames() - start.frames, steps: (uat.snapshot().tick - start.tick + 256) % 256 };
   });
-  const label = 'the game runs at 60 steps a second';
+  const label = 'the game runs at 60 frames a second';
+  const pace = 'at rest, a game step takes a little more than a frame';
   const possible = Math.min(run.displayed, run.seconds * 60);
-  if (possible < 60) game.cannotCheck(label, `this machine only displayed ${run.displayed} frames in 2 seconds`);
-  else game.expect(label, run.ticks > possible * 0.8 && run.ticks <= run.seconds * 60 + 4, run);
+  if (possible < 60) game.cannotCheck([label, pace], `this machine only displayed ${run.displayed} frames in 2 seconds`);
+  else {
+    game.expect(label, run.frames > possible * 0.8 && run.frames <= run.seconds * 60 + 4, run);
+    game.expect(pace, run.steps > run.frames * 0.8 && run.steps <= run.frames + 1, run);
+  }
 
   const before = await game.state();
   // The page itself stops the clock at the first torpedo: on a slow computer we would be too late.

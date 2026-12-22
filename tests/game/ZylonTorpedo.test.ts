@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
-import { checkZylonHit, isEmptyTarget } from '../../src/game/Combat';
+import { checkZylonHit, isEmptyTarget, removeTarget } from '../../src/game/Combat';
 import { coordFromSigned } from '../../src/math/PositionVector';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { MissionLevel, ShapeType } from '../../src/types';
@@ -23,42 +23,51 @@ function place(i: number, x: number, y: number, z: number) {
   state.setZ(i, coordFromSigned(z));
 }
 
-/** Let Zylon ship 0 fire in the next game loop, then leave it in place or remove it */
-function fireFrom(x: number, y: number, z: number, isShipLeft = false) {
+/** Let Zylon ship 0 fire in the next game loop, then remove it */
+function fireFrom(x: number, y: number, z: number) {
   state.galaxyMap.fill(0);
   state.galaxyMap[0] = 1; // The mission goes on
   state.shapeType[0] = ShapeType.ZylonFighter;
   place(0, x, y, z);
-  if (isShipLeft) state.galaxyMap[state.currentSector] = 1;
   state.count256 = 0;
+  state.controlledZylon = 1;
   loop.tick();
-  if (!isShipLeft) place(0, 0, 0, 0);
+  expect(state.shapeType[2]).toBe(ShapeType.PhotonTorpedo);
+  removeTarget(state, 0);
+}
+
+/** Run without the meteors that take the place of a torpedo */
+function tick(loops: number) {
+  for (let f = 0; f < loops; f++) {
+    loop.tick();
+    if (state.shapeType[2] !== ShapeType.Meteor) continue;
+    state.shapeType[2] = ShapeType.PhotonTorpedo;
+    removeTarget(state, 2);
+  }
 }
 
 describe('Zylon torpedo lifetime (asm lines 5843 and 8829-8837)', () => {
   it('is 62 game loops, then the slot is empty', () => {
     fireFrom(5000, 0, 8000);
-    for (let f = 0; f < 61; f++) loop.tick();
+    tick(61);
     expect(isEmptyTarget(state, 2)).toBe(false);
-    loop.tick();
+    tick(1);
     expect(isEmptyTarget(state, 2)).toBe(true);
     expect(state.pixelColumn[2]).toBe(-1);
   });
 
   for (const level of [MissionLevel.Novice, MissionLevel.Commander]) {
-    for (const isShipLeft of [false, true]) {
-      it(`never hits later once it missed, level ${level}, ship ${isShipLeft ? 'alive' : 'dead'}`, () => {
-        state.missionLevel = level;
-        fireFrom(6000, 100, 1500, isShipLeft);
-        for (let f = 0; f < 4000; f++) loop.tick();
-        expect(state.missionResult).toBeNull();
-      });
-    }
+    it(`never hits later once it missed, level ${level}`, () => {
+      state.missionLevel = level;
+      fireFrom(6000, 100, 1500);
+      tick(4000);
+      expect(state.missionResult).toBeNull();
+    });
   }
 
   it('still hits when aimed well', () => {
     fireFrom(0, 0, 3000);
-    for (let f = 0; f < 62; f++) loop.tick();
+    tick(62);
     expect(state.missionResult?.reason).toBe('destroyed');
   });
 

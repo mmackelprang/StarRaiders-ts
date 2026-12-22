@@ -7,6 +7,7 @@
  */
 
 import { GameState } from '../core/GameState';
+import { REDRAW_WORK } from '../core/Pace';
 import { BLIPSHAPTAB } from '../data/DrawLines';
 import { SubSystem, ViewMode } from '../types';
 import { isTargetAlive } from './Tracking';
@@ -25,8 +26,9 @@ export const isComputerWorking = (state: GameState): boolean =>
 /** All three markers are lit: ISINLOCKON */
 export const isLockedOn = (state: GameState): boolean => (state.lockOnMarkers & LOCK_ON.z) !== 0;
 
-/** Start with an empty display: after a change of view, and after the keys T, S and C */
+/** UPDSCREEN: draw the view anew, with an empty display. After a change of view, and the keys T, S and C */
 export function clearAttackComputer(state: GameState): void {
+  state.work += REDRAW_WORK;
   state.blipCycle = BLIPSHAPTAB.length;
   state.blipRowsShown = 0;
   state.lockOnMarkers = 0;

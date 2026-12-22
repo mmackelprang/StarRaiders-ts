@@ -5,7 +5,11 @@ import { selectSector } from './play.mjs';
 const RADIANS_PER_FRAME = 1 / 64; // Turning speed while an arrow key is held (ROTATE)
 const SPEED_OF_KEY = { 0: 0, 3: 4, 4: 8, 6: 32, 7: 64, 8: 96 };
 const SHIELDS = 2;
+const COMPUTER = 3;
 const STARBASE = 2;
+/** Ships are drawn from 8192 KM on */
+const isSeen = ship => ship.z > 0 && ship.z < 8000;
+const CLOSE = 2000;
 
 const canFly = state => state.screen === 'playing' && !state.over;
 
@@ -69,14 +73,16 @@ export async function fight(game, maxFrames) {
       state = await game.step(8);
       continue;
     }
-    await setSpeed(game, state, target.z > 8000 ? 8 : 0);
-    // Torpedoes fly parallel to our course, 256 KM below it
-    const steered = await steer(game, target, { y: -256 / target.z, tolerance: 0.1 });
+    if (!state.computerOn && state.damage[COMPUTER] < 2) state = await game.press('c');
+    await setSpeed(game, state, isSeen(target) ? 0 : 8);
+    // Torpedoes must touch the ship, and it moves on while they fly. So keep it in the middle, where the
+    // attack computer locks on, and shoot from close up. A torpedo without lock-on flies 256 KM below our course
+    const steered = await steer(game, target, { y: isSeen(target) ? 0 : -256 / target.z, tolerance: 0.03 });
     if (steered) state = steered;
-    else {
-      if (target.z < 7500) await game.press('Space');
-      state = await game.step(22);
-    }
+    else if (target.z < CLOSE) {
+      await game.hold('Space', 2); // Long enough for both barrels
+      state = await game.step(4);
+    } else state = await game.step(4);
   }
 }
 

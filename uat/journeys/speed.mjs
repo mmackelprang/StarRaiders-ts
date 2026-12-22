@@ -1,4 +1,4 @@
-import { isAbout, placeZylon } from '../lib/play.mjs';
+import { isAbout, keepCalm, placeZylon } from '../lib/play.mjs';
 
 export const name = 'speed';
 export const stage = 1;
@@ -10,6 +10,7 @@ const LIFE_SUPPORT = 1;
 
 export async function run(game) {
   await game.start();
+  await keepCalm(game, { kind: 'torpedo' });
   for (const key of [9, 1, 2, 3, 4, 5, 6, 7, 8, 0]) {
     await game.press(String(key));
     const state = await game.step(130); // The ship gains or loses 1 a frame

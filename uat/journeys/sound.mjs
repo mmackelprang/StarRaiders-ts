@@ -1,11 +1,10 @@
 import { dock } from '../lib/pilot.mjs';
-import { besiege, faceAttacker, inSights, isAbout, nearestSector, nextTurn, placeZylon, sectorAt, shootDown, takeHits, warpTo } from '../lib/play.mjs';
+import { besiege, endFight, faceAttacker, inSights, isAbout, nearestSector, nextTurn, placeZylon, sectorAt, shootDown, takeHits, warpTo } from '../lib/play.mjs';
 
 export const name = 'sound';
 export const stage = 2;
 
 const CENTER = 2;
-const LOST = sectorAt(4, 2);
 
 const has = (frames, kind) => frames.some(f => f.some(s => s.kind === kind));
 const isSilent = frames => frames.length > 0 && frames.every(f => f.length === 0);
@@ -90,14 +89,15 @@ export async function run(game) {
   game.expect('destroyed Zylon: an explosion is played after the torpedo',
     lastNoise(kill) > lastNoise(miss) + 20, { torpedoEnds: lastNoise(miss), explosionEnds: lastNoise(kill) });
   await game.step(200);
+  await endFight(game);
   let isHit = null;
   const shielded = await during(async () => {
     await faceAttacker(game);
     isHit = await game.until(s => s.exploding, 600);
+    await endFight(game);
   }, 60);
   if (!isHit) throw new Error('The Zylon did not hit');
   expectNoise('hit on the shields', shielded);
-  await game.set({ galaxyMap: { [isHit.sector]: 0 }, objects: { 0: { z: 0 }, 1: { z: 0 } } });
   await game.step(250);
 
   // --- Travel ---
@@ -131,7 +131,9 @@ export async function run(game) {
   // --- Messages from a starbase ---
   await game.set({ objects: { 0: { z: 0 }, 1: { z: 0 } } });
   await game.step(300);
-  expectMessage('surrounded starbase', await during(() => besiege(game, LOST), 200), 'starbase');
+  // Not beside our ship: no Zylon can take a side where we are
+  const lost = sectorAt((zylons & 15) < 8 ? 12 : 4, 2);
+  expectMessage('surrounded starbase', await during(() => besiege(game, lost), 200), 'starbase');
   await game.step(60);
   expectMessage('lost starbase', await during(() => nextTurn(game, 'STARBASE DESTROYED'), 200), 'starbase');
 
