@@ -17,7 +17,7 @@ import { LEVEL_NAMES } from '../../../src/display/TitleScreen';
 import { ScreenGeometry } from '../../../src/display/ScreenGeometry';
 import { LOCK_ON } from '../../../src/game/AttackComputer';
 import { scanPosition } from '../../../src/game/Scan';
-import { helpGroups, HelpScreen } from '../../../src/input/KeyBindings';
+import { chartHelp, helpGroups, HelpScreen } from '../../../src/input/KeyBindings';
 import { coordFromSigned } from '../../../src/math/PositionVector';
 import { ShapeType, SubSystem, ViewMode } from '../../../src/types';
 import { Mark, RecordingCanvas, RecordingContext, stubPage } from '../../helpers/RecordingCanvas';
@@ -542,8 +542,8 @@ describe('help', () => {
   });
 
   it('leaves free what a player looks at during a mission', () => {
-    // In columns and lines: crosshairs and all around them, the Attack Computer, the chart's values, both bars
-    const free = [[62, 16, 99, 208], [119, 156, 149, 190], [16, 166, 144, 204], [0, 0, 160, 16], [0, 208, 160, SCREEN_HEIGHT]];
+    // In columns and lines: crosshairs and all around them, the Attack Computer, both bars
+    const free = [[62, 16, 99, 208], [119, 156, 149, 190], [0, 0, 160, 16], [0, 208, 160, SCREEN_HEIGHT]];
     for (const p of [false, true].flatMap(pad => helpPanels('mission', pad))) {
       expect(p.left).toBeGreaterThanOrEqual(0);
       expect(p.left + p.width).toBeLessThanOrEqual(PF_WIDTH);
@@ -563,6 +563,26 @@ describe('help', () => {
         expect(contrast(rgbOf(m.style), behind), `${m.text} on ${color}`).toBeGreaterThan(4.5);
       }
     }
+  });
+
+  it.each([false, true])('covers neither the grid nor the values of the chart, and lists every key: gamepad %s', pad => {
+    state.viewMode = ViewMode.GalacticChart;
+    const before = marks().length;
+    Object.assign(options, { isHelpOpen: true, hasGamepad: pad });
+    const added = marks().slice(before);
+    expect(added.length).toBeGreaterThan(20);
+    for (const m of added) {
+      expect(m.y - m.height, m.text).toBeGreaterThan(202 * LINE); // The star date ends at 201
+      expect(m.y).toBeLessThanOrEqual(SCREEN_HEIGHT * LINE);
+      expect(m.x).toBeGreaterThanOrEqual(0);
+      expect(m.x + m.width).toBeLessThanOrEqual(PF_WIDTH * COLUMN);
+    }
+    const labels = added.filter(m => m.kind === 'text');
+    expect(labels.map(m => m.text)).toEqual(chartHelp(pad).flatMap(l => [l.keyLabel.split(' ').join('  '), l.action]));
+    labels.forEach((m, i) => {
+      const next = labels[i + 1];
+      if (next?.y === m.y) expect(m.x + m.width, m.text).toBeLessThan(next.x);
+    });
   });
 
   /** Fill style of the first panel, which is set when its path is filled */

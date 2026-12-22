@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (850 tests)
+npm test              # single run (858 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -86,7 +86,7 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 | Enter or Space | Start the mission (title screen) |
 | P | Pause / unpause. The title line says PAUSED, or in modern graphics the middle of the view or the space above the chart |
 | Escape | Abort mission |
-| ? or F1 | Show / hide the help |
+| ? or F1 | Show / hide the help. On the Galactic Chart it leaves both markers and the values clear |
 | V | Classic or modern graphics (works everywhere, and is remembered) |
 
 **Classic** graphics show the game as the Atari did. **Modern** graphics draw everything as smooth shapes and text that glide instead of jumping: the same places, information, colors and rules in another look.

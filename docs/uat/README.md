@@ -78,7 +78,9 @@ computer use more energy (asm 10532). A letter without a meaning shows WHATS WRO
 during the pause does nothing later either.
 
 **Help (? or F1).** Lists the keys, on every screen; `src/input/KeyBindings.ts` defines them. During a mission
-it stays at the top and bottom, or in modern graphics in two see-through panels at the sides, the game goes on behind it, and all keys work. The end of a mission closes it.
+it stays at the top and bottom, or in modern graphics in two see-through panels at the sides, the game goes on behind it, and all keys work.
+On the Galactic Chart it stands around the grid and the values. In classic graphics four keys find no room there and cover
+part of the grid, but never the row or column of our ship or of the warp target. It leaves out G, which shows the chart already. The end of a mission closes it.
 
 **Graphics (V).** Classic or modern, on every screen, and remembered for the next visit. Modern graphics show
 the same things in the same places and colours, but as smooth shapes and text that glide. Nothing on any screen may be

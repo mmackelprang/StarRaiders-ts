@@ -28,7 +28,7 @@ import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
 import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
-import { renderHelp } from './HelpRenderer';
+import { renderChartHelp, renderHelp } from './HelpRenderer';
 import { TitleScreen, renderTitleScreen } from './TitleScreen';
 
 export class CompositeRenderer implements Renderer {
@@ -143,7 +143,9 @@ export class CompositeRenderer implements Renderer {
       renderEndScreen(state.missionResult, canContinue, this.imageData, PF_Y_OFFSET);
     }
 
-    if (this.options.isHelpOpen) {
+    if (this.options.isHelpOpen && state.viewMode === ViewMode.GalacticChart) {
+      renderChartHelp(this.imageData, state, this.options.hasGamepad);
+    } else if (this.options.isHelpOpen) {
       renderHelp(this.imageData, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
     }
 

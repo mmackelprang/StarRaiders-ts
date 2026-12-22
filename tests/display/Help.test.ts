@@ -5,13 +5,14 @@ import { GameState } from '../../src/core/GameState';
 import { romCharBitmap } from '../../src/data/RomCharset';
 import { atariColorToRGB } from '../../src/display/AtariPalette';
 import { DisplayOptions } from '../../src/display/DisplayOptions';
-import { helpLayout, renderHelp } from '../../src/display/HelpRenderer';
+import { GalacticChartRenderer } from '../../src/display/GalacticChartRenderer';
+import { chartLayout, helpLayout, renderChartHelp, renderHelp } from '../../src/display/HelpRenderer';
 import { controlShip } from '../../src/game/Commands';
 import { GamepadInput } from '../../src/input/GamepadInput';
 import { InputState } from '../../src/input/InputState';
-import { helpGroups, HelpScreen } from '../../src/input/KeyBindings';
+import { chartHelp, helpGroups, HelpScreen } from '../../src/input/KeyBindings';
 import { KeyboardInput } from '../../src/input/KeyboardInput';
-import { GameCommand } from '../../src/types';
+import { GameCommand, ViewMode } from '../../src/types';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -272,5 +273,127 @@ describe('help panel', () => {
       const space = (img: ImageData) => img.data.slice(PF_Y_OFFSET * PF_WIDTH * 4, PANEL_Y_OFFSET * PF_WIDTH * 4);
       expect(space(bright)).toEqual(space(dark));
     }
+  });
+
+  describe('on the Galactic Chart', () => {
+    const PADS = [false, true];
+    /** Markers in the middle of these sectors */
+    function chart(ship: number, target: number, map: (sector: number) => number = () => 0): GameState {
+      const state = new GameState();
+      state.reset();
+      state.viewMode = ViewMode.GalacticChart;
+      state.chartMap.forEach((_, sector) => { state.chartMap[sector] = map(sector); });
+      [state.warpDepartureColumn, state.warpDepartureRow] = [(ship & 15) * 8 + 3, (ship >> 4) * 16 + 7];
+      [state.warpArrivalColumn, state.warpArrivalRow] = [(target & 15) * 8 + 3, (target >> 4) * 16 + 7];
+      return state;
+    }
+    /** Sectors behind the help, and texts in them */
+    function covered(state: GameState, hasGamepad: boolean) {
+      return chartLayout(state, hasGamepad).filter(t => t.line >= 14 && t.line < 144).flatMap(t =>
+        [...t.text].map((_, i) => ({ row: (t.line - 16) >> 4, column: t.column + i - 2 })));
+    }
+    const CORNERS = [0, 15, 112, 127];
+
+    it('lists every key that does something there, and says what', () => {
+      const listed = keyNames(chartHelp(false));
+      // G shows the chart, which is there already. Enter only starts a mission
+      for (const code of WORKING) {
+        expect(namesInHelp(code).some(n => listed.includes(n)), code).toBe(!['Enter', 'KeyG'].includes(code));
+      }
+      expect(chartHelp(false)).toContainEqual({ keyLabel: 'ARROWS IJKN', action: 'AIM' });
+      expect(chartHelp(true)).toContainEqual({ keyLabel: 'ARROWS IJKN PAD', action: 'AIM' });
+      expect(chartHelp(true)).toContainEqual({ keyLabel: 'SPACE A B', action: 'FIRE' });
+      for (const pad of PADS) {
+        const texts = chartLayout(chart(0, 0), pad).map(t => t.text);
+        expect(texts).toEqual(expect.arrayContaining(chartHelp(pad).flatMap(l => [l.keyLabel, l.action])));
+        expect(texts).toHaveLength(2 * chartHelp(pad).length);
+      }
+    });
+
+    it('covers no more than two short pieces of the grid at any place of the markers, never in the row or column of a marker', () => {
+      for (let ship = 0; ship < 128; ship++) {
+        for (let target = 0; target < 128; target++) {
+          const state = chart(ship, target);
+          const cells = covered(state, true);
+          expect(new Set(cells.map(c => `${c.row},${c.column}`)).size).toBeLessThanOrEqual(14);
+          if (chartLayout(state, true).length !== 2 * chartHelp(true).length) expect.fail(`missing: ${ship}, ${target}`);
+          for (const marker of [ship, target]) {
+            const hit = cells.some(c => c.row === marker >> 4 || c.column === (marker & 15));
+            if (hit) expect.fail(`ship ${ship}, target ${target}`);
+          }
+        }
+      }
+    });
+
+    it('rather covers empty sectors', () => {
+      // Everything is occupied but two gaps of six sectors
+      const isEmpty = (s: number) => (s >= 82 && s < 88) || (s >= 100 && s < 107);
+      const state = chart(0, 0, s => (isEmpty(s) ? 0 : 3));
+      for (const { row, column } of covered(state, false)) {
+        if (column >= 0 && column < 16) expect(isEmpty(row * 16 + column), `${row},${column}`).toBe(true);
+      }
+    });
+
+    it('fits, without overlaps and with nothing cut off', () => {
+      for (const pad of PADS) {
+        for (const ship of [...CORNERS, 72, 68, 75]) for (const target of [...CORNERS, 72, 68, 75, 59]) {
+          const used: { left: number; right: number; line: number }[] = [];
+          for (const { text, column, line } of chartLayout(chart(ship, target), pad)) {
+            // The last of its eight lines is empty in every letter
+            expect(line).toBeGreaterThanOrEqual(0);
+            expect(line + 8).toBeLessThanOrEqual(SCREEN_HEIGHT - PF_Y_OFFSET);
+            expect(column).toBeGreaterThanOrEqual(0);
+            expect(column + text.length, text).toBeLessThanOrEqual(20);
+            const box = { left: column, right: column + text.length, line };
+            for (const o of used) {
+              const isApart = Math.abs(o.line - line) >= 8 || o.right < box.left || box.right < o.left;
+              expect(isApart, `${text} ${line}`).toBe(true);
+            }
+            used.push(box);
+          }
+        }
+      }
+    });
+
+    it('changes no pixel of the values, the title bar, and the rows and columns of both markers', () => {
+      for (const pad of PADS) {
+        for (const ship of [...CORNERS, 68]) for (const target of [...CORNERS, 75]) {
+          const state = chart(ship, target, s => s % 5);
+          const [plain, helped] = [picture([0, 0, 0]), picture([0, 0, 0])];
+          for (const img of [plain, helped]) new GalacticChartRenderer().render(state, img, PF_Y_OFFSET);
+          renderChartHelp(helped, state, pad);
+          const isFree = (col: number, line: number) => {
+            const [column, y] = [(col >> 3) - 2, line - PF_Y_OFFSET - 16];
+            if (y < -2) return line < PF_Y_OFFSET;
+            if (y >= 128) return y >= 144 && y < 168;
+            return y < 0 || [ship, target].some(m => column === (m & 15) || y >> 4 === m >> 4);
+          };
+          let changed = 0;
+          for (let line = 0; line < SCREEN_HEIGHT; line++) for (let col = 0; col < PF_WIDTH; col++) {
+            const i = (line * PF_WIDTH + col) * 4;
+            const isSame = [0, 1, 2].every(c => plain.data[i + c] === helped.data[i + c]);
+            if (!isSame && isFree(col, line)) expect.fail(`${ship} ${target}: ${col},${line}`);
+            if (!isSame) changed++;
+          }
+          expect(changed).toBeGreaterThan(1000);
+        }
+      }
+    });
+
+    it('can be read on every colour of the chart, which shows through', () => {
+      const lines = atariColorToRGB(0xA6);
+      for (const background of [0x90, 0x44, 0x26]) {
+        const scene = picture(atariColorToRGB(background));
+        const before = pixel(scene, 0, PF_Y_OFFSET + 1);
+        renderChartHelp(scene, chart(0, 15), true);
+        const behind = pixel(scene, 0, PF_Y_OFFSET + 1); // Above the first letter
+        expect(behind).not.toEqual(before);
+        expect(behind).not.toEqual([0, 0, 0]);
+        for (const { color, text } of chartLayout(chart(0, 15), true)) {
+          expect(contrast(color, behind), `${text} on ${background}`).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(color, lines.map(v => v * 0.45)), text).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
   });
 });
