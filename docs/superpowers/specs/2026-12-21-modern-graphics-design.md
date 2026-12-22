@@ -33,8 +33,8 @@ with it because the same routine creates them, in the object of the Zylon torped
 Automatic view switching by the tracking computer (T) was on the list as well. The owner included it on 2026-12-22,
 because Zylons now attack from behind. `viewKeyForTarget` in `src/game/Tracking.ts` follows asm 3887-3900: it presses F or A
 when the open one of these views does not show the target, in every game step, and only with a working attack
-computer. Two details differ from the ROM. There a destroyed ship flies on unseen, and once it has passed us the view turns aft to
-nothing; here it has no position, so the view stays. And the port names the new view in the title line, which the ROM
+computer. Two details differ from the ROM. There a destroyed ship, or one left behind by a
+warp (asm 4969-4976), flies on unseen, and once it has passed us the view turns aft to nothing; here it has no position, so the view stays. And the port names the new view in the title line, which the ROM
 never does, unless that would take away another message.
 
 What would make this a failure even if it works: it feels like a different game, or the two modes

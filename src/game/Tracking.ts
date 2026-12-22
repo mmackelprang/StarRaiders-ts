@@ -41,8 +41,9 @@ function trackZylon(state: GameState): void {
  * The tracking computer (T) presses F or A when the open one of these views does not show the
  * target (asm lines 3887-3900). Like all of phase 23 this needs a working attack computer.
  *
- * Differs from the ROM in one detail: there a destroyed ship flies on unseen, and once it has passed
- * us the view turns aft to nothing. Here it has no position (see Homing.ts), so the view stays.
+ * Differs from the ROM in one detail: there a destroyed ship, or one left behind by a warp (asm lines
+ * 4969-4976), flies on unseen, and once it has passed us the view turns aft to nothing. Here it has no
+ * position (see Homing.ts), so the view stays.
  */
 export function viewKeyForTarget(state: GameState): GameCommand | null {
   const i = state.plTracked;

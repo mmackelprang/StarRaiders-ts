@@ -112,7 +112,7 @@ past its target, as in the original: both rise by the position of the left one. 
 **Tracking computer (T).** With C on too, the view switches between front and aft by itself, one frame after the target
 has passed us (asm 3887-3900), and names itself unless another message is showing. F or A by hand then lasts one frame if the target is
 on the other side. The scan and the chart stay open. Nothing switches without a target, or with the computer destroyed.
-During a warp the target is the marker, so the front view opens. A starbase left behind turns the view aft in hyperspace.
+During a warp the target is the marker, so a warp started in the aft view opens the front view; the chart stays open. A starbase left behind turns the view aft in hyperspace.
 A target exactly beside us can make the view go back and forth while we turn, as in the original.
 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
