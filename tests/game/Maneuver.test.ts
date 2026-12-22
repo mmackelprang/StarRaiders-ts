@@ -96,7 +96,7 @@ describe('new Zylon ships (asm lines 5644-5682)', () => {
   it('do not come once the mission is over', () => {
     sectorHolds(2);
     state.isGameOver = true;
-    for (let i = 0; i < 40; i++) loop.tick();
+    for (let i = 0; i < 1000; i++) maneuverZylons(Object.assign(state, { count256: i & 0xFF }));
     expect([isThere(0), isThere(1), isThere(2)]).toEqual([false, false, false]);
   });
 });
@@ -144,9 +144,9 @@ describe('flight patterns (asm lines 5684-5793)', () => {
 
   it('becomes the attack pattern for a ship in view, or behind us', () => {
     state.missionLevel = MissionLevel.Pilot;
-    const patternAt = (zPos: number, view = ViewMode.Front) => {
+    const patternAt = (zPos: number, view = ViewMode.Front, x = 0, y = 0) => {
       state.viewMode = view;
-      put(0, 0, 0, zPos);
+      put(0, x, y, zPos);
       state.velocityIndex.fill(7);
       state.count256 = 1;
       loop.tick();
@@ -159,6 +159,8 @@ describe('flight patterns (asm lines 5684-5793)', () => {
     expect(patternAt(0x1F00)).toBe(0);
     expect(patternAt(0x0C80)).toBe(4); // Its shape is the dot of the Long-Range Scan
     expect(patternAt(0x0800)).toBe(0);
+    expect(patternAt(0x0800, ViewMode.Front, 0, 5000)).toBe(4); // Above the view
+    expect(patternAt(0x0800, ViewMode.Front, -9000)).toBe(4);
     expect(patternAt(-60000)).toBe(0);
     expect(patternAt(0x0800, ViewMode.LongRangeScan)).toBe(4);
     expect(patternAt(0x0800, ViewMode.GalacticChart)).toBe(4);
