@@ -62,7 +62,7 @@ npx vite --port 3417     # then open http://localhost:3417/?uat
 | `__uat.set({ energyLo: 0x50, objects: { 0: { kind: 'zylon fighter', x: 0, y: 0, z: 3000 } } })` | Arrange a situation, using `GameState` field names. Energy digits are BCD |
 
 Use `set` to get somewhere quickly, never to produce the behaviour you are judging. Objects 0 and 1 are
-Zylon ships, 2 is the Zylon torpedo, 3 and 4 are your torpedoes. In a starbase sector 0 to 2 are the
+Zylon ships, 2 is the Zylon torpedo or a meteor, 3 and 4 are your torpedoes. In a starbase sector 0 to 2 are the
 starbase. x is right, y is up, z is ahead, in KM.
 
 ## 3. What correct play looks like
@@ -122,9 +122,13 @@ later (asm 8901-9010). A mission starts with 27, 36, 45 or 54 Zylon ships and 3,
 (asm 8515-8558).
 
 **Combat.** A kill adds 1 to K, adds 6 points and takes one ship off the sector (asm 7030-7064). Other
-ships of the sector take its place, two at a time. Shooting a Zylon torpedo only explodes it. A hit costs 100
+ships of the sector take its place, two at a time, from at least 28928 KM ($7100) ahead (asm 5644-5682). They come closer by
+themselves, pass, turn around and come back, and follow when you turn away (asm 5555-5588, 5684-5793). A ship within 8192 KM and
+about level with you shoots within a few frames after the last torpedo is gone (asm 5795-5849), so an attack ahead brings
+about a hit every 3 seconds. Shooting a Zylon torpedo only explodes it, and so does shooting a meteor. Meteors come to every
+sector without a starbase, about 20 a minute, and hit like a torpedo; most pass by (asm 5609-5637). At most one meteor or Zylon torpedo is there at a time. A hit costs 100
 energy and may damage a system, except in novice missions; DAMAGE CONTROL and the system's name follow. Without shields it ends the mission
-(asm 3930-3966). Zylons in novice missions never shoot from behind (asm 5827).
+(asm 3930-3966). Zylons in novice missions never shoot from behind (asm 5827). As warrior or commander, some attack mainly from there (asm 5708-5714).
 
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
 254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
@@ -149,7 +153,8 @@ Pick two or three, about 10 minutes each. Look at the screen, not only at `snaps
 browser console throughout. Vary the mission level.
 
 1. **Combat.** Warp to a sector with 3 or 4 Zylons and clear it. Do hits land where you aim? Are the
-   explosions where the ships were? Fight in the aft view too.
+   explosions where the ships were? Fight in the aft view too, above novice against ships
+   that come from behind. Do they arrive, turn and return smoothly, without a jump or a streak?
 2. **Warp.** Go near and far, to the edges and corners of the chart, and to your own sector. Steer against the
    drift as commander. Change views, pause, and press H again during the warp.
 3. **Docking.** Fly the whole approach by hand. Arrive too fast, too low, off centre. Leave half way.

@@ -27,10 +27,10 @@ Run a single test file: `npx vitest run tests/math/FixedPoint.test.ts`
 ### Module Layout
 
 - **`core/`** — `GameLoop` (33-phase tick mirroring asm GAMELOOP), `GameState` (all mutable state, mirrors zero-page $62-$E3), `Clock` (steps and refreshes)
-- **`math/`** — Integer-only arithmetic: `PositionVector` (3-byte coordinates), `Rotation` (Minsky/HAKMEM-149), `Projection` (8-iteration binary division), `FixedPoint` (helpers + 8-bit LFSR RNG)
+- **`math/`** — Integer-only arithmetic: `PositionVector` (3-byte coordinates), `Rotation` (Minsky/HAKMEM-149), `Projection` (8-iteration binary division), `FixedPoint` (helpers, and `randomByte` for the ROM's RANDOM)
 - **`data/`** — ~14 read-only lookup tables extracted verbatim from the disassembled ROM. Comments cite assembly line numbers.
 - **`display/`** — Pure renderers (read `GameState`, write to `ImageData`). `Signals` has the background colors for shields, alert and hits (at most 3 flashes a second); `Instruments` computes what the control panel says about the tracked target; `HelpRenderer` draws the help over the finished picture. `modern/` draws every screen again as smooth shapes and text, with nothing from the classic renderers but their colors (`signals`, `panelColor`) and shared texts; it works in scan lines in both directions, and `Motion` and `Glide` blend between game steps. Native resolution 160×224 scan lines: 0-15 title bar, 16-207 space view, 208-223 control panel. A playfield row (`pixelRow`, 0-95) is 2 lines tall; a ship-shape row is 1 line tall. `ScreenGeometry` fills the window at the NTSC 12:7 pixel aspect ratio: it enlarges the buffer in whole steps, then scales that down smoothly so pixels stay even. The V key switches between two `Renderer`s that each draw every screen, `CompositeRenderer` (classic) and `modern/ModernRenderer`. Renderers never change `GameState` or use the game's random numbers (`Shimmer` has its own).
-- **`game/`** — Combat (torpedoes hit when the drawn shapes touch, by the tables in `DrawnShapes`), Tracking (which target the instruments follow), AttackComputer, Homing (torpedoes fired at full lock-on follow their target), Scan, Damage, Docking, GalaxyMap, Controls, Hyperwarp, Maneuver, Energy, Scoring, Mission (`endMission` is the only code that ends a mission)
+- **`game/`** — Combat (torpedoes hit when the drawn shapes touch, by the tables in `DrawnShapes`), Tracking (which target the instruments follow), AttackComputer, Homing (torpedoes fired at full lock-on follow their target), Scan, Damage, Docking, GalaxyMap, Controls, Hyperwarp, Maneuver (Zylon ships, their torpedoes, meteors), Energy, Scoring, Mission (`endMission` is the only code that ends a mission)
 - **`input/`** — `KeyBindings` is the only list of keys and buttons, for input and help alike. `KeyboardInput` + `GamepadInput` both write to shared `InputState` struct
 - **`audio/`** — `SoundEngine` empties `GameState.soundQueue`, which game code fills; `PokeyDriver` computes POKEY's registers as the ROM does (no Web Audio); `AudioMixer` plays them. Uses `Math.random`, never the game's `randomByte()`
 
@@ -38,10 +38,12 @@ Run a single test file: `npx vitest run tests/math/FixedPoint.test.ts`
 
 49 objects stored as parallel `Uint8Array`s in `GameState.obj`:
 - 0-1: Zylon ships, or starbase wings (PLAYER0/1)
-- 2: Zylon torpedo, or starbase centre (PLAYER2)
+- 2: Zylon torpedo, meteor, or starbase centre (PLAYER2)
 - 3-4: Player torpedoes / hyperwarp marker / transfer vessel (PLAYER3/4)
 - 5-16: Stars (12 objects)
 - 17-48: Explosion fragments / star trails
+
+Objects 0-2 with z = 0 are empty slots. After moving one, call `keepTarget`: Zylon ships fly through z = 0.
 
 ### Critical Conventions
 

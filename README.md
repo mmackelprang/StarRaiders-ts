@@ -121,7 +121,11 @@ Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** 
 
 The control panel shows the tracked target after T, and below that its bearings and range. Hold Right while the first bearing (theta) is positive and Down, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means that the target is behind you. Press **M** to track the other ship. The **Long-Range Scan** (L) shows your surroundings from above: whatever is ahead of you is above your ship.
 
-Zylons fire back. While your shields are up (S), space is tinted. A torpedo hit then flashes your screen once and may damage a subsystem, which the title line reports. If shields are down, a direct hit destroys your ship.
+New ships appear far ahead and come to you. They fly past, turn around and attack again, and turning away does not shake them off: they follow your turns. While a ship is near and about level with you, it shoots again soon after its last torpedo is gone. Its torpedoes home in on you, the more so the higher the level. On all levels but Novice ships also shoot from behind you, and Warriors and Commanders meet some that prefer to stay there, so watch for the minus sign before the range and use the Aft view (A). A Zylon torpedo can be shot down.
+
+**Meteors** drift slowly through every sector without a starbase. They are worth nothing, but hit like a torpedo.
+
+Raise your shields (S) before you enter a sector: space is then tinted. A torpedo hit then flashes your screen once and may damage a subsystem, which the title line reports. If shields are down, a direct hit destroys your ship.
 
 ### Energy Management
 
@@ -191,7 +195,7 @@ src/
     PositionVector.ts     # 3-byte coordinate arithmetic
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
     Projection.ts         # 8-iteration binary division + MAPTO80
-    FixedPoint.ts         # Integer helpers, LFSR random
+    FixedPoint.ts         # Integer helpers, random bytes
   assets/fonts/           # Inter, the font of modern graphics, with its licence
   data/                   # ~25 tables extracted verbatim from assembly
   display/                # Canvas renderers (playfield, sprites, HUD, chart)

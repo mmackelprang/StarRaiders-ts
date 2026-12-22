@@ -25,8 +25,11 @@ A separate project covers "real" 3D. This one stays close to the original.
 
 - 3D models, lighting, ship rotation, new gameplay, new sounds, touch controls.
 - Game rules or timing that depart from the ROM. Classic mode keeps its pixels.
-- Zylon attack logic (ships you pass do not return) and meteors. Both are separate later work.
 - Automatic view switching by the tracking computer.
+
+Zylon attack logic and meteors were on this list too. The owner included them on 2026-12-21 (issue #25):
+`src/game/Maneuver.ts` follows MANEUVER (asm 5524-5849), checked against the ROM's own code. Meteors came
+with it because the same routine creates them, in the object of the Zylon torpedo.
 
 What would make this a failure even if it works: it feels like a different game, or the two modes
 disagree about where something is or whether a shot hit.
