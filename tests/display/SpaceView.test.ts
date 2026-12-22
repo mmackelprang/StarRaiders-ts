@@ -84,6 +84,35 @@ describe('ships', () => {
     }
   });
 
+  it.each(SHIPS)('far away are at least the solid dot of classic graphics, 1 column by 2 lines: shape %i', shape => {
+    for (const distance of [5888, 6500, 7500, 8191]) {
+      put(0, 0, 0, distance, shape);
+      motion.reset();
+      step();
+      const dots = drawn().filter(m => m.kind === 'dot');
+      expect(dots.length, `${distance} KM`).toBe(1);
+      const [dot] = dots;
+      expect(dot.opacity).toBeCloseTo(1);
+      expect(dot.x).toBeCloseTo(80 * COLUMN);
+      expect(dot.y).toBeCloseTo((16 + 48 * 2 + 1) * LINE);
+      expect(Math.PI * dot.width * dot.height / 4).toBeGreaterThanOrEqual(COLUMN * 2 * LINE - 1e-6);
+    }
+  });
+
+  it('get their dot gradually, and none while their outline is large enough', () => {
+    let last = 0;
+    for (let distance = 256; distance < 8192; distance += 64) {
+      put(0, 0, 0, distance, ShapeType.ZylonFighter);
+      motion.reset();
+      step();
+      const opacity = drawn().find(m => m.kind === 'dot')?.opacity ?? 0;
+      if (distance <= 0xC00) expect(opacity).toBe(0);
+      expect(opacity - last, `${distance} KM`).toBeGreaterThanOrEqual(-1e-6);
+      expect(opacity - last).toBeLessThan(0.1);
+      last = opacity;
+    }
+  });
+
   it('move between two steps', () => {
     put(0, 0, 0, 1000, ShapeType.ZylonFighter);
     step();

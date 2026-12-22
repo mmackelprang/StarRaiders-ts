@@ -58,6 +58,14 @@ describe('size', () => {
       expect(shapeColumns(shape, 0x1700)).toBeCloseTo(Math.max(0.5, spriteWidth(shape, 7)));
     });
 
+  it('never gets smaller than the smallest classic sprite', () => {
+    for (const [, shape] of SINGLE) {
+      for (let distance = 0x1700; distance < 0x2000; distance += 32) {
+        expect(shapeColumns(shape, distance)).toBeGreaterThanOrEqual(spriteWidth(shape, 7));
+      }
+    }
+  });
+
   it('changes without jumps and never shrinks while an object approaches', () => {
     for (const shape of [...SINGLE.map(([, s]) => s), ShapeType.StarbaseCenter, ShapeType.PhotonTorpedo]) {
       for (let distance = 0x1FFF; distance > 0; distance -= 16) {
