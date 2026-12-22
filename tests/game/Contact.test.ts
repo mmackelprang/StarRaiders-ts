@@ -165,9 +165,27 @@ describe('the sparkle of torpedoes (asm lines 3285, 3302 and 3319)', () => {
     state.obj.zHi[3] = 0x02; // Now too near for a target at $10
     expect(checkCollisions(state)).toBe(-1);
 
-    putTorpedo(80, 48, 0x10);
+    putTorpedo(80, 48, 0); // As near as a target that is gone, which has distance 0
     removeTarget(state, 0);
     expect(checkCollisions(state)).toBe(-1);
+  });
+
+  it('does not show a torpedo that has gone out, so the next one starts without a contact', () => {
+    put(0, ShapeType.ZylonFighter, 80, 48, 2);
+    putTorpedo(80, 48, 2);
+    state.torpedoLife[0] = 0;
+    for (let n = 0; n < 40; n++) {
+      notePicture(state);
+      expect(state.contact[0]).toBe(-1);
+    }
+  });
+
+  it('does not last into the next mission', () => {
+    state.contact = [0, 1];
+    state.emptyZ[1] = { sign: 1, hi: 5, lo: 6 };
+    state.reset();
+    expect(state.contact).toEqual([-1, -1]);
+    expect(state.emptyZ[1]).toEqual(new GameState().emptyZ[1]);
   });
 
   it('is taken by every game step, and forgets a target that is gone', () => {
