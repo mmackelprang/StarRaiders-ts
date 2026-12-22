@@ -17,7 +17,7 @@ import { endMission } from './Mission';
 import { switchTarget } from './Tracking';
 
 /** Commands that work while the game is paused */
-const WORKS_WHILE_PAUSED: readonly GameCommand[] = [GameCommand.Pause, GameCommand.AbortMission];
+export const WORKS_WHILE_PAUSED: readonly GameCommand[] = [GameCommand.Pause, GameCommand.AbortMission];
 
 /** Carry out the commands of one frame in the order in which their keys were pressed */
 export function processCommands(state: GameState, commands: readonly GameCommand[]): void {

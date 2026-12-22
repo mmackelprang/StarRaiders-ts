@@ -46,6 +46,7 @@ function put(i: number, x: number, y: number, z: number, shape?: ShapeType): voi
 }
 
 function step(): void {
+  state.frame++;
   state.count256 = (state.count256 + 1) & 0xFF;
   motion.capture(state);
 }
@@ -53,7 +54,7 @@ function step(): void {
 /** What is drawn now, without the background and the texts */
 function drawn(alpha = 1) {
   page.context.marks = [];
-  renderer.render(state, alpha);
+  renderer.render(state, alpha, state.frame + alpha);
   return page.context.marks.filter(m => m.kind !== 'rect' && m.kind !== 'text');
 }
 
@@ -182,7 +183,7 @@ it('covers the whole picture in every window, and uses nothing of the classic on
     screen = new ScreenGeometry(page as unknown as HTMLCanvasElement);
     renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion, new DisplayOptions());
     page.context.marks = [];
-    renderer.render(state, 1);
+    renderer.render(state, 1, state.frame + 1);
 
     const { marks } = page.context;
     const bands = marks.filter(m => m.kind === 'rect' && m.width > page.width / 2).sort((a, b) => a.y - b.y);
@@ -201,7 +202,7 @@ it('covers the whole picture in every window, and uses nothing of the classic on
 describe('full-screen signals', () => {
   const background = () => {
     page.context.marks = [];
-    renderer.render(state, 1);
+    renderer.render(state, 1, state.frame + 1);
     const { style } = page.context.marks[0];
     return /rgba\((\d+),(\d+),(\d+),1\)/.exec(String(style))!.slice(1).map(Number);
   };

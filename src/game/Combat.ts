@@ -9,6 +9,7 @@
  */
 
 import { GameState } from '../core/GameState';
+import { EXPLOSION_WORK } from '../core/Pace';
 import { BARRELXTAB, HITMAXZTAB, HITMINZTAB } from '../data/CombatTables';
 import {
   POS_SIGN_POS, POS_SIGN_NEG, TORPEDO_ENERGY_COST,
@@ -262,6 +263,7 @@ export function removeTarget(state: GameState, i: number): void {
  * Asm reference: INITEXPL at lines 5853-5945.
  */
 export function initExplosion(state: GameState, sourceIdx: number): void {
+  state.work += EXPLOSION_WORK;
   state.explLife = 0x80; // 128 game loops
   state.maxSpaceObjIndex = NUMSPCOBJ_ALL - 1; // 48
 

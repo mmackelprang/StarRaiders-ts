@@ -60,6 +60,12 @@ function press(code: string, key = ''): void {
   frames(1);
 }
 
+/** Press a key of the game and wait for the step that carries it out. The one before can take 5 frames */
+function command(code: string): void {
+  press(code);
+  frames(5);
+}
+
 /** The 160x224 picture of classic graphics */
 const classicPicture = () => created.map(c => c.context).find(c => c.pixels.length > 0)!;
 
@@ -110,19 +116,19 @@ describe.each(['classic', 'modern'])('help in the running program with %s graphi
     toggle('title');
     press('Enter');
     for (const view of ['KeyF', 'KeyA', 'KeyL', 'KeyG']) {
-      press(view);
+      command(view);
       toggle(view === 'KeyG' ? 'chart' : 'mission');
     }
     press('KeyP');
     toggle('chart');
     press('KeyP');
     press('F1');
-    press('KeyF'); // Changing the view changes the help with it
+    command('KeyF'); // Changing the view changes the help with it
     expect(showsHelp('mission')).toBe(true);
-    press('KeyG');
+    command('KeyG');
     expect(showsHelp('chart')).toBe(true);
     press('F1');
-    press('KeyF');
+    command('KeyF');
     press('KeyP');
     toggle('mission');
     press('KeyP');
@@ -181,14 +187,14 @@ it('a mission starts at the level chosen on the title screen, with its chart', a
 describe('sound in the running program', () => {
   const flyFast = () => {
     press('Enter');
-    press('Digit9');
+    command('Digit9');
     frames(120);
     expect(heard().length).toBeGreaterThan(0);
   };
 
   it('plays the engines and the beep of a key', () => {
     press('Enter');
-    press('Digit0');
+    command('Digit0');
     frames(60);
     expect(heard()).toEqual([]);
     press('KeyS');
@@ -231,7 +237,7 @@ describe('the V key in the running program', () => {
     press('Enter');
     expect(isModern()).toBe(false);
     toggleTwice();
-    press('KeyA');
+    command('KeyA');
     toggleTwice();
     press('F1');
     toggleTwice();
@@ -240,8 +246,8 @@ describe('the V key in the running program', () => {
     press('F1');
     toggleTwice();
     press('KeyP');
-    press('KeyF');
-    press('KeyH');
+    command('KeyF');
+    command('KeyH');
     frames(60);
     toggleTwice();
     press('KeyP');
@@ -313,5 +319,98 @@ describe('modern graphics in the running program', () => {
     for (let n = 0; n < 20; n++) { colors.add(color()); frames(1); }
     expect(colors.size).toBeGreaterThan(5);
     expect(color()).not.toBe('rgba(0,0,0,1)');
+  });
+});
+
+describe('the pace of the game', () => {
+  type Key = readonly [frame: number, type: 'keydown' | 'keyup', code: string];
+  const tap = (frame: number, code: string, held = 1): Key[] => [[frame, 'keydown', code], [frame + held, 'keyup', code]];
+  /** A fight with everything in it: both views, a pause, steering, shots and hits */
+  const FIGHT: readonly Key[] = [
+    ...tap(5, 'KeyS'), ...tap(7, 'KeyC'), ...tap(30, 'KeyT'), ...tap(100, 'ArrowLeft', 60), ...tap(120, 'ArrowUp', 35),
+    ...Array.from({ length: 20 }, (_, n) => tap(13 + n * 17, 'Space', 1 + n % 5)).flat(),
+    ...tap(170, 'KeyP'), ...tap(195, 'KeyP'), ...tap(240, 'KeyA'), ...tap(270, 'ArrowRight', 40), ...tap(320, 'KeyF'),
+    ...tap(400, 'KeyP'),
+  ].sort((a, b) => a[0] - b[0]);
+
+  /** Play until the pause at the end. Returns the game, and the frames in which the keys really were pressed */
+  async function fight(mode: string, hertz: number, keys = FIGHT) {
+    saved.set(GRAPHICS_KEY, mode);
+    vi.spyOn(Date, 'now').mockReturnValue(77); // The seed
+    now = 0;
+    await load();
+    const { GameState } = await import('../src/core/GameState');
+    const { randomByte } = await import('../src/math/FixedPoint');
+    const reset = vi.spyOn(GameState.prototype, 'reset');
+    press('Enter');
+    const state = reset.mock.contexts[0] as InstanceType<typeof GameState>;
+    reset.mockRestore();
+    state.frame = 0;
+    state.galaxyMap[state.currentSector] = 4;
+    // A Zylon torpedo on its way to us
+    const [zero, vz] = [{ sign: 1, hi: 0, lo: 0 } as const, 0x80 | 80];
+    [state.shapeType[2], state.zylonTorpedoLife, state.obj.zVel[2]] = [0, 62, vz];
+    state.setX(2, zero);
+    state.setY(2, zero);
+    state.setZ(2, { ...zero, hi: 0x0A });
+    const pressed: Key[] = [];
+    let [steps, explosions] = [0, 0];
+    let last = state.count256;
+    while (pressed.length < keys.length) {
+      frames(1, hertz);
+      steps += (state.count256 - last) & 0xFF;
+      last = state.count256;
+      if (state.explLife === 0x7F) explosions++;
+      for (let next = keys[pressed.length]; next && next[0] <= state.frame; next = keys[pressed.length]) {
+        win.dispatchEvent(Object.assign(new Event(next[1]), { code: next[2], key: '', repeat: false }));
+        pressed.push([state.frame, next[1], next[2]]);
+      }
+    }
+    frames(10, hertz);
+    expect(state.isPaused).toBe(true);
+    vi.restoreAllMocks();
+    const { frame, soundQueue, ...game } = state;
+    return { game: JSON.stringify(game), random: randomByte(), pressed, steps, explosions };
+  }
+
+  it('is slower than 60 steps a second in a fight', async () => {
+    const { steps, explosions } = await fight('modern', 60);
+    expect(explosions).toBeGreaterThan(0);
+    expect(steps / 375).toBeGreaterThan(0.25);
+    expect(steps / 375).toBeLessThan(0.75);
+  });
+
+  it.each([['classic', 50], ['classic', 75], ['modern', 60], ['modern', 144], ['modern', 240]])(
+    'gives the same game for the same keys: %s graphics at %i Hz', async (mode, hertz) => {
+      const { pressed, explosions, ...here } = await fight(mode, hertz);
+      const { pressed: _, explosions: __, ...there } = await fight(mode === 'classic' ? 'modern' : 'classic', 60, pressed);
+      expect(here).toEqual(there);
+    });
+
+  it('moves the picture in every frame of a long step in modern graphics', async () => {
+    saved.set(GRAPHICS_KEY, 'modern');
+    await load();
+    press('Enter');
+    frames(60);
+    press('KeyC'); // This step takes 4 frames
+    const seen = [1, 2, 3].map(() => { frames(1); return JSON.stringify(dots()); });
+    expect(new Set(seen).size).toBe(3);
+  });
+
+  it('reacts to P, V, F1 and Escape within a long step', async () => {
+    press('Enter');
+    press('KeyC');
+    press('KeyC');
+    press('KeyV');
+    expect(isModern()).toBe(true);
+    press('F1');
+    saved.set(GRAPHICS_KEY, 'modern');
+    expect(showsHelp('mission')).toBe(true);
+    press('F1');
+    press('KeyP');
+    expect(modernTexts().join('')).toContain('PAUSED');
+    press('Escape');
+    press('F1');
+    expect(showsHelp('end')).toBe(true);
   });
 });

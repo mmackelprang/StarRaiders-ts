@@ -9,10 +9,12 @@ function install(search: string) {
   state.reset();
   const onTick = vi.fn();
   const onFrame = vi.fn();
+  const [advance, draw] = [vi.fn(), vi.fn()];
+  const pacerHost = { isRunning: () => true, step: () => 0, blank: vi.fn() };
   const clock = { start: vi.fn(), stop: vi.fn() };
   const host: UatHost = { location: { search } };
-  installUatHook({ state, clock, onTick, onFrame, screen: () => 'playing', graphics: () => 'modern' }, host);
-  return { state, onTick, onFrame, clock, host, api: host.__uat as UatApi };
+  installUatHook({ state, clock, onTick, onFrame, pacerHost, advance, draw, screen: () => 'playing', graphics: () => 'modern' }, host);
+  return { state, onTick, onFrame, pacerHost, advance, draw, clock, host, api: host.__uat as UatApi };
 }
 
 describe('installing the UAT hook', () => {
@@ -46,18 +48,30 @@ describe('a build', () => {
 
 describe('controlling time', () => {
   it('runs whole steps and draws the last one, only while frozen', () => {
-    const { api, onTick, onFrame, clock } = install('?uat');
+    const { api, onTick, onFrame, advance, draw, clock } = install('?uat');
     expect(() => api.step(1)).toThrow(/freeze/);
-    expect(onFrame).not.toHaveBeenCalled();
+    expect(advance).not.toHaveBeenCalled();
 
     api.freeze(true);
     expect(clock.stop).toHaveBeenCalledOnce();
     api.step(3);
-    expect(onTick).toHaveBeenCalledTimes(3);
-    expect(onFrame).toHaveBeenCalledExactlyOnceWith(1);
+    expect(advance).toHaveBeenCalledTimes(3);
+    expect(draw).toHaveBeenCalledOnce();
 
     api.freeze(false);
     expect(clock.start).toHaveBeenCalledExactlyOnceWith(onTick, onFrame);
+  });
+
+  it('tells the frames, and calls a listener after each of them', () => {
+    const { api, state, pacerHost } = install('?uat');
+    const { blank } = pacerHost;
+    state.frame = 12;
+    expect(api.frames()).toBe(12);
+    const listener = vi.fn();
+    api.everyFrame(listener);
+    pacerHost.blank();
+    expect(blank).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledOnce();
   });
 
   it('gives the same game for the same seed', () => {

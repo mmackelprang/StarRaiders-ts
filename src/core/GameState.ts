@@ -58,6 +58,10 @@ export class GameState {
   // === Counters ===
   count8 = 0;       // 0..7 wrap-around counter
   count256 = 0;     // 0..255 wrap-around counter
+  /** Frames of 1/60 second. Unlike the counters above it goes on while paused, and never starts again */
+  frame = 0;
+  /** Work of the present game step in processor cycles, see Pace.ts */
+  work = 0;
   clockTimer = 0; // Stardate clock countdown (40→0)
   idleCounterHi = 0;
   idleCounterLo = 0;
@@ -253,6 +257,7 @@ export class GameState {
     this.shipView = 0;
     this.count8 = 0;
     this.count256 = 0;
+    this.work = 0;
     this.clockTimer = 0; // The first game loop is a clock tick (asm lines 2877-2890 and 8864)
     this.maxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
     this.oldMaxSpaceObjIndex = NUMSPCOBJ_NORM - 1;

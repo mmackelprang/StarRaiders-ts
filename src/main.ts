@@ -6,6 +6,7 @@
 import { GameState } from './core/GameState';
 import { GameLoop } from './core/GameLoop';
 import { Clock } from './core/Clock';
+import { Pacer, PacerHost } from './core/Pacer';
 import { ScreenGeometry } from './display/ScreenGeometry';
 import { CompositeRenderer } from './display/CompositeRenderer';
 import { GraphicsMode } from './display/GraphicsMode';
@@ -17,6 +18,7 @@ import { DisplayOptions } from './display/DisplayOptions';
 import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
 import { GamepadInput } from './input/GamepadInput';
+import { StepInput } from './input/StepInput';
 import { MissionLevel } from './types';
 import { seedRandom } from './math/FixedPoint';
 import { controlShip } from './game/Commands';
@@ -39,7 +41,9 @@ const renderers: Record<GraphicsMode, Renderer> = {
 const state = new GameState();
 const gameLoop = new GameLoop(state);
 const clock = new Clock();
+/** What the devices say in this frame */
 const input = new InputState();
+const stepInput = new StepInput();
 const keyboard = new KeyboardInput();
 const gamepad = new GamepadInput();
 const sound = new SoundEngine();
@@ -101,6 +105,8 @@ function startGame(): void {
   state.reset(selectedDifficulty as MissionLevel);
   state.newTitlePhrase = 0xF0; // "FRONT VIEW"
   state.oldTrig0 = 0; // The press that starts the mission does not fire
+  stepInput.reset();
+  pacer.reset();
   motion.reset();
   motion.capture(state);
 }
@@ -123,44 +129,79 @@ function pollInput(): void {
   options.hasGamepad = gamepad.isConnected;
 }
 
-// --- One game step ---
-function onTick(): void {
+/** Read the devices during a mission. Pause and abort work at once, the rest waits for the next game step */
+function readInput(): void {
+  pollInput();
+  if (!state.isGameOver) stepInput.collect(input, state);
+}
+
+/** One game step. Returns its work, which decides how long it lasts */
+function gameStep(): number {
+  if (!state.isGameOver) controlShip(state, gameLoop, stepInput.take(state));
+  gameLoop.tick();
+  motion.capture(state);
+  const { work } = state;
+  state.work = 0;
+  return work;
+}
+
+/** 60 times a second, at any pace of the game: input, sound, and the time on the end screen */
+function onBlank(): void {
   if (appState === 'title') {
     updateTitleScreen();
     return;
   }
 
-  pollInput();
-
-  if (state.isGameOver) {
-    if (updateEndScreen(state, input.trigger)) {
-      returnToTitle();
-      return;
-    }
-  } else {
-    controlShip(state, gameLoop, input);
+  state.frame++;
+  const wasOver = state.isGameOver;
+  readInput();
+  if (wasOver && updateEndScreen(state, input.trigger)) {
+    returnToTitle();
+    return;
   }
 
-  // Run game logic
-  gameLoop.tick();
-  motion.capture(state);
-
-  // Update audio
+  // As in the ROM, before a game step that starts with this frame (VBIHNDLR, asm line 4066)
   sound.update(state);
-
-  options.showScreen(state.isGameOver ? 'end' : 'mission');
 }
 
-// --- One display refresh ---
+const pacerHost: PacerHost = {
+  isRunning: () => appState === 'playing' && !state.isPaused,
+  step: gameStep,
+  blank: onBlank,
+};
+const pacer = new Pacer(pacerHost);
+
+/** One frame of 1/60 second is over */
+function onTick(): void {
+  pacer.runFrame();
+}
+
+/** One display refresh, `alpha` of a frame after the last one */
 function onFrame(alpha: number): void {
+  pacer.runUntil(alpha);
+  draw(pacer.progress(alpha), alpha);
+}
+
+/** @param progress How much of the present game step has passed, 0 to 1 */
+function draw(progress: number, alpha: number): void {
   screen.checkDensity();
+  if (appState === 'playing') options.showScreen(state.isGameOver ? 'end' : 'mission');
   const renderer = renderers[options.graphics];
   if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics });
-  else renderer.render(state, alpha);
+  else renderer.render(state, progress, state.frame + alpha);
 }
 
 // Start the frame loop
 clock.start(onTick, onFrame);
 if (__UAT_HOOK__) {
-  installUatHook({ state, clock, onTick, onFrame, screen: () => appState, graphics: () => options.graphics });
+  installUatHook({
+    state, clock, onTick, onFrame, pacerHost,
+    advance: () => {
+      if (appState === 'playing' && !state.isGameOver) readInput(); // A key counts for the next step, however soon it is
+      pacer.advance();
+    },
+    draw: () => draw(1, 1),
+    screen: () => appState,
+    graphics: () => options.graphics,
+  });
 }

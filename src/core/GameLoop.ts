@@ -1,12 +1,13 @@
 /**
  * 33-phase main game loop — mirrors GAMELOOP at asm lines 2962-4000+.
  *
- * Each RAF tick executes one full iteration of this loop.
+ * Each tick is one full iteration of this loop. Pacer.ts decides when it runs.
  * Phases are executed sequentially; later phases will be filled in
  * as more game systems are implemented.
  */
 
 import { GameState } from './GameState';
+import { stepWork } from './Pace';
 import { ViewMode, ShapeType, SubSystem } from '../types';
 import { rotate } from '../math/Rotation';
 import { projection } from '../math/Projection';
@@ -43,11 +44,12 @@ export class GameLoop {
     const s = this.state;
 
     if (s.isPaused) return;
+    s.work += stepWork(s);
 
     // Phase 25 of the ROM's last loop: after the trigger, before torpedoes move (asm line 3906)
     steerTorpedoes(s);
 
-    // Phase 1: Sync with VBI (simulated — we're already frame-locked)
+    // Phase 1: Sync with VBI (Pacer.ts)
     s.isVbiSync = false;
 
     // Phase 2: Erase old PLAYFIELD objects (handled by renderer clearing)

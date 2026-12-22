@@ -49,13 +49,7 @@ export function installEar() {
     state: () => [...contexts].map(c => c.state).join() || 'none',
     audible,
     followFrames(uat) {
-      const { step } = uat;
-      uat.step = count => {
-        for (let i = 0; i < count; i++) {
-          step(1);
-          frames.push(audible());
-        }
-      };
+      uat.everyFrame(() => frames.push(audible()));
     },
     takeFrames() {
       const taken = frames;
