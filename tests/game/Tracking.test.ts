@@ -154,7 +154,7 @@ describe('firing Zylon ships (asm lines 5640, 5847-5848)', () => {
       const before = state.zylonTorpedoLife;
       state.newAttacker = -1;
       loop.tick();
-      if (state.zylonTorpedoLife > before) seen.add(state.newAttacker);
+      if (state.zylonTorpedoLife > before && state.shapeType[2] === ShapeType.PhotonTorpedo) seen.add(state.newAttacker);
       state.zylonTorpedoLife = 0; // Never hits us
     }
     return seen;

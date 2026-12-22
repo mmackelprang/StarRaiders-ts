@@ -74,12 +74,23 @@ export const ZYLONSHAPTAB: readonly ShapeType[] = [
 ];
 
 /**
- * Zylon flight pattern by sector population index.
+ * Zylon flight patterns, one of them at random: 0 attacks. The number is also the velocity index
+ * with which the pattern flies.
  * Asm: ZYLONFLPATTAB at line 11435.
  */
 // prettier-ignore
 export const ZYLONFLPATTAB: readonly number[] = [
   4, 4, 0, 0, 0, 1, 0, 0,
+];
+
+/**
+ * Velocities of Zylon ships by velocity index.
+ * Asm: ZYLONVELTAB at line 11445.
+ */
+// prettier-ignore
+export const ZYLONVELTAB: readonly number[] = [
+  62, 30, 16, 8, 4, 2, 1, 0,
+  0, NEG | 1, NEG | 2, NEG | 4, NEG | 8, NEG | 16, NEG | 30, NEG | 62,
 ];
 
 /**

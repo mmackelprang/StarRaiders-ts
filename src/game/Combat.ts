@@ -31,6 +31,8 @@ const TORPEDO_Z_VEL = 102;
 const TORPEDO_THROTTLE = 232;
 /** Value of oldTrig0 after a shot at full lock-on: neither pressed nor released (asm lines 6522 and 6530) */
 export const SECOND_SHOT = 0xA0;
+/** Turns of the Zylon ships without a torpedo after a hit on our ship (asm lines 3962-3963) */
+const TORPEDO_DELAY = 2;
 /** Explosion fragments disappear one by one from this lifetime on (asm line 8858) */
 const EXPLOSION_FADE = 24;
 /** Torpedoes of this age or older cannot destroy a Zylon basestar (asm line 7009) */
@@ -125,6 +127,14 @@ export function isTorpedoInFlight(state: GameState, t: number): boolean {
  */
 export function isEmptyTarget(state: GameState, i: number): boolean {
   return i < 3 && state.obj.zHi[i] === 0 && state.obj.zLo[i] === 0;
+}
+
+/**
+ * Keep a target that lands exactly on z = 0, which marks an empty slot: Zylon ships fly through
+ * there. A starbase has a guard of its own (updateDocking).
+ */
+export function keepTarget(state: GameState, i: number): void {
+  if (!state.isStarbaseSector && isEmptyTarget(state, i)) state.obj.zLo[i] = 1;
 }
 
 /** True if a PLAYER is there to be seen: spent torpedoes stay hidden until their slot is reused */
@@ -343,6 +353,7 @@ export function processPlayerHit(state: GameState): void {
   // Explosion at torpedo position
   initExplosion(state, 2);
   removeTarget(state, 2);
+  state.torpedoDelay = TORPEDO_DELAY;
 
   if (isAbsorbed) {
     state.hitBadness = HitBadness.ShieldsHit;

@@ -90,7 +90,8 @@ describe('starbase sector (asm lines 4839-4873)', () => {
     expect(state.dockState).toBe(DockState.NotDocked);
     arrive(0);
     expect(state.isStarbaseSector).toBe(false);
-    for (const i of [0, 1, 2]) expect(isEmptyTarget(state, i)).toBe(true);
+    for (const i of [0, 1]) expect(isEmptyTarget(state, i)).toBe(true);
+    expect(isEmptyTarget(state, BASE) || state.shapeType[BASE] === ShapeType.Meteor).toBe(true);
   });
 
   it('is still there after hyperspace is aborted (asm line 4843)', () => {

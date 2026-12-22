@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
-import { checkCollisions, fireTorpedo } from '../../src/game/Combat';
+import { checkCollisions, fireTorpedo, removeTarget } from '../../src/game/Combat';
 import { drawnShape, shapesTouch } from '../../src/game/DrawnShapes';
 import { PlayerRenderer } from '../../src/display/PlayerRenderer';
 import { coordFromSigned } from '../../src/math/PositionVector';
@@ -110,7 +110,6 @@ describe('a whole flight', () => {
     state.reset();
     state.newVelocity = 0;
     state.viewMode = view;
-    state.count256 = 1; // No Zylon torpedo in the way
     state.galaxyMap.fill(0);
     state.galaxyMap[0] = 1;
     state.shapeType[0] = ShapeType.ZylonFighter;
@@ -123,8 +122,11 @@ describe('a whole flight', () => {
     const loop = new GameLoop(state);
     fireTorpedo(state);
     for (let f = 0; f < 90 && state.killCount === 0; f++) {
-      for (const v of [state.obj.xVel, state.obj.yVel]) v[0] = 0;
+      for (const v of [state.obj.xVel, state.obj.yVel, state.obj.zVel]) v[0] = 0;
+      state.count256 = 4;
+      state.controlledZylon = 0; // It is the other ship's turn
       loop.tick();
+      removeTarget(state, 2);
     }
     return state.killCount === 1;
   }

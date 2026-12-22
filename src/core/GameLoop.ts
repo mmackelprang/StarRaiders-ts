@@ -19,7 +19,7 @@ import { randomByte, velToSigned } from '../math/FixedPoint';
 import {
   updateTorpedoes, checkCollisions, processHit, updateExplosion,
   checkZylonHit, processPlayerHit,
-  isPlayerPresent, isEmptyTarget,
+  isPlayerPresent, isEmptyTarget, keepTarget,
 } from '../game/Combat';
 import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
@@ -163,6 +163,7 @@ export class GameLoop {
       if (isPlayer && s.shapeType[i] === ShapeType.PhotonTorpedo) continue;
       if (isEmptyTarget(s, i)) continue;
       s.setZ(i, moveCoord(s.getZ(i), -velocity, isPlayer));
+      keepTarget(s, i);
     }
   }
 
@@ -177,6 +178,7 @@ export class GameLoop {
       if (!isPlayer && i < NUMSPCOBJ_NORM) continue;
       if (isEmptyTarget(s, i)) continue;
       s.setZ(i, moveCoord(s.getZ(i), velToSigned(s.obj.zVel[i]), isPlayer));
+      keepTarget(s, i);
       s.setX(i, moveCoord(s.getX(i), velToSigned(s.obj.xVel[i]), isPlayer));
       // BUG at $A419: the loop ends 3 components early, so objects 46..48 keep their y
       if (i >= 46) continue;
@@ -352,6 +354,7 @@ export class GameLoop {
 
         s.obj.xSign[i] = newX.sign; s.obj.xHi[i] = newX.hi; s.obj.xLo[i] = newX.lo;
         s.obj.zSign[i] = newZ.sign; s.obj.zHi[i] = newZ.hi; s.obj.zLo[i] = newZ.lo;
+        keepTarget(s, i);
       }
     }
 
@@ -369,6 +372,7 @@ export class GameLoop {
 
         s.obj.ySign[i] = newY.sign; s.obj.yHi[i] = newY.hi; s.obj.yLo[i] = newY.lo;
         s.obj.zSign[i] = newZ.sign; s.obj.zHi[i] = newZ.hi; s.obj.zLo[i] = newZ.lo;
+        keepTarget(s, i);
       }
     }
   }

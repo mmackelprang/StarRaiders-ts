@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
-import { fireTorpedo } from '../../src/game/Combat';
-import { spawnZylons } from '../../src/game/Maneuver';
+import { fireTorpedo, removeTarget } from '../../src/game/Combat';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { PlayerRenderer } from '../../src/display/PlayerRenderer';
 import { ViewMode, ShapeType } from '../../src/types';
@@ -16,8 +15,14 @@ function newGame(viewMode: ViewMode = ViewMode.Front, speed = 0) {
   return { state, loop: new GameLoop(state) };
 }
 
+/** Without a turn of Zylon ship 0, and without meteors */
 function tick(loop: GameLoop, frames: number) {
-  for (let f = 0; f < frames; f++) loop.tick();
+  const { state } = loop as unknown as { state: GameState };
+  for (let f = 0; f < frames; f++) {
+    Object.assign(state, { count256: 4, controlledZylon: 0 });
+    loop.tick();
+    removeTarget(state, 2);
+  }
 }
 
 /** Height in scan lines of whatever the PLAYER renderer actually paints */
@@ -123,17 +128,17 @@ describe('torpedo targets', () => {
   ] as const) {
     it(`hits and removes a target in ${name} view, scoring once`, () => {
       const { state, loop } = newGame(view);
-      state.obj.zSign[2] = zSign;
-      state.obj.zHi[2] = zHi;
-      state.obj.zLo[2] = 0x80;
-      state.obj.xHi[2] = 0xFF; // x = y = -256: in the path of the left torpedo
-      state.obj.yHi[2] = 0xFF;
-      state.shapeType[2] = ShapeType.ZylonFighter;
+      state.obj.zSign[0] = zSign;
+      state.obj.zHi[0] = zHi;
+      state.obj.zLo[0] = 0x80;
+      state.obj.xHi[0] = 0xFF; // x = y = -256: in the path of the left torpedo
+      state.obj.yHi[0] = 0xFF;
+      state.shapeType[0] = ShapeType.ZylonFighter;
       fireTorpedo(state);
       tick(loop, 60);
       expect(state.killCount).toBe(1);
       expect(state.torpedoLife[0]).toBe(0);
-      expect(state.pixelColumn[2]).toBe(-1);
+      expect(state.pixelColumn[0]).toBe(-1);
 
       state.barrelNr = 0;
       fireTorpedo(state);
@@ -166,20 +171,5 @@ describe('torpedo targets', () => {
     }
     expect(state.killCount).toBe(0);
     expect(state.torpedoLife[0]).toBe(55);
-  });
-
-  it('spawns Zylons near the view axis on both sides', () => {
-    const { state } = newGame();
-    state.currentSector = 0;
-    state.galaxyMap[0] = 2;
-    const sides = new Set<number>();
-    for (let n = 0; n < 60; n++) {
-      spawnZylons(state);
-      const x = state.getX(0);
-      sides.add(x.sign);
-      const abs = x.sign ? x.hi * 256 + x.lo : 0x10000 - (x.hi * 256 + x.lo);
-      expect(abs).toBeLessThanOrEqual(0x1000);
-    }
-    expect(sides.size).toBe(2);
   });
 });

@@ -124,6 +124,8 @@ export function controlShip(state: GameState, gameLoop: GameLoop, input: InputSt
   const isStillPressed = input.trigger && state.oldTrig0 === SECOND_SHOT;
   state.oldTrig0 = input.trigger ? 0 : 1;
   if (wasPaused || state.isPaused) return;
+  state.joystickX = input.joystickX;
+  state.joystickY = input.joystickY;
   if (isNewPress) fireTorpedo(state);
   if (isStillPressed) fireSecondTorpedo(state);
 

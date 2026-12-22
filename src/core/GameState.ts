@@ -86,6 +86,20 @@ export class GameState {
   pl3Hit = 0;      // Collision register for torpedo 0
   pl4Hit = 0;      // Collision register for torpedo 1
   oldTrig0 = 1;    // Previous trigger state (1=not pressed, 0=pressed, SECOND_SHOT=a second torpedo is due)
+  /** Joystick of this game step, -1 to 1 as in InputState. Zylon ships follow our turns ($C8, $C9) */
+  joystickX = 0;
+  joystickY = 0;
+
+  // Zylon ships 0 and 1, see Maneuver.ts. Lists of 6 hold z0, z1, x0, x1, y0, y1
+  controlledZylon = 0; // Ship that had the last turn ($A7)
+  flightPattern: Uint8Array = new Uint8Array(2); // 0 = attack ($A8)
+  milestoneTimer: Int8Array = new Int8Array(2); // Turns until new milestones ($AA)
+  milestoneIndex: Uint8Array = new Uint8Array(6); // Velocity indices to head for ($AC)
+  velocityIndex: Uint8Array = new Uint8Array(6); // Current velocity indices ($B2)
+  isBackAttack: Uint8Array = new Uint8Array(2); // 1 = attacks from behind ($B8)
+  followTimer: Int8Array = new Int8Array(4); // Game loops until x0, x1, y0, y1 follow our turn ($BA)
+  torpedoDelay = 0; // Turns without a new Zylon torpedo ($BE)
+
   isTracking = 0;  // 1 = our torpedoes follow homingTarget ($86)
   homingTarget = 0; // PLAYER that was tracked when the trigger was last pressed ($89)
   /** Player/Missile pixels of the PLAYERs ($0C2A, $0BF9), by which torpedoes are steered */
@@ -151,7 +165,7 @@ export class GameState {
   /** Veer-off velocity mask ($C6) */
   veerMask = 0;
   /** Arrival coordinate constraint mask ($C7) */
-  vicinityMask = 0xFF;
+  vicinityMask = 0;
 
   // === Sector / navigation ===
   currentSector = 0x48;  // Starting sector (center of chart)
@@ -260,7 +274,7 @@ export class GameState {
     this.warpTempColumn = 0;
     this.warpTempRow = 0;
     this.veerMask = 0;
-    this.vicinityMask = 0xFF;
+    this.vicinityMask = 0; // Set by the first warp
     this.currentSector = 0x48;
     this.isTrackCompOn = false;
     this.drainShields = 0;
@@ -293,6 +307,16 @@ export class GameState {
     this.zylonTorpedoLife = 0;
     this.hitTorpedoAge = 0;
     this.oldTrig0 = 1;
+    this.joystickX = 0;
+    this.joystickY = 0;
+    this.controlledZylon = 0;
+    this.flightPattern.fill(0);
+    this.milestoneTimer.fill(0);
+    this.milestoneIndex.fill(0);
+    this.velocityIndex.fill(0);
+    this.isBackAttack.fill(0);
+    this.followTimer.fill(0);
+    this.torpedoDelay = 0;
     this.isTracking = 0;
     this.homingTarget = 0;
     this.playerColumn.fill(0);
