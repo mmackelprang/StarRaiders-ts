@@ -160,7 +160,7 @@ function setState(s: GameState, partial: Fields): void {
       continue;
     }
     const current = Object.prototype.hasOwnProperty.call(fields, name) ? fields[name] : undefined;
-    if (current instanceof Uint8Array || Array.isArray(current)) {
+    if (current instanceof Uint8Array || current instanceof Int8Array || Array.isArray(current)) {
       for (const [i, entry] of Object.entries(value as Fields)) {
         if (!(Number(i) in current)) throw new Error(`set: ${name} has no entry ${i}`);
         current[Number(i)] = checkNumber(`${name}[${i}]`, entry);
@@ -180,7 +180,7 @@ function createApi(target: UatTarget) {
   return {
     /** The game in plain values, safe to pass out of the page */
     snapshot: () => takeSnapshot(target),
-    /** Seed the game's randomness (1-255). Takes effect from the next random number */
+    /** Seed the game's randomness with a whole number. Takes effect from the next random number */
     seed: (n: number) => seedRandom(n),
     /** Stop or restart the game's own clock */
     freeze(on: boolean): void {

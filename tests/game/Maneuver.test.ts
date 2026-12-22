@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
-import { isEmptyTarget, processHit } from '../../src/game/Combat';
+import { isEmptyTarget, processHit, removeTarget } from '../../src/game/Combat';
 import { controlShip } from '../../src/game/Commands';
 import { toggleShields } from '../../src/game/Controls';
 import { maneuverZylons } from '../../src/game/Maneuver';
@@ -356,6 +356,18 @@ describe('meteors (asm lines 5609-5637)', () => {
       state.shapeType[2] = ShapeType.PhotonTorpedo;
     }
     expect(places.size).toBeGreaterThan(25);
+  });
+
+  it('are on a collision course in 1 of 256 cases, not more', () => {
+    // Low bytes of 0 would let -256 count as a hit too, and make it 1 of 114
+    let close = 0;
+    for (let i = 0; i < 6000; i++) {
+      state.shapeType[2] = ShapeType.PhotonTorpedo;
+      removeTarget(state, 2);
+      while (state.shapeType[2] !== ShapeType.Meteor) loop.tick();
+      if ([state.obj.xHi[2], state.obj.yHi[2]].every(hi => hi === 0 || hi === 0xFF)) close++;
+    }
+    expect(close).toBeLessThan(38);
   });
 
   it('stay as long as they can be seen, unless a Zylon ship shoots', () => {

@@ -176,9 +176,12 @@ export class GameLoop {
     for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
       const isPlayer = i < NUM_PLAYER_OBJECTS;
       if (!isPlayer && i < NUMSPCOBJ_NORM) continue;
-      if (isEmptyTarget(s, i)) continue;
-      s.setZ(i, moveCoord(s.getZ(i), velToSigned(s.obj.zVel[i]), isPlayer));
-      keepTarget(s, i);
+      // An empty slot keeps its z, which marks it, but moves sideways like in the ROM. That gives the
+      // next object there its low bytes
+      if (!isEmptyTarget(s, i)) {
+        s.setZ(i, moveCoord(s.getZ(i), velToSigned(s.obj.zVel[i]), isPlayer));
+        keepTarget(s, i);
+      }
       s.setX(i, moveCoord(s.getX(i), velToSigned(s.obj.xVel[i]), isPlayer));
       // BUG at $A419: the loop ends 3 components early, so objects 46..48 keep their y
       if (i >= 46) continue;
