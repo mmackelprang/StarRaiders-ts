@@ -503,6 +503,12 @@ describe('pause', () => {
 });
 
 describe('title screen', () => {
+  it('ends with the credit for the original, then the port and its author', () => {
+    page.context.marks = [];
+    renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
+    expect(words(page.context.marks)).toMatch(/ORIGINAL:D\.NEUBAUER·ATARI1979TYPESCRIPTPORT·MARKMACKELPRANG$/);
+  });
+
   it('names the level and lists the keys for graphics and help', () => {
     page.context.marks = [];
     renderer.renderTitle({ level: 2, step: 0, graphics: 'modern' });
