@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - "Global Constraints" of the stage 1 and stage 2A/3a plans apply.
-- Values follow the ROM exactly, including digits and rounding. Lock-on is display only.
+- Values follow the ROM exactly, including digits and rounding. Lock-on is display only (in this stage; homing and the second torpedo followed).
 - The modern space view is being built on another branch. Keep changes to `src/main.ts`, `CompositeRenderer.ts` and `src/display/modern/` as small as possible.
 
 ## Review Focus
