@@ -68,6 +68,6 @@
 
 ## Finishing
 
-- [ ] UAT passes in both modes on at least 10 seeds, with every journey that makes sense in both modes running in both.
-- [ ] Classic and modern pictures side by side for every screen, checked by eye, for the owner.
-- [ ] `gate full` is green on the final commit. Put its summary in the pull request. Do not run `gate publish`.
+- [x] UAT passes in both modes on at least 10 seeds, with every journey that makes sense in both modes running in both.
+- [x] Classic and modern pictures side by side for every screen, checked by eye, for the owner.
+- [x] `gate full` is green on the final commit. Put its summary in the pull request. Do not run `gate publish`.
