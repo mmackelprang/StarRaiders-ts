@@ -45,7 +45,7 @@ const gamepad = new GamepadInput();
 const sound = new SoundEngine();
 
 // Seed RNG from current time
-seedRandom(Date.now() & 0xFF);
+seedRandom(Date.now());
 
 // Also in classic graphics, so that it is there when the player presses V
 loadFont();

@@ -74,13 +74,27 @@ describe('FixedPoint', () => {
       }
     });
 
-    it('produces different values', () => {
+    it('gives every value about equally often', () => {
       seedRandom(1);
-      const values = new Set<number>();
-      for (let i = 0; i < 50; i++) {
-        values.add(randomByte());
-      }
-      expect(values.size).toBeGreaterThan(5);
+      const counts = new Array(256).fill(0);
+      for (let i = 0; i < 256 * 400; i++) counts[randomByte()]++;
+      expect(Math.min(...counts)).toBeGreaterThan(300);
+      expect(Math.max(...counts)).toBeLessThan(500);
+    });
+
+    it('does not tell the next values by the last one', () => {
+      seedRandom(1);
+      const next = new Set<string>();
+      for (let i = 0; i < 20000; i++) if (randomByte() === 3) next.add([randomByte(), randomByte()].join());
+      expect(next.size).toBeGreaterThan(40);
+    });
+
+    it('starts differently for each seed, also a large one, 0 or a negative one', () => {
+      const starts = [0, -1, 1, 257, 1.8e12, 1.8e12 + 1, 0x5BD1E995, ...Array.from({ length: 500 }, (_, n) => n + 1000)].map(seed => {
+        seedRandom(seed);
+        return Array.from({ length: 6 }, randomByte).join();
+      });
+      expect(new Set(starts).size).toBe(starts.length);
     });
   });
 });

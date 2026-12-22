@@ -64,22 +64,22 @@ export function asr(v: number, bits: number): number {
 }
 
 /**
- * Random byte (0..255) using a simple LFSR to mimic Atari RANDOM register.
+ * Random byte (0..255), for RANDOM of the ROM. That register is a 17-bit counter in hardware which
+ * the ROM reads at irregular moments, so one value says nothing about the next. Here a generator
+ * with 32 bits of state (xorshift) does that: one with 8 bits repeats itself after 255 values.
  * State is module-level so it persists across calls.
  */
-let randomState = 0x01;
+let randomState = 1;
 
 export function randomByte(): number {
-  // 8-bit LFSR with polynomial x^8 + x^6 + x^5 + x^4 + 1
-  let bit = ((randomState >> 7) ^ (randomState >> 5) ^
-             (randomState >> 4) ^ (randomState >> 3)) & 1;
-  randomState = ((randomState << 1) | bit) & 0xFF;
-  if (randomState === 0) randomState = 1; // prevent lockup
-  return randomState;
+  randomState ^= randomState << 13;
+  randomState ^= randomState >>> 17;
+  randomState ^= randomState << 5;
+  return randomState >>> 24;
 }
 
-/** Seed the random number generator */
+/** Seed the random number generator with any integer */
 export function seedRandom(seed: number): void {
-  randomState = seed & 0xFF;
-  if (randomState === 0) randomState = 1;
+  // Spread small seeds over all bits. The state must not be 0
+  randomState = Math.imul(seed ^ 0x5BD1E995, 0x9E3779B1) || 1;
 }

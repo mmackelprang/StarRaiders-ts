@@ -1,6 +1,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
+import { removeTarget } from '../../src/game/Combat';
 import { countZylons, updateGalaxyMovement } from '../../src/game/GalaxyMap';
 import { GC_SECTORS } from '../../src/constants';
 import { randomByte, seedRandom } from '../../src/math/FixedPoint';
@@ -65,8 +66,7 @@ describe('GalaxyMap', () => {
 describe('setup of the Galactic Chart (asm lines 8515-8558)', () => {
   const LEVELS = [MissionLevel.Novice, MissionLevel.Pilot, MissionLevel.Warrior, MissionLevel.Commander];
 
-  /** The generator has 255 states, so this is every chart that there can be */
-  function forEveryChart(check: (state: GameState, level: MissionLevel, name: string) => void) {
+  function forManyCharts(check: (state: GameState, level: MissionLevel, name: string) => void) {
     const state = new GameState();
     for (const level of LEVELS) {
       for (let seed = 1; seed <= 255; seed++) {
@@ -78,7 +78,7 @@ describe('setup of the Galactic Chart (asm lines 8515-8558)', () => {
   }
 
   it('has level + 3 sectors of each kind, and nothing where our ship starts', () => {
-    forEveryChart((state, level, name) => {
+    forManyCharts((state, level, name) => {
       const counts = [0, 0, 0, 0, 0, 0];
       state.galaxyMap.forEach(content => counts[content]++);
       const n = level + 3;
@@ -88,7 +88,7 @@ describe('setup of the Galactic Chart (asm lines 8515-8558)', () => {
   });
 
   it('puts starbases off the edge, with four free neighbours', () => {
-    forEveryChart((state, _, name) => {
+    forManyCharts((state, _, name) => {
       state.galaxyMap.forEach((content, sector) => {
         if (content !== 5) return;
         const [row, column] = [sector >> 4, sector & 15];
@@ -100,7 +100,7 @@ describe('setup of the Galactic Chart (asm lines 8515-8558)', () => {
   });
 
   it('never loses a starbase in the first move of the Zylons', () => {
-    forEveryChart((state, _, name) => {
+    forManyCharts((state, _, name) => {
       state.zylonUnitTimer = 0;
       state.clockTimer = 0;
       updateGalaxyMovement(state);
@@ -111,7 +111,7 @@ describe('setup of the Galactic Chart (asm lines 8515-8558)', () => {
   it('takes no ships away, and warns before the first starbase is lost, in 15 minutes without a player', () => {
     const CLOCK_TICKS = 15 * 60 * 60 / 41; // One in 41 game loops
     const charts = [0, 0, 0, 0];
-    forEveryChart((state, level, name) => {
+    forManyCharts((state, level, name) => {
       let wasWarned = false;
       let ships = countZylons(state);
       for (let i = 0; i < CLOCK_TICKS; i++) {
@@ -128,8 +128,10 @@ describe('setup of the Galactic Chart (asm lines 8515-8558)', () => {
         if (state.newTitlePhrase === 0x13) wasWarned = true;
       }
     });
-    // The ROM's own code, run on a 6502 emulator with the same charts, gives these figures too
-    expect(charts, 'charts that lose a starbase').toEqual([254, 255, 255, 255]);
+    // The ROM's own code, run on a 6502 emulator, loses one in 245, 254, 254 and 255 of 255 charts
+    expect(charts[0], 'Novice charts that lose a starbase').toBeGreaterThan(232);
+    expect(charts[0]).toBeLessThan(254);
+    expect(Math.min(...charts.slice(1)), 'others').toBeGreaterThan(249);
   });
 });
 
@@ -160,15 +162,19 @@ describe('a turn of the Zylons (asm lines 8885-9095)', () => {
   it('comes first after 100 clock ticks, and picks a starbase to hunt at once', () => {
     chart({ [BASE]: 5, 0x38: 2 });
     const loop = new GameLoop(state);
-    for (let i = 0; i < 99 * 41; i++) loop.tick();
+    const tick = () => {
+      loop.tick();
+      removeTarget(state, 2); // A meteor could destroy the idle ship
+    };
+    for (let i = 0; i < 99 * 41; i++) tick();
     expect(units()).toEqual([[0x38, 2]]);
-    loop.tick();
+    tick();
     expect(state.huntSector).toBe(BASE);
     expect([state.huntTimer, state.zylonUnitTimer]).toEqual([7, 49]);
     expect(units()).toEqual([[0x37, 2]]);
-    for (let i = 0; i < 50 * 41 - 1; i++) loop.tick();
+    for (let i = 0; i < 50 * 41 - 1; i++) tick();
     expect(units()).toEqual([[0x37, 2]]);
-    loop.tick();
+    tick();
     expect(units()).not.toEqual([[0x37, 2]]);
   });
 
@@ -243,8 +249,10 @@ describe('a turn of the Zylons (asm lines 8885-9095)', () => {
         if (state.galaxyMap[0x05] === 0) moved[ships]++;
       }
     }
-    // The generator has every value but 0 once
-    expect(moved).toEqual([0, 254, 254, 191, 31]);
+    // Chances of 255, 255, 192 and 32 in 256
+    expect(Math.min(moved[1], moved[2])).toBeGreaterThan(250);
+    expect(Math.abs(moved[3] - 191)).toBeLessThan(25);
+    expect(Math.abs(moved[4] - 32)).toBeLessThan(18);
   });
 
   it('hunts one starbase for 8 turns, and then picks again', () => {
