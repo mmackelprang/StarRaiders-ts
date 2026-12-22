@@ -14,7 +14,9 @@ import { fireSecondTorpedo, fireTorpedo, SECOND_SHOT } from './Combat';
 import { setSpeed, toggleShields } from './Controls';
 import { engageHyperwarp, selectWarp } from './Hyperwarp';
 import { endMission } from './Mission';
-import { switchTarget } from './Tracking';
+import { switchTarget, viewKeyForTarget } from './Tracking';
+
+const NO_PHRASE = 0xFF;
 
 /** Commands that work while the game is paused */
 const WORKS_WHILE_PAUSED: readonly GameCommand[] = [GameCommand.Pause, GameCommand.AbortMission];
@@ -113,10 +115,29 @@ function processCommand(state: GameState, command: GameCommand): void {
   }
 }
 
+/** The names of the front and aft view */
+const VIEW_NAMES: readonly number[] = [0xF0, 0xF1];
+
+/**
+ * The tracking computer presses F or A for the player. The ROM shows no message for these keys. Here it
+ * names the view, but never takes away a message of the game. A damage report comes back by itself.
+ */
+function followTarget(state: GameState): void {
+  const key = viewKeyForTarget(state);
+  if (key === null || state.isPaused) return;
+
+  const { newTitlePhrase, titlePhrase, queuedTitlePhrase } = state;
+  const isFree = newTitlePhrase === NO_PHRASE && [NO_PHRASE, queuedTitlePhrase, ...VIEW_NAMES].includes(titlePhrase);
+  processCommand(state, key);
+  if (!isFree) state.newTitlePhrase = newTitlePhrase;
+}
+
 /** Apply one frame of commands, trigger and joystick to our ship */
 export function controlShip(state: GameState, gameLoop: GameLoop, input: InputState): void {
   const wasPaused = state.isPaused;
-  processCommands(state, input.commands);
+  // The ROM keeps one key at a time, and one that is pressed replaces that of the computer
+  if (input.commands.length > 0) processCommands(state, input.commands);
+  else followTarget(state);
   if (state.isGameOver) return; // Aborted
 
   // A new press fires. One made while paused is only remembered, so that it does not count later

@@ -112,7 +112,8 @@ export async function playAtRandom(game, seed) {
     hasPlayedEnough() && Object.keys(played.views).length === 4 && played.paused < played.frames / 5, played);
 
   await beReady();
-  const { tick } = await game.state();
+  const { tick, trackingOn } = await game.state();
+  if (trackingOn) await game.press('t'); // It would choose between F and A for us
   const views = [];
   for (const key of 'algf') views.push((await game.press(key)).view);
   game.expect('afterwards the game still runs and obeys', views.join() === 'aft,scan,chart,front' &&

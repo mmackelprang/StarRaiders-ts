@@ -90,7 +90,7 @@ describe('help content', () => {
       const shown = linesOn('title', hasGamepad);
       for (const line of linesOn('mission', hasGamepad)) expect(shown).toContainEqual(line);
       const texts = helpLayout('title', hasGamepad).map(t => t.text);
-      for (const name of ['LONG RANGE SCAN', 'ATTACK COMPUTER', 'TRACKING COMPUTER', 'HYPERWARP']) {
+      for (const name of ['LONG RANGE SCAN', 'ATTACK COMPUTER', 'VIEW TRACKS TARGET', 'HYPERWARP']) {
         expect(texts).toContain(name);
       }
     }
