@@ -140,7 +140,8 @@ function columnsPerCell(shape: ShapeType): number[] {
 
 /**
  * Width of a shape in columns at a distance in KM. It equals the classic sprite in the middle
- * of each classic size step, and changes evenly between them and beyond the first and last.
+ * of each classic size step, and changes evenly between them and before the first. It stays at
+ * least as wide as the last, so that nothing fades from view before it vanishes.
  */
 export function shapeColumns(shape: ShapeType, distance: number): number {
   const columns = columnsPerCell(shape);
@@ -148,5 +149,5 @@ export function shapeColumns(shape: ShapeType, distance: number): number {
   let cell = 0;
   while (cell < 6 && distance > CELL_MIDDLE[cell + 1]) cell++;
   const part = (distance - CELL_MIDDLE[cell]) / (CELL_MIDDLE[cell + 1] - CELL_MIDDLE[cell]);
-  return Math.max(0.5, columns[cell] + (columns[cell + 1] - columns[cell]) * part);
+  return Math.max(0.5, columns[7], columns[cell] + (columns[cell + 1] - columns[cell]) * part);
 }

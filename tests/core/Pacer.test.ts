@@ -34,6 +34,15 @@ describe('Pacer', () => {
     expect(log.slice(0, 6)).toBe('sbsbsb');
   });
 
+  it('waits for the next frame after a short step, however often the display draws', () => {
+    work = FRAME * 0.3;
+    for (let f = 0; f < 3; f++) {
+      for (const alpha of [0, 0.25, 0.5, 0.75, 1]) pacer.runUntil(alpha);
+      pacer.runFrame();
+    }
+    expect(log).toBe('sbsbsb');
+  });
+
   it.each([1.1, 1.35, 1.5, 2.75, 4.2])('a step of %f frames takes just that long on average, not whole frames', frames => {
     work = FRAME * frames;
     expect(count(2000) * frames / 2000).toBeCloseTo(1, 2);
