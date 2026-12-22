@@ -124,7 +124,8 @@ export async function run(game) {
 
   state = await game.state();
   const zylons = nearestSector(state, c => c >= 1 && c <= 4);
-  await warpTo(game, zylons);
+  await game.set({ zylonUnitTimer: 99 }); // They must not leave while we are on our way
+  if ((await warpTo(game, zylons))?.sector !== zylons) throw new Error('The warp to the Zylons did not arrive');
   expectMessage('red alert', await during(() => game.step(1), 150), 'redAlert');
 
   // --- Messages from a starbase ---

@@ -21,7 +21,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { Game } from './driver.mjs';
 import { KNOWN_FAILURES } from './known-failures.mjs';
-import { exitCode, judge } from './lib/outcome.mjs';
+import { exitCode, isFromDevServer, judge } from './lib/outcome.mjs';
 import { untilStuck } from './lib/patience.mjs';
 import { markdown } from './lib/report.mjs';
 
@@ -56,9 +56,12 @@ async function runJourney(browser, url, journey, seed) {
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') pageErrors.push(m.text()); });
-
   const game = new Game(page, { url, seed, name: journey.name, graphics: journey.graphics, resultsDir: RESULTS });
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    if (isFromDevServer(m.text())) game.notes.push(`Not from the game: ${m.text().split('\n')[0]}`);
+    else pageErrors.push(m.text());
+  });
   let error = null;
   try {
     await untilStuck(journey.run(game), () => `${game.frames} ${game.checks.length}`);

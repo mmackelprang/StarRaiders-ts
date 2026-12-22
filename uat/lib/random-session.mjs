@@ -3,6 +3,8 @@ import { nearestSector } from './play.mjs';
 import { createLogbook, LONGEST_WARP, randomSource } from './random-play.mjs';
 
 const FOUR_MINUTES = 4 * 60 * 60;
+/** Chance can keep a player from, say, docking for that long. Then play on, up to this */
+const AT_MOST = 2 * FOUR_MINUTES;
 const KEYS = [
   // Listed more often = pressed more often
   ...Array(12).fill('Space'),
@@ -13,7 +15,7 @@ const KEYS = [
 /** Keys that must not disturb a warp. Speed keys abort it, and Escape and P end or stop it */
 const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'x', 'F1', 'v'];
 const OTHER_VIEWS = ['a', 'l', 'g'];
-/** Well below what any seed reached: less means that something keeps the game from being played */
+/** Less, after the longest time, means that something keeps the game from being played */
 const AT_LEAST = { warps: 4, blindWarps: 1, kills: 1, dockings: 1, missions: 2 };
 
 /** A player who sometimes hits any key, and in between travels, fights and docks on purpose */
@@ -65,13 +67,16 @@ export async function playAtRandom(game, seed) {
     return isReady;
   }
 
-  for (let trip = 0; game.frames < FOUR_MINUTES; trip++) {
+  const { played, problems } = book;
+  const hasPlayedEnough = () => Object.entries(AT_LEAST).every(([what, count]) => played[what] >= count);
+
+  for (let trip = 0; game.frames < FOUR_MINUTES || (!hasPlayedEnough() && game.frames < AT_MOST); trip++) {
     await mash(200 + random(500));
     if (trip === 3) await game.press('Escape'); // By chance alone, some sessions are one long mission
     if (!await beReady()) break;
     if (state.warp !== 'off') await game.press('0');
 
-    const wantsStarbase = trip % 3 === 0 || state.energy < 4000 || state.damage.includes(2);
+    const wantsStarbase = trip % 3 === 0 || (trip > 6 && played.dockings === 0 && trip % 2 === 1) || state.energy < 4000 || state.damage.includes(2);
     const starbase = nearestSector(state, c => c === 5);
     const sector = wantsStarbase && starbase !== undefined ? starbase : nearestSector(state, c => c >= 1 && c <= 4);
     log.push(`${game.frames} warp to ${sector}`);
@@ -94,18 +99,17 @@ export async function playAtRandom(game, seed) {
     });
     await mash(random(150));
     if (!await beReady()) break;
-    if (state.inStarbaseSector) await dock(game, 4000);
+    // A starbase 60000 KM to the side can defeat our simple pilot: positions wrap at 65536, as in the ROM
+    if (state.inStarbaseSector) await dock(game, 2500);
     else await fight(game, 1200);
   }
   await game.screenshot('end');
 
-  const { played, problems } = book;
   game.expect('four minutes of play never break a rule of the game', problems.size === 0,
     { seed, problems: Object.fromEntries([...problems].slice(0, 5)) });
   game.expect('after every mission a new one can be played', stuck.length === 0, stuck);
   game.expect('the ship really travelled, fought and docked, in more than one mission',
-    Object.entries(AT_LEAST).every(([what, count]) => played[what] >= count) &&
-    Object.keys(played.views).length === 4 && played.paused < played.frames / 5, played);
+    hasPlayedEnough() && Object.keys(played.views).length === 4 && played.paused < played.frames / 5, played);
 
   await beReady();
   const { tick } = await game.state();

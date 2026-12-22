@@ -42,3 +42,11 @@ export function exitCode(statuses) {
   if (statuses.length === 0) return 2;
   return statuses.every(s => s === 'pass' || s === 'known failure') ? 0 : 1;
 }
+
+/**
+ * Is a console error about the connection Vite uses to reload edited pages? The game opens no websocket,
+ * and on a busy computer this one sometimes fails. Vite's other errors do count: a file may be broken
+ */
+export function isFromDevServer(text) {
+  return /^WebSocket connection to 'ws:\/\/.*token=.* failed/.test(text) || text.startsWith('[vite] failed to connect to websocket');
+}

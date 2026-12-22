@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exitCode, judge } from '../../uat/lib/outcome.mjs';
+import { exitCode, isFromDevServer, judge } from '../../uat/lib/outcome.mjs';
 
 const pass = label => ({ label, status: 'pass' });
 const fail = label => ({ label, status: 'fail' });
@@ -52,4 +52,11 @@ describe('the exit code', () => {
     }
     expect(exitCode([])).toBe(2);
   });
+});
+
+it("tells Vite's own connection errors from errors of the game", () => {
+  expect(isFromDevServer("WebSocket connection to 'ws://127.0.0.1:63872/?token=fzYw' failed: Error in connection establishment")).toBe(true);
+  expect(isFromDevServer('[vite] failed to connect to websocket.\nyour current setup:')).toBe(true);
+  expect(isFromDevServer('[vite] Internal Server Error\nUnexpected token')).toBe(false);
+  expect(isFromDevServer('Uncaught TypeError: x is undefined')).toBe(false);
 });
