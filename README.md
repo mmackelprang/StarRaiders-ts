@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (887 tests)
+npm test              # single run (888 tests)
 npm run test:watch    # watch mode
 ```
 
