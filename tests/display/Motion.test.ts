@@ -297,12 +297,17 @@ describe('torpedoes that follow a target', () => {
     const loop = new GameLoop(state);
     const motion = new Motion();
     const input = new InputState();
-    const tick = () => { loop.tick(); motion.capture(state); };
+    let steps = 0;
+    const tick = () => {
+      state.count256 = 1; // In this step of a cycle no Zylon attacks
+      loop.tick();
+      state.count256 = ++steps & 0xFF; // Or Motion would take the game for paused
+      motion.capture(state);
+    };
     for (let i = 0; i < 30; i++) {
       state.shapeType[0] = ShapeType.ZylonFighter;
       for (const [axis, value] of [['setX', 450], ['setY', 400], ['setZ', 2600]] as const) state[axis](0, coordFromSigned(value));
       state.obj.xVel[0] = state.obj.yVel[0] = state.obj.zVel[0] = 0;
-      state.count256 = 1; // No attack
       tick();
     }
 
@@ -311,7 +316,6 @@ describe('torpedoes that follow a target', () => {
     for (let n = 0; n < 60 && state.killCount === 0; n++) {
       input.trigger = n < 3;
       controlShip(state, loop, input);
-      state.count256 = 1;
       tick();
       for (const torpedo of [0, 1]) {
         const [from, middle, to] = [0, 0.5, 1].map(alpha => motion.view(torpedo + 3, alpha));
@@ -327,13 +331,15 @@ describe('torpedoes that follow a target', () => {
 
     // The left torpedo becomes the marker of the warp: it must not fly there
     engageHyperwarp(state);
-    tick();
+    let seen = 0;
     for (let n = 0; n < 200; n++) {
       const before = motion.view(3, 1);
       tick();
       const [from, to] = [motion.view(3, 0), motion.view(3, 1)];
       if (!before || !from || !to || to.isNew) continue;
+      seen++;
       expect(Math.hypot(to.x - from.x, to.y - from.y), `warp step ${n}`).toBeLessThan(200);
     }
+    expect(seen).toBeGreaterThan(100);
   });
 });
