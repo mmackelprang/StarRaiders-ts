@@ -88,6 +88,7 @@ describe('Long-Range Scan (asm lines 3562-3590, 9480-9515)', () => {
   });
 
   it('shows a starbase where it is', () => {
+    state.galaxyMap[state.currentSector] = 5;
     spawnStarbase(state);
     state.setX(2, coordFromSigned(0));
     state.setZ(2, coordFromSigned(0x7100));
