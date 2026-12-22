@@ -3,8 +3,12 @@ import { Clock } from '../../src/core/Clock';
 import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
 import { Motion, projectSmooth } from '../../src/display/modern/Motion';
+import { controlShip } from '../../src/game/Commands';
+import { engageHyperwarp } from '../../src/game/Hyperwarp';
+import { InputState } from '../../src/input/InputState';
 import { initExplosion, updateExplosion } from '../../src/game/Combat';
 import { seedRandom } from '../../src/math/FixedPoint';
+import { coordFromSigned } from '../../src/math/PositionVector';
 import { projection } from '../../src/math/Projection';
 import { ShapeType, ViewMode } from '../../src/types';
 
@@ -256,5 +260,86 @@ describe('Clock', () => {
   it('does not make up for a minute in a hidden tab', () => {
     const { steps } = run([16, 33, 60_000]);
     expect(steps[2]).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('a star trail that wraps around far behind the ship (#23)', () => {
+  it('is not blended across the view', () => {
+    const state = new GameState();
+    const motion = new Motion();
+    state.reset();
+    state.maxSpaceObjIndex = 48;
+    const place = (z: number) => {
+      state.setX(20, coordFromSigned(100));
+      state.setY(20, coordFromSigned(100));
+      state.setZ(20, coordFromSigned(z));
+      state.count256 = (state.count256 + 1) & 0xFF;
+      motion.capture(state);
+    };
+    place(-64_800);
+    place(-65_300);
+    expect(motion.view(20, 0.5)!.z).toBeCloseTo(-65_050);
+    place(65_236);
+    for (const alpha of [0, 0.5, 1]) expect(motion.view(20, alpha)!.z).toBe(65_236);
+  });
+});
+
+describe('torpedoes that follow a target', () => {
+  it('glide to the hit in every step, both of them, and nothing streaks through the warp afterwards', () => {
+    seedRandom(5);
+    const state = new GameState();
+    state.reset();
+    state.newVelocity = 0;
+    state.drainAttComp = 2;
+    state.galaxyMap.fill(0);
+    state.galaxyMap[0] = 1; // The mission goes on
+    state.galaxyMap[state.currentSector] = 1;
+    const loop = new GameLoop(state);
+    const motion = new Motion();
+    const input = new InputState();
+    let steps = 0;
+    const tick = () => {
+      state.count256 = 1; // In this step of a cycle no Zylon attacks
+      loop.tick();
+      state.count256 = ++steps & 0xFF; // Or Motion would take the game for paused
+      motion.capture(state);
+    };
+    for (let i = 0; i < 30; i++) {
+      state.shapeType[0] = ShapeType.ZylonFighter;
+      for (const [axis, value] of [['setX', 450], ['setY', 400], ['setZ', 2600]] as const) state[axis](0, coordFromSigned(value));
+      state.obj.xVel[0] = state.obj.yVel[0] = state.obj.zVel[0] = 0;
+      tick();
+    }
+
+    const turns = [new Set<number>(), new Set<number>()];
+    const flying = [0, 0];
+    for (let n = 0; n < 60 && state.killCount === 0; n++) {
+      input.trigger = n < 3;
+      controlShip(state, loop, input);
+      tick();
+      for (const torpedo of [0, 1]) {
+        const [from, middle, to] = [0, 0.5, 1].map(alpha => motion.view(torpedo + 3, alpha));
+        if (!from || !middle || !to) continue;
+        if (flying[torpedo]++ > 0) expect(from.isNew, `torpedo ${torpedo}, step ${n}`).toBe(false);
+        for (const axis of ['x', 'y', 'z'] as const) expect(middle[axis]).toBeCloseTo((from[axis] + to[axis]) / 2);
+        turns[torpedo].add(state.obj.xVel[torpedo + 3]);
+      }
+    }
+    expect(state.killCount).toBe(1);
+    expect(Math.min(...flying)).toBeGreaterThan(5);
+    for (const speeds of turns) expect(speeds.size).toBeGreaterThan(2); // They did change direction
+
+    // The left torpedo becomes the marker of the warp: it must not fly there
+    engageHyperwarp(state);
+    let seen = 0;
+    for (let n = 0; n < 200; n++) {
+      const before = motion.view(3, 1);
+      tick();
+      const [from, to] = [motion.view(3, 0), motion.view(3, 1)];
+      if (!before || !from || !to || to.isNew) continue;
+      seen++;
+      expect(Math.hypot(to.x - from.x, to.y - from.y), `warp step ${n}`).toBeLessThan(200);
+    }
+    expect(seen).toBeGreaterThan(100);
   });
 });

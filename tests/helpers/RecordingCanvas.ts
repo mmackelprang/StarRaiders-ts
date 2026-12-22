@@ -6,7 +6,7 @@ type Matrix = [sx: number, sy: number, x: number, y: number];
 
 /** Something drawn, in canvas pixels. A `dot` is a filled arc, a `shape` a filled Path2D */
 export interface Mark {
-  kind: 'dot' | 'shape' | 'rect' | 'image' | 'line';
+  kind: 'dot' | 'shape' | 'rect' | 'image' | 'line' | 'text';
   /** Middle; for a line its start */
   x: number;
   y: number;
@@ -15,9 +15,12 @@ export interface Mark {
   opacity: number;
   style: unknown;
   source?: unknown;
+  /** For kind 'text'. x is its left edge and y its baseline */
+  text?: string;
+  font?: string;
 }
 
-const PASSIVE = ['beginPath', 'closePath', 'clip', 'rect', 'ellipse'];
+const PASSIVE = ['beginPath', 'closePath', 'clip', 'rect', 'ellipse', 'quadraticCurveTo'];
 
 /** Records what is drawn on a canvas, and refuses numbers that a browser would refuse or ignore */
 export class RecordingContext {
@@ -28,6 +31,9 @@ export class RecordingContext {
   strokeStyle: unknown = '#000';
   globalAlpha = 1;
   lineWidth = 1;
+  font = '10px sans-serif';
+  /** Width of a letter per font size, except for the narrow ones */
+  static letterWidth = 0.66;
   private matrix: Matrix = [1, 1, 0, 0];
   private stack: Matrix[] = [];
   private arcs: [number, number, number][] = [];
@@ -43,6 +49,17 @@ export class RecordingContext {
     this.marks.push({ kind, x: x * sx + dx, y: y * sy + dy, width: width * sx, height: height * sy, opacity: this.globalAlpha * Number(alpha), style, source });
   }
 
+  getTransform() { const [a, d, e, f] = this.matrix; return { a, b: 0, c: 0, d, e, f }; }
+  private fontSize(): number { return Number(/([\d.]+)px/.exec(this.font)![1]); }
+  measureText(text: string): { width: number } {
+    const widths = Array.from(text, char => ('1I .:'.includes(char) ? 0.6 : 1) * RecordingContext.letterWidth * this.fontSize());
+    return { width: widths.reduce((sum, w) => sum + w, 0) };
+  }
+  fillText(text: string, x: number, y: number): void {
+    check('fillText', [x, y, this.fontSize()]);
+    this.mark('text', x, y, this.measureText(text).width, this.fontSize(), this.fillStyle);
+    Object.assign(this.marks[this.marks.length - 1], { text, font: this.font });
+  }
   save(): void { this.stack.push([...this.matrix]); }
   restore(): void { this.matrix = this.stack.pop()!; }
   setTransform(a: number, _b: number, _c: number, d: number, e: number, f: number): void { check('setTransform', [a, d, e, f]); this.matrix = [a, d, e, f]; }
@@ -115,7 +132,7 @@ export function stubPage(size: { innerWidth: number; innerHeight: number; device
   const created: RecordingCanvas[] = [];
   const createElement = () => { created.push(recordingCanvas()); return created[created.length - 1]; };
   const win = Object.assign(new EventTarget(), { devicePixelRatio: 1, ...size });
-  const doc = Object.assign(new EventTarget(), { hidden: false, getElementById: () => page, createElement });
+  const doc = Object.assign(new EventTarget(), { hidden: false, getElementById: () => page, createElement, fonts: { add() {} } });
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', doc);
   vi.stubGlobal('Path2D', RecordingPath);

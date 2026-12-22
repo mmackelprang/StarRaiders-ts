@@ -1,9 +1,11 @@
 import { GameState } from '../core/GameState';
+import { TitleScreen } from './TitleScreen';
 
-/** Draws the game on the page. Renderers never change the state */
+/** Draws a whole picture on the page. Never changes the state */
 export interface Renderer {
-  /** @param alpha Time since the last game step, from 0 (just done) to 1 (the next is due) */
+  /** @param alpha Time since the last game step, 0 to 1 of a step */
   render(state: GameState, alpha: number): void;
-  /** The window changed size */
+  renderTitle(title: TitleScreen): void;
+  /** Fit the picture to the window. The next picture is drawn at once after that */
   resize(): void;
 }

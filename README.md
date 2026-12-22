@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (794 tests)
+npm test              # single run (850 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -50,7 +50,7 @@ npm run uat
 
 ## Controls
 
-Press **?** or **F1** at any time, also on the title screen and while paused, to show the keys. The title screen lists all of them. The same key hides them. During a mission the keys stand at the top and bottom of the view, so you can go on fighting. Gamepad controls are listed once the browser has seen the gamepad: press one of its buttons.
+Press **?** or **F1** at any time, also on the title screen and while paused, to show the keys. The title screen lists all of them. The same key hides them. During a mission the keys stand at the edges of the view and the game shows through, so you can go on fighting. Gamepad controls are listed once the browser has seen the gamepad: press one of its buttons.
 
 ### Flight
 
@@ -84,10 +84,12 @@ Press **?** or **F1** at any time, also on the title screen and while paused, to
 | Key | Action |
 |-----|--------|
 | Enter or Space | Start the mission (title screen) |
-| P | Pause / unpause. The title line shows PAUSED |
+| P | Pause / unpause. The title line says PAUSED, or in modern graphics the middle of the view or the space above the chart |
 | Escape | Abort mission |
 | ? or F1 | Show / hide the help |
 | V | Classic or modern graphics (works everywhere, and is remembered) |
+
+**Classic** graphics show the game as the Atari did. **Modern** graphics draw everything as smooth shapes and text that glide instead of jumping: the same places, information, colors and rules in another look.
 
 ### Gamepad
 
@@ -104,10 +106,10 @@ Destroy all Zylon ships on the Galactic Chart before they surround and destroy y
 Press **G** to view the strategic map. The chart is a 16x8 grid of sectors. Each sector may contain:
 
 - **Empty space** (blank)
-- **1-4 Zylon ships** (numbered)
+- **A group of up to 4 Zylon ships** (one icon for one or two ships, then one for three and one for four, as in the original)
 - **A starbase** (special icon) — dock here for repairs and refueling
 
-Two dots flicker on the chart: your ship and the hyperwarp destination. Move the destination with the joystick (arrow keys), then press **H** to engage hyperwarp. Below the grid the chart shows the energy that this warp costs, the Zylon ships in the chosen sector, the star date, and a letter for each subsystem (photon torpedoes, engines, shields, computer, long-range scan, radio), which changes color when it is damaged and again when it is destroyed.
+Two dots flicker on the chart: your ship and the hyperwarp destination. In modern graphics your ship is a white dot in a pulsing sector, and the destination a ring. Move the destination with the joystick (arrow keys), then press **H** to engage hyperwarp. Below the grid the chart shows the energy that this warp costs, the Zylon ships in the chosen sector, the star date, and a letter for each subsystem (photon torpedoes, engines, shields, computer, long-range scan, radio), which changes color when it is damaged and again when it is destroyed (in modern graphics it also gets a frame, then a filled box).
 
 Zylons will gradually advance toward your starbases. When they occupy the sectors to the north, east, south and west of one, the title line warns STARBASE SURROUNDED. Destroy one of the four units before they move again, or the starbase is lost.
 
@@ -190,9 +192,10 @@ src/
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
     Projection.ts         # 8-iteration binary division + MAPTO80
     FixedPoint.ts         # Integer helpers, LFSR random
+  assets/fonts/           # Inter, the font of modern graphics, with its licence
   data/                   # ~25 tables extracted verbatim from assembly
   display/                # Canvas renderers (playfield, sprites, HUD, chart)
-    modern/               # Smooth shapes and motion for the front and aft view
+    modern/               # Modern graphics: every screen as smooth shapes and text
   game/                   # Combat, AI, hyperwarp, docking, damage, scoring
   input/                  # Keyboard + Gamepad API
   audio/                  # Web Audio API synthesis (POKEY-style)
@@ -211,6 +214,7 @@ src/
 - **Original game:** Doug Neubauer, Atari Inc., 1979
 - **Assembly source:** Reverse-engineered and annotated by [Lorenz Wiest](https://github.com/lwiest/StarRaiders), used as the single source of truth for this port
 - **TypeScript port:** Built with Claude Code
+- **Font of modern graphics:** [Inter](https://github.com/rsms/inter) 4.1 by The Inter Project Authors, under the [SIL Open Font License](src/assets/fonts/Inter-LICENSE.txt)
 
 ## License
 

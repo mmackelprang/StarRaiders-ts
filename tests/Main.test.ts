@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { drawRomTextAt } from '../src/display/RomText';
 import { helpLayout } from '../src/display/HelpRenderer';
-import { TitleLineRenderer, titleText } from '../src/display/TitleLineRenderer';
 import { PF_WIDTH, PF_Y_OFFSET, SCREEN_HEIGHT } from '../src/constants';
-import { GameState } from '../src/core/GameState';
-import { HelpScreen } from '../src/input/KeyBindings';
+import { HelpScreen, helpGroups } from '../src/input/KeyBindings';
 import { FakeAudioContext } from './helpers/Audio';
 import { RecordingCanvas, stubPage } from './helpers/RecordingCanvas';
 
@@ -61,14 +59,21 @@ function press(code: string, key = ''): void {
   frames(1);
 }
 
-/** The 160x224 picture. In modern graphics it has only the text */
+/** The 160x224 picture of classic graphics */
 const classicPicture = () => created.map(c => c.context).find(c => c.pixels.length > 0)!;
 
-/** Text in the title bar, as pixels */
-const titleBar = () => classicPicture().pixels.slice(0, PF_WIDTH * PF_Y_OFFSET * 4);
+/** Texts of modern graphics */
+const modernTexts = () => page.context.marks.filter(m => m.kind === 'text').map(m => m.text!);
 
-/** True if the picture has all pixels of the help for a screen */
+/** True if the picture has the help for a screen: all texts, or all pixels in classic graphics */
 function showsHelp(screen: HelpScreen): boolean {
+  if (saved.get(GRAPHICS_KEY) === 'modern') {
+    const wanted = helpGroups(screen, false).flatMap(g => g.lines)
+      .map(l => (screen === 'title' ? l.longAction ?? l.action : l.action));
+    const seen = modernTexts();
+    // The end screen itself says CONTINUE too, but not how to close the help
+    return wanted.every(text => seen.includes(text)) && seen.includes('CLOSE');
+  }
   const expected = { width: PF_WIDTH, height: SCREEN_HEIGHT, data: new Uint8ClampedArray(PF_WIDTH * SCREEN_HEIGHT * 4) };
   for (const { text, column, line, color } of helpLayout(screen, false)) {
     drawRomTextAt(text, expected as unknown as ImageData, column * 8, PF_Y_OFFSET + line, color);
@@ -123,6 +128,27 @@ describe.each(['classic', 'modern'])('help in the running program with %s graphi
     press('F1');
     expect(showsHelp('title')).toBe(true); // The title screen it is
   });
+});
+
+it('the font of modern graphics is loaded at once, whatever the graphics, and nobody waits for it', async () => {
+  let loads = 0;
+  vi.stubGlobal('FontFace', class { load() { loads++; return new Promise(() => {}); } });
+  await load();
+  expect(loads).toBe(2);
+  press('Space');
+  expect(classicPicture().pixels.length).toBeGreaterThan(0);
+});
+
+it.each(['classic', 'modern'])('the help lists the gamepad as soon as there is one, in %s graphics', async mode => {
+  saved.set(GRAPHICS_KEY, mode);
+  await load();
+  const picture = () => (mode === 'modern' ? modernTexts() : [...classicPicture().pixels]);
+  press('F1');
+  const without = picture();
+  vi.stubGlobal('navigator', { getGamepads: () => [{ axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }] });
+  frames(2);
+  expect(picture()).not.toEqual(without);
+  if (mode === 'modern') expect(modernTexts()).toContain('STICK  D-PAD');
 });
 
 it('a mission starts at the level chosen on the title screen, with its chart', async () => {
@@ -254,15 +280,12 @@ describe('modern graphics in the running program', () => {
   it('stand still and say PAUSED while the game is paused', () => {
     press('KeyP');
     const paused = dots();
-    const state = Object.assign(new GameState(), { isPaused: true });
-    const bar = { width: PF_WIDTH, height: SCREEN_HEIGHT, data: new Uint8ClampedArray(PF_WIDTH * SCREEN_HEIGHT * 4) };
-    new TitleLineRenderer().renderToImageData(titleText(state), bar as unknown as ImageData, 0);
-    expect(titleBar()).toEqual(bar.data.slice(0, titleBar().length));
+    expect(modernTexts().join('')).toContain('PAUSED');
     frames(9, 144);
     expect(dots()).toEqual(paused);
     press('KeyP');
     frames(5);
-    expect(titleBar()).not.toEqual(bar.data.slice(0, titleBar().length));
+    expect(modernTexts().join('')).not.toContain('PAUSED');
     expect(dots()).not.toEqual(paused);
   });
 

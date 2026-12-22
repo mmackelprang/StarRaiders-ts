@@ -2,6 +2,7 @@ import { expectOutcomeShown, nearestSector, selectSector } from '../lib/play.mjs
 
 export const name = 'escape';
 export const stage = 1;
+export const looks = 'both';
 
 export async function run(game) {
   const start = await game.start();

@@ -2,6 +2,7 @@ import { placeZylon } from '../lib/play.mjs';
 
 export const name = 'gamepad';
 export const stage = 1;
+export const looks = 'both';
 
 const DPAD = { up: 12, down: 13, left: 14, right: 15 };
 

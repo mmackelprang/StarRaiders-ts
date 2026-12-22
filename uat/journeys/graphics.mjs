@@ -1,7 +1,33 @@
 import { around, SPACE_VIEW } from '../driver.mjs';
+import { selectSector } from '../lib/play.mjs';
 
 export const name = 'graphics';
 export const stage = 3;
+
+/** Pause, open the help and switch graphics back and forth: every picture must be the same as the first time */
+async function expectNoLeftovers(game, where, keys) {
+  for (const key of keys) await game.press(key);
+  await game.press('p');
+  await game.step(30); // Fades are over
+  const seen = {};
+  const differences = {};
+  let isHelpOpen = false;
+  for (const [look, help] of [['classic', false], ['modern', false], ['modern', true], ['classic', true], ['classic', false], ['modern', false], ['classic', false]]) {
+    const { graphics } = await game.state();
+    if (graphics !== look) await game.press('v');
+    if (help !== isHelpOpen) await game.press('F1');
+    isHelpOpen = help;
+    await game.step(30);
+    const picture = await game.picture();
+    const name = `${look}${help ? ' with help' : ''}`;
+    if (seen[name]) differences[name] = (differences[name] ?? 0) + picture.changedCells(seen[name]);
+    seen[name] ??= picture;
+  }
+  const helpCells = ['classic', 'modern'].map(look => seen[`${look} with help`].changedCells(seen[look]));
+  game.expect(`${where}: switching graphics and help leaves nothing behind`,
+    Object.values(differences).every(n => n === 0) && helpCells.every(n => n > 300), { differences, helpCells });
+  await game.press('p');
+}
 
 /** Switching between classic and modern graphics. Other journeys play in both */
 export async function run(game) {
@@ -40,6 +66,17 @@ export async function run(game) {
   game.expect('the game itself does not notice', JSON.stringify(after) === JSON.stringify(before), { before, after });
 
   await game.press('p');
+  const { sector } = await game.state();
+  await game.set({ objects: { 0: { z: 0 } } });
+  await expectNoLeftovers(game, 'chart', ['g']);
+  await expectNoLeftovers(game, 'scan', ['l']);
+  await expectNoLeftovers(game, 'aft view', ['a']);
+  await selectSector(game, sector ^ 1);
+  await game.press('f');
+  await game.press('h');
+  await game.step(200);
+  await expectNoLeftovers(game, 'warp', []);
+
   await game.press('Escape');
   await game.step(5);
   const end = await game.press('v');

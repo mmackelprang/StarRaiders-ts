@@ -2,6 +2,7 @@ import { LEVELS } from '../driver.mjs';
 
 export const name = 'title';
 export const stage = 1;
+export const looks = 'both';
 
 export async function run(game) {
   await game.open();

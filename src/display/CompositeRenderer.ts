@@ -29,6 +29,7 @@ import { renderEndScreen } from './EndScreenRenderer';
 import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { renderHelp } from './HelpRenderer';
+import { TitleScreen, renderTitleScreen } from './TitleScreen';
 
 export class CompositeRenderer implements Renderer {
   private screen: ScreenGeometry;
@@ -64,8 +65,8 @@ export class CompositeRenderer implements Renderer {
     return { background: this.flashLimiter.apply(background, state), bright };
   }
 
-  /** Background of the title and status bars and of the Galactic Chart */
-  private panelColor(state: GameState): number {
+  /** Background of the title and status bars and of the Galactic Chart, for every renderer */
+  panelColor(state: GameState): number {
     return this.panelLimiter.apply(panelBackground(state), state);
   }
 
@@ -134,19 +135,6 @@ export class CompositeRenderer implements Renderer {
     this.renderText(state, panelColor);
   }
 
-  /**
-   * Render only what surrounds or covers the front and aft space view: title bar, status bar,
-   * Attack Computer, end screen text and help. The page shows through the rest.
-   */
-  renderAroundSpaceView(state: GameState): void {
-    const panelColor = this.panelColor(state);
-    this.imageData.data.fill(0);
-    renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
-    this.panelRenderer.updateFromState(state);
-    this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
-    this.renderText(state, panelColor);
-  }
-
   /** Render the text that every view has, and show the picture */
   private renderText(state: GameState, panelColor: number): void {
     // --- Outcome of a finished mission, over the stars ---
@@ -163,6 +151,13 @@ export class CompositeRenderer implements Renderer {
     this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0, panelColor);
 
     // --- Put to canvas ---
+    this.screen.ctx.putImageData(this.imageData, 0, 0);
+    this.screen.showBuffer();
+  }
+
+  renderTitle(title: TitleScreen): void {
+    renderTitleScreen(this.imageData, title);
+    if (this.options.isHelpOpen) renderHelp(this.imageData, 'title', this.options.hasGamepad);
     this.screen.ctx.putImageData(this.imageData, 0, 0);
     this.screen.showBuffer();
   }

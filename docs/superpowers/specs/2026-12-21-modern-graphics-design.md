@@ -126,13 +126,16 @@ DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs
 | Hyperwarp | Star trails become continuous light streaks; the target marker is a clean outlined marker |
 | Crosshairs, attack computer | Thin sharp lines in the same place and proportions; the blip glides |
 | Galactic Chart | Same 16x8 grid. Zylon groups and starbases are clean icons that still show group size at a glance. The current sector pulses gently |
-| Long-Range Scan | Same top-down map, round blips, clean ship icon at the centre |
+| Long-Range Scan | Same top-down map, round blips, clean ship icon at the centre. While damaged, every object is shown at its true and its false place, both faint, where classic flickers between them |
 | Title bar, status bar | Same blue bands and text colours, in the sans-serif font |
 | Full-screen signals | Same meaning and colours, as soft fades instead of rapid full-screen flashing |
 | Mission end | Outcome and rank, centred in the sans-serif font |
-| Pause | "PAUSED" centred over a slightly dimmed view |
+| Pause | "PAUSED" centred over a slightly dimmed view. On the chart above the grid, without dimming, so that a player can plan |
 
-Colours come from the classic palette. Glow stays subtle: no motion blur or screen shake.
+Colours come from the classic palette, with one departure: where the title bar, status bar and chart turn
+pink (energy below 1000) or orange (shields fail), classic text is hard to read, down to a contrast of 1.5:1.
+Modern text, chart lines and icons keep their colour on the blue bar, and take the nearest lighter or darker shade of it
+that reaches 4.5:1 on the others, also while the bar fades. The lines between sectors keep a contrast of about 2:1. Glow stays subtle: no motion blur or screen shake.
 
 Text uses Inter (open licence), bundled so the game works offline, with the system sans-serif as
 fallback. Digits are equal width so readouts do not jitter.

@@ -1,4 +1,4 @@
-import { nearestSector, selectSector } from '../lib/play.mjs';
+import { cellOf, nearestSector, selectSector } from '../lib/play.mjs';
 
 export const name = 'galactic-chart';
 export const stage = 2;
@@ -6,13 +6,24 @@ export const looks = 'both';
 
 const RADIO = 5;
 const line = row => ({ top: 16 + 160 + row * 8, height: 8 });
-const ENERGY = { ...line(0), left: 96, width: 32 };
-const TARGETS = { ...line(1), left: 64, width: 8 };
-const LETTERS = { ...line(1), left: 104, width: 48 };
-const DATE = { ...line(2), left: 80, width: 40 };
-const cellOf = sector => ({ left: 16 + (sector & 15) * 8, top: 32 + (sector >> 4) * 16, width: 8, height: 16 });
+/** Where each look shows the values */
+const PLACES = {
+  classic: {
+    ENERGY: { ...line(0), left: 96, width: 32 },
+    TARGETS: { ...line(1), left: 64, width: 8 },
+    LETTERS: { ...line(1), left: 104, width: 48 },
+    DATE: { ...line(2), left: 80, width: 40 },
+  },
+  modern: {
+    ENERGY: { left: 60, top: 169, width: 26, height: 10 },
+    TARGETS: { left: 60, top: 181, width: 26, height: 10 },
+    LETTERS: { left: 100, top: 179, width: 46, height: 14 },
+    DATE: { left: 60, top: 193, width: 26, height: 10 },
+  },
+};
 
 export async function run(game) {
+  const { ENERGY, TARGETS, LETTERS, DATE } = PLACES[game.graphics];
   const start = await game.start();
   await game.press('0');
   await game.press('g');

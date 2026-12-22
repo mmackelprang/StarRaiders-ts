@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PF_WIDTH, SCREEN_HEIGHT } from '../../src/constants';
 import { GameState } from '../../src/core/GameState';
 import { CompositeRenderer } from '../../src/display/CompositeRenderer';
 import { PFCOLORTAB } from '../../src/data/ColorTables';
@@ -33,7 +32,7 @@ beforeEach(() => {
   state = new GameState();
   for (let i = 5; i < 17; i++) put(i, 0, 0, -1000); // No stars in front of us
   motion = new Motion();
-  renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion);
+  renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion, new DisplayOptions());
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -51,11 +50,11 @@ function step(): void {
   motion.capture(state);
 }
 
-/** What is drawn now, without the background and the classic parts */
+/** What is drawn now, without the background and the texts */
 function drawn(alpha = 1) {
   page.context.marks = [];
   renderer.render(state, alpha);
-  return page.context.marks.filter(m => m.kind !== 'rect' && !(m.kind === 'image' && m.width === page.width));
+  return page.context.marks.filter(m => m.kind !== 'rect' && m.kind !== 'text');
 }
 
 describe('ships', () => {
@@ -176,29 +175,26 @@ describe('stars', () => {
   });
 });
 
-it('covers the whole space view and leaves the bars to the classic picture', () => {
+it('covers the whole picture in every window, and uses nothing of the classic one', () => {
   for (const [innerWidth, innerHeight, devicePixelRatio] of [[400, 900, 1], [1000, 900, 1], [1366, 650, 1.25], [1101, 1001, 2]]) {
     vi.unstubAllGlobals();
     ({ page, created } = stubPage({ innerWidth, innerHeight, devicePixelRatio }));
     screen = new ScreenGeometry(page as unknown as HTMLCanvasElement);
-    renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion);
+    renderer = new ModernRenderer(screen, new CompositeRenderer(screen, new DisplayOptions()), motion, new DisplayOptions());
     page.context.marks = [];
     renderer.render(state, 1);
 
-    const [space, ...rest] = page.context.marks;
-    expect(space.kind).toBe('rect');
-    expect(space.x - space.width / 2).toBeCloseTo(0);
-    expect(space.width).toBeCloseTo(page.width);
-    expect(space.y - space.height / 2).toBeCloseTo(page.height * 16 / 224);
-    expect(space.height).toBeCloseTo(page.height * 192 / 224);
-
-    // Last, the classic picture goes over it: opaque bars, and nothing between them
-    expect(rest[rest.length - 1]).toMatchObject({ kind: 'image', width: page.width, height: page.height });
-    const { pixels } = created.map(c => c.context).find(c => c.pixels.length > 0)!;
-    for (let line = 0; line < SCREEN_HEIGHT; line++) {
-      const isBar = line < 16 || line >= 208;
-      for (let column = 0; column < PF_WIDTH; column++) expect(pixels[(line * PF_WIDTH + column) * 4 + 3]).toBe(isBar ? 255 : 0);
+    const { marks } = page.context;
+    const bands = marks.filter(m => m.kind === 'rect' && m.width > page.width / 2).sort((a, b) => a.y - b.y);
+    expect(bands.map(m => m.height / page.height * 224)).toEqual([16, 192, 16].map(h => expect.closeTo(h)));
+    let bottom = 0;
+    for (const band of bands) {
+      expect([band.x - band.width / 2, band.width, band.y - band.height / 2]).toEqual([0, page.width, bottom].map(v => expect.closeTo(v)));
+      bottom += band.height;
     }
+    expect(bottom).toBeCloseTo(page.height);
+    expect(marks.filter(m => m.kind === 'image' && m.width >= page.width)).toEqual([]);
+    expect(created.every(c => c.context.pixels.length === 0)).toBe(true);
   }
 });
 
@@ -223,7 +219,7 @@ describe('full-screen signals', () => {
     const classicShown = () => { classic.render(state); return buffer().pixel(159, 100); };
     const buffer = () => created.map(c => c.context).find(c => c.pixels.length > 0)!;
     const classic = new CompositeRenderer(screen, new DisplayOptions());
-    renderer = new ModernRenderer(screen, classic, motion);
+    renderer = new ModernRenderer(screen, classic, motion, new DisplayOptions());
     const light: number[] = [];
     for (let f = 0; f < 1500; f++) {
       if (f % 300 === 0) state.redAlertLife = 255;
