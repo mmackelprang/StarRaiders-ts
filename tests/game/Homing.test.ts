@@ -9,7 +9,7 @@ import { endMission } from '../../src/game/Mission';
 import { InputState } from '../../src/input/InputState';
 import { seedRandom, velToSigned } from '../../src/math/FixedPoint';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
-import { GameCommand, ShapeType, SubSystem, ViewMode } from '../../src/types';
+import { DockState, GameCommand, ShapeType, SubSystem, ViewMode } from '../../src/types';
 
 let state: GameState;
 let loop: GameLoop;
@@ -133,6 +133,41 @@ describe('positions in Player/Missile pixels (asm lines 9408-9522)', () => {
     const [column, row] = noted(0);
     expect(column - 125).toBe(state.pixelColumn[0] - 80);
     expect(121 - row).toBe(2 * (47 - state.pixelRow[0]));
+    see(0x1000, 0x0100, -0x2000);
+    // Behind us is below, however high the ship is
+    expect(noted(0)[1]).toBeGreaterThan(122);
+    expect(noted(0)[1]).toBeLessThan(251);
+  });
+
+  it('puts what is 50 pixels or more above the middle into row 251, but notes its column', () => {
+    let last = 0;
+    for (let y = 0; y < 6000; y += 20) {
+      const [column, row] = see(400, y, 2560);
+      expect(column).toBeGreaterThan(125);
+      if (row === 251) break;
+      last = row;
+    }
+    expect(last).toBe(121 - 2 * 49);
+    expect(noted(0)[1]).toBe(251);
+  });
+
+  it('leaves a ship that is gone where it was', () => {
+    const before = see(400, 200, 2560);
+    put(0, 0, 0, 0);
+    tick();
+    expect(noted(0)).toEqual(before);
+  });
+
+  it('moves the chart markers in every other loop only (asm lines 7546-7549)', () => {
+    state.viewMode = ViewMode.GalacticChart;
+    state.count8 = 0;
+    tick();
+    const before = noted(4);
+    state.warpArrivalColumn += 5;
+    tick();
+    expect(noted(4)).toEqual(before);
+    tick();
+    expect(noted(4)).toEqual([before[0] + 5, before[1]]);
   });
 });
 
@@ -374,6 +409,65 @@ describe('the second torpedo (asm lines 6495-6540)', () => {
     endMission(state, 'complete');
     play(true);
     expect(launches()).toBe(1);
+  });
+});
+
+describe('what steering leaves behind for other uses of the torpedoes', () => {
+  /** A steered shot and its kill. The torpedo keeps its velocity */
+  const winFight = () => {
+    lockOn();
+    fireTorpedo(state);
+    expect(flyOn()).toBe(true);
+    expect(velocity(3).every(v => v !== 0)).toBe(true);
+    state.galaxyMap[state.currentSector] = 0;
+    for (let i = 0; i < 30; i++) tick();
+  };
+
+  it('a Novice warp after a fight arrives in the chosen sector (asm lines 4776-4798)', () => {
+    winFight();
+    state.warpArrivalRow = (state.warpDepartureRow + 16) & 0x7F;
+    state.warpArrivalColumn &= ~7; // At the edge of the sector
+    const place = [state.warpArrivalColumn, state.warpArrivalRow];
+    processCommands(state, [GameCommand.Hyperwarp]);
+    for (let i = 0; i < 2000 && state.warpState !== 0; i++) tick();
+    expect(state.warpState).toBe(0);
+    expect([state.warpArrivalColumn, state.warpArrivalRow]).toEqual(place);
+    expect(state.currentSector).toBe((place[1] & 0x70) | place[0] >> 3);
+  });
+
+  it('above Novice the target marker keeps the old velocity until it first veers, as in the ROM', () => {
+    winFight();
+    state.missionLevel = 1;
+    const left = velocity(3);
+    processCommands(state, [GameCommand.Hyperwarp]);
+    expect(velocity(3)).toEqual(left);
+    for (let i = 0; i < 200; i++) tick();
+    expect(velocity(3)).not.toEqual(left);
+    expect((state.obj.xVel[3] | state.obj.yVel[3]) & ~state.veerMask).toBe(0);
+  });
+
+  it('the transfer vessel flies its own course', () => {
+    Object.assign(state, { isTracking: 1, homingTarget: 0, isStarbaseSector: true, dockState: DockState.OrbitEstablished });
+    state.galaxyMap[state.currentSector] = 5;
+    state.obj.xVel[4] = state.obj.yVel[4] = 64;
+    state.titleLifetime = 0;
+    put(2, 0, 10, 300);
+    state.shapeType[2] = ShapeType.StarbaseCenter;
+    state.velocityLo = 0;
+    tick();
+    expect(state.shapeType[4]).toBe(ShapeType.TransferVessel);
+    tick();
+    expect(velocity(4)).toEqual([1, -1]);
+  });
+
+  it('a new mission and a new shot start without it', () => {
+    winFight();
+    fireTorpedo(state);
+    fireTorpedo(state);
+    expect([...velocity(3), ...velocity(4)]).toEqual([0, 0, 0, 0]);
+    state.obj.xVel.fill(9);
+    state.reset();
+    expect([...velocity(3), ...velocity(4)]).toEqual([0, 0, 0, 0]);
   });
 });
 

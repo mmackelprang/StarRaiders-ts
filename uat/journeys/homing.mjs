@@ -1,4 +1,4 @@
-import { isAbout, placeZylon } from '../lib/play.mjs';
+import { isAbout, placeZylon, warpTo } from '../lib/play.mjs';
 
 export const name = 'homing';
 export const stage = 2;
@@ -48,6 +48,14 @@ export async function run(game) {
   let hit = await game.until(s => s.exploding, 60);
   game.expect('a torpedo fired at full lock-on follows its target and hits', hit?.kills === before.kills + 1, hit?.kills);
 
+  // The torpedo keeps its speed, and its place then marks the target of a warp
+  const goal = hit ? (hit.sector + 17) & 127 : 0;
+  await clear(game);
+  await game.set({ galaxyMap: { [goal]: 0 } });
+  const arrived = await warpTo(game, goal);
+  game.expect('a warp after the fight, without steering, arrives in the chosen sector', arrived?.sector === goal, { goal, arrived: arrived?.sector });
+
+  await aim(game);
   await game.press('c');
   await game.press('c'); // Lock-on starts anew
   await placeZylon(game, TARGET);
