@@ -89,6 +89,18 @@ export class GameState {
   isTracking = 0;  // Tracking state
   barrelNr = 0;    // 0=left barrel, 1=right barrel
   lockOnLife = 0;  // Lock-on countdown
+
+  // === Attack Computer ===
+  /** Top left corner of its blip ($A0, $A1). The row moves down while the blip is drawn */
+  blipColumn = 0;
+  blipRow = 0;
+  /** 0-4: draw the blip, 5-9: wait, 10: look at the target again ($A2) */
+  blipCycle = 5;
+  /** Rows of the blip that are drawn so far */
+  blipRowsShown = 0;
+  /** Bits of the x, y and z marker that are lit. All three are a full lock-on ($A3) */
+  lockOnMarkers = 0;
+
   /** Index of the tracked PLAYER (TRACKDIGIT) */
   plTracked = 0;
   /** Zylon ship that has just fired and is not tracked yet, -1 = none (ZYLONATTACKER) */
@@ -271,6 +283,11 @@ export class GameState {
     this.isTracking = 0;
     this.barrelNr = 0;
     this.lockOnLife = 0;
+    this.blipColumn = 0;
+    this.blipRow = 0;
+    this.blipCycle = 5;
+    this.blipRowsShown = 0;
+    this.lockOnMarkers = 0;
     this.plTracked = 0;
     this.newAttacker = -1;
     this.trackedPosition = noPosition();

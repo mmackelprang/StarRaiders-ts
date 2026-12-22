@@ -49,8 +49,8 @@
 
 **Files:** Create `src/display/AttackComputerRenderer.ts`, `src/data/DrawLines.ts`. Modify `src/display/CompositeRenderer.ts`. Test: `tests/display/AttackComputer.test.ts`
 
-- [ ] Lines from DRAWLINESTAB (asm 10610 on), blip and x/y/z lock-on markers from UPDATTCOMP (asm 4428 on). Front: crosshairs and attack computer. Aft: aft crosshairs. Shown only with the computer on and working.
-- [ ] Settle the vertical alignment. The ROM centres its view on row 50 and shapes sit slightly off the projected point (asm 9452-9456, 9488); the port centres both on row 48. Choose offsets so that a target on the crosshairs is one a torpedo hits, and docking still works when the starbase sits as the ROM intends. State the choice in a comment.
+- [x] Lines from DRAWLINESTAB (asm 10610 on), blip and x/y/z lock-on markers from UPDATTCOMP (asm 4428 on). Front: crosshairs and attack computer. Aft: aft crosshairs. Shown only with the computer on and working.
+- [x] Settle the vertical alignment. The ROM centres its view on row 50 and shapes sit slightly off the projected point (asm 9452-9456, 9488); the port centres both on row 48. Choose offsets so that a target on the crosshairs is one a torpedo hits, and docking still works when the starbase sits as the ROM intends. State the choice in a comment.
 
 ### Task 4: Hits by contact (closes #16)
 

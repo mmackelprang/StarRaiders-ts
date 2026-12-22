@@ -17,6 +17,7 @@ import {
 import { ShapeType, ViewMode, HitBadness, NoisePattern } from '../types';
 import { coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
+import { noteShot } from './AttackComputer';
 import { applyDamage } from './Damage';
 import { drawnShape, shapesTouch } from './DrawnShapes';
 import { subtractEnergy } from './Energy';
@@ -39,15 +40,16 @@ const BASESTAR_TORPEDO_AGE = 15;
 export function fireTorpedo(state: GameState): boolean {
   if (state.isGameOver || state.warpState !== 0) return false; // asm lines 6503-6504
 
-  // Check if photon torpedoes subsystem is destroyed
-  if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
-
   // The barrel number also selects the torpedo: PLAYER3 (left) or PLAYER4 (right)
   const barrel = state.barrelNr;
   const objIdx = barrel + 3;
 
   // Throttle: this barrel's previous torpedo must be under way for > 23 game loops
   if (state.torpedoLife[barrel] >= TORPEDO_THROTTLE) return false;
+  noteShot(state);
+
+  // Check if photon torpedoes subsystem is destroyed
+  if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
 
   // Next launch uses the other barrel (unless photons damaged at level 1)
   if (state.subsystemDamage[0] === 0) {
@@ -149,6 +151,7 @@ export function checkCollisions(state: GameState): number {
     if (torpedoRange >= HITMINZTAB[rangeIdx] && torpedoRange < HITMAXZTAB[rangeIdx]) {
       state.hitTorpedoAge = 255 - state.torpedoLife[t];
       state.torpedoLife[t] = 0;
+      state.lockOnLife = 0; // asm line 7016
       return target;
     }
   }

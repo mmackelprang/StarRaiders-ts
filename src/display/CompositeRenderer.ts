@@ -10,6 +10,7 @@
  * by the sector grid + GC status panel.
  */
 
+import { renderAttackComputer } from './AttackComputerRenderer';
 import { Renderer } from './Renderer';
 import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
@@ -120,7 +121,12 @@ export class CompositeRenderer implements Renderer {
       this.playfield.drawStars(state);
       this.playfield.renderToImageData(this.imageData, PF_Y_OFFSET);
 
+      // Ships fly in front of the cross hairs, but not in the front view of a starbase sector
+      // (asm lines 6022-6033 and 6165)
+      const isOnTop = state.isStarbaseSector && state.viewMode === ViewMode.Front;
+      if (!isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
       this.playerRenderer.renderPlayers(state, this.imageData, PF_Y_OFFSET);
+      if (isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
@@ -132,11 +138,12 @@ export class CompositeRenderer implements Renderer {
 
   /**
    * Render only what surrounds or covers the front and aft space view: title bar, status bar,
-   * end screen text and help. The page shows through the rest.
+   * Attack Computer, end screen text and help. The page shows through the rest.
    */
   renderAroundSpaceView(state: GameState): void {
     const panelColor = this.panelColor(state);
     this.imageData.data.fill(0);
+    renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
     this.panelRenderer.updateFromState(state);
     this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
     this.renderText(state, panelColor);

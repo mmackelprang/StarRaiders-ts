@@ -9,6 +9,7 @@ import { GameLoop } from '../core/GameLoop';
 import { GameState } from '../core/GameState';
 import { InputState } from '../input/InputState';
 import { BeepPattern, GameCommand, ViewMode } from '../types';
+import { clearAttackComputer } from './AttackComputer';
 import { fireTorpedo } from './Combat';
 import { setSpeed, toggleShields } from './Controls';
 import { engageHyperwarp, selectWarp } from './Hyperwarp';
@@ -27,9 +28,16 @@ export function processCommands(state: GameState, commands: readonly GameCommand
   }
 }
 
-/** Beep for the T, S and C keys (asm lines 7247-7248) */
+/** Beep for the T, S and C keys, which also draw the view anew (asm lines 7247-7267) */
 function acknowledge(state: GameState): void {
+  clearAttackComputer(state);
   state.soundQueue.push({ type: 'beep', pattern: BeepPattern.Acknowledge });
+}
+
+function changeView(state: GameState, viewMode: ViewMode): void {
+  state.viewMode = viewMode;
+  state.initStars();
+  clearAttackComputer(state);
 }
 
 function processCommand(state: GameState, command: GameCommand): void {
@@ -47,25 +55,21 @@ function processCommand(state: GameState, command: GameCommand): void {
       setSpeed(state, command - GameCommand.Speed0);
       break;
     case GameCommand.FrontView:
-      state.viewMode = ViewMode.Front;
-      state.initStars();
+      changeView(state, ViewMode.Front);
       state.shipView = 0;
       state.newTitlePhrase = 0xF0; // "FRONT VIEW"
       break;
     case GameCommand.AftView:
-      state.viewMode = ViewMode.Aft;
-      state.initStars();
+      changeView(state, ViewMode.Aft);
       state.shipView = 1;
       state.newTitlePhrase = 0xF1; // "AFT VIEW"
       break;
     case GameCommand.LongRangeScanView:
-      state.viewMode = ViewMode.LongRangeScan;
-      state.initStars();
+      changeView(state, ViewMode.LongRangeScan);
       state.newTitlePhrase = 0xF2; // "LONG RANGE SCAN"
       break;
     case GameCommand.GalacticChartView:
-      state.viewMode = ViewMode.GalacticChart;
-      state.initStars();
+      changeView(state, ViewMode.GalacticChart);
       state.newTitlePhrase = 0xF3; // "GALACTIC CHART"
       break;
     case GameCommand.Shields:

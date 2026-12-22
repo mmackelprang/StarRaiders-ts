@@ -28,6 +28,7 @@ import { maneuverZylons } from '../game/Maneuver';
 import { updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
 import { updateTitle } from '../game/Title';
+import { updateAttackComputer } from '../game/AttackComputer';
 import { updateTracking } from '../game/Tracking';
 
 export class GameLoop {
@@ -125,7 +126,8 @@ export class GameLoop {
     // Phase 29: Maneuver Zylon ships
     maneuverZylons(s);
 
-    // Phase 23 (asm): Tracking computer. Last here, so that it sees this loop's positions
+    // Phase 23 (asm): Attack and tracking computer. Last here, so that they see this loop's positions
+    updateAttackComputer(s);
     updateTracking(s);
 
     // Phase 32: Update counters
