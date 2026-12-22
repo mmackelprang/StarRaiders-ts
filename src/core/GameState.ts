@@ -182,6 +182,15 @@ export class GameState {
   /** What happened since SoundEngine.update() last emptied this */
   soundQueue: SoundEvent[] = [];
 
+  // === Galactic Chart ===
+  /** What the chart shows. The sub-space radio copies galaxyMap to it, as long as it works */
+  chartMap: Uint8Array = new Uint8Array(GC_SECTORS);
+  /** Readouts below the chart: Zylon ships in the chosen sector, and energy to get there, ÷10 */
+  chartTargets = 0;
+  chartEnergy = 0;
+  /** Star date in hundredths, 0..9999 ($09A3) */
+  starDate = 0;
+
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
   // Both start at 0, as cleared by the ROM (asm lines 2877-2890), so the first turn picks a starbase
@@ -308,6 +317,10 @@ export class GameState {
     this.initGalaxyMap();
 
     // Initialize 12 stars with random positions
+    this.chartMap.set(this.galaxyMap);
+    this.chartTargets = 0;
+    this.chartEnergy = 0;
+    this.starDate = 0;
     this.initStars();
   }
 

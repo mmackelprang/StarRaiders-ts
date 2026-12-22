@@ -25,7 +25,7 @@ import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
 import { subtractEnergy } from '../game/Energy';
 import { maneuverZylons } from '../game/Maneuver';
-import { updateHyperwarp } from '../game/Hyperwarp';
+import { updateChart, updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
 import { updateTitle } from '../game/Title';
 import { updateAttackComputer } from '../game/AttackComputer';
@@ -69,6 +69,9 @@ export class GameLoop {
     // Phase 10: Project all visible objects to screen coordinates
     this.projectAllObjects();
     placeStarbaseWings(s);
+
+    // Phase 13 (asm): Keep the Galactic Chart up to date
+    updateChart(s);
 
     // Phase 10b: Replace stars that left the view
     this.recycleStars();
@@ -275,7 +278,7 @@ export class GameLoop {
     s.clockTimer--;
     if (s.clockTimer < 0) {
       s.clockTimer = CLOCK_PERIOD;
-      // Increment star date (handled by panel update)
+      s.starDate = (s.starDate + 1) % 10000; // Also while the radio is down (asm lines 8870-8881)
     }
   }
 

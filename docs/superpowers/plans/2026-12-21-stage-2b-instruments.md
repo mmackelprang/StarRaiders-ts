@@ -69,9 +69,9 @@
 
 **Files:** Modify `src/display/GalacticChartRenderer.ts`, `src/game/Hyperwarp.ts`, `src/core/GameLoop.ts`. Test: `tests/display/Chart.test.ts`
 
-- [ ] Markers for our position and the warp target, moving smoothly. Live warp energy, targets in the chosen sector, star date (from the clock timer), and a letter per subsystem coloured by damage.
-- [ ] A destroyed sub-space radio stops the chart from updating, as in the ROM.
-- [ ] Above Novice, warping outside the front view gives a random arrival position (asm 4779-4784). Closes #13.
+- [x] Markers for our position and the warp target, moving smoothly. Live warp energy, targets in the chosen sector, star date (from the clock timer), and a letter per subsystem coloured by damage.
+- [x] A destroyed sub-space radio stops the chart from updating, as in the ROM.
+- [x] Above Novice, warping outside the front view gives a random arrival position (asm 4779-4784). Closes #13.
 
 ### Task 7: Explosion fade
 
