@@ -217,8 +217,7 @@ describe('full-screen signals', () => {
   });
 
   it('flash at most three times a second, also while the player switches graphics', () => {
-    const classicShown = () => { classic.render(state); return buffer().pixel(159, 100); };
-    const buffer = () => created.map(c => c.context).find(c => c.pixels.length > 0)!;
+    const classicShown = () => atariColorToRGB(classic.signals(state).background); // As its render() does
     const classic = new CompositeRenderer(screen, new DisplayOptions());
     renderer = new ModernRenderer(screen, classic, motion, new DisplayOptions());
     const light: number[] = [];

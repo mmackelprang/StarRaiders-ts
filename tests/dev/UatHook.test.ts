@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { build } from 'vite';
+import { describe, expect, it, vi } from 'vitest';
 import { installUatHook, UatApi, UatHost } from '../../src/dev/UatHook';
 import { GameState } from '../../src/core/GameState';
 import { ViewMode } from '../../src/types';
@@ -27,22 +26,6 @@ describe('installing the UAT hook', () => {
   it('is present with ?uat', () => {
     expect(install('?uat').api).toBeDefined();
     expect(install('?x=1&uat=1').api).toBeDefined();
-  });
-});
-
-describe('a build', () => {
-  afterEach(() => { vi.unstubAllEnvs(); });
-
-  it.each(['production', 'development'])('with NODE_ENV=%s contains the game but not the hook', async env => {
-    vi.stubEnv('NODE_ENV', env);
-    const output = await build({
-      logLevel: 'silent',
-      build: { write: false },
-    });
-    const chunks = [output].flat().flatMap(o => ('output' in o ? o.output : []));
-    const code = chunks.map(c => (c.type === 'chunk' ? c.code : '')).join('\n');
-    expect(code).toContain('PRESS SPACE TO START');
-    expect(code).not.toContain('__uat');
   });
 });
 

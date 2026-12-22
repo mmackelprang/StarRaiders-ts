@@ -38,9 +38,10 @@ function painted(i: number): Set<number> {
   const only = Object.assign(new GameState(), state, { pixelColumn: state.pixelColumn.slice() });
   for (let j = 0; j < 5; j++) if (j !== i) only.pixelColumn[j] = -1;
   const data = new Uint8ClampedArray(PF_WIDTH * PF_LINES * 4);
+  const words = new Uint32Array(data.buffer); // One for each pixel
   new PlayerRenderer().renderPlayers(only, { data, width: PF_WIDTH, height: PF_LINES } as unknown as ImageData, 0);
   const pixels = new Set<number>();
-  for (let p = 0; p < PF_WIDTH * PF_LINES; p++) if (data[p * 4 + 3]) pixels.add(p);
+  for (let p = words.findIndex(w => w !== 0); p >= 0 && p < words.length; p++) if (words[p] !== 0) pixels.add(p);
   return pixels;
 }
 
@@ -53,15 +54,16 @@ describe('contact of shapes (asm line 6967)', () => {
         [ShapeType.ZylonFighter, 2], [ShapeType.ZylonCruiser, 6], [ShapeType.ZylonBasestar, 9], [ShapeType.ZylonFighter, 18],
       ]) {
         put(0, shape, column, row, zHi);
+        const target = painted(0);
         for (const dx of [-9, -6, -4, -1, 0, 1, 4, 6, 9]) {
           for (let dy = -7; dy <= 7; dy++) {
             putTorpedo(column + dx, row + dy, zHi);
             const torpedo = painted(3);
-            const expected = [...painted(0)].some(p => torpedo.has(p));
+            const expected = [...torpedo].some(p => target.has(p));
             const a = drawnShape(state, 3);
             const b = drawnShape(state, 0);
             const actual = a !== null && b !== null && shapesTouch(a, b);
-            expect(actual, `shape ${shape} z ${zHi} at ${column},${row} offset ${dx},${dy}`).toBe(expected);
+            if (actual !== expected) expect.fail(`shape ${shape} z ${zHi} at ${column},${row} offset ${dx},${dy}: ${actual}`);
             if (expected) touches++;
             else misses++;
           }
