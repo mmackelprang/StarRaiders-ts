@@ -11,10 +11,9 @@ import { CompositeRenderer } from './display/CompositeRenderer';
 import { GraphicsMode } from './display/GraphicsMode';
 import { ModernRenderer } from './display/modern/ModernRenderer';
 import { Motion } from './display/modern/Motion';
+import { loadFont } from './display/modern/Text';
 import { Renderer } from './display/Renderer';
 import { DisplayOptions } from './display/DisplayOptions';
-import { renderHelp } from './display/HelpRenderer';
-import { drawRomText } from './display/RomText';
 import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
 import { GamepadInput } from './input/GamepadInput';
@@ -23,9 +22,6 @@ import { seedRandom } from './math/FixedPoint';
 import { controlShip } from './game/Commands';
 import { updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
-import { PFCOLORTAB } from './data/ColorTables';
-import { atariColorToRGB } from './display/AtariPalette';
-import { PF_WIDTH, SCREEN_HEIGHT } from './constants';
 import { installUatHook } from './dev/UatHook';
 
 // --- Bootstrap ---
@@ -38,7 +34,7 @@ const classicRenderer = new CompositeRenderer(screen, options);
 const motion = new Motion();
 const renderers: Record<GraphicsMode, Renderer> = {
   classic: classicRenderer,
-  modern: new ModernRenderer(screen, classicRenderer, motion),
+  modern: new ModernRenderer(screen, classicRenderer, motion, options),
 };
 const state = new GameState();
 const gameLoop = new GameLoop(state);
@@ -50,6 +46,9 @@ const sound = new SoundEngine();
 
 // Seed RNG from current time
 seedRandom(Date.now() & 0xFF);
+
+// Also in classic graphics, so that it is there when the player presses V
+loadFont();
 
 // Handle window resize
 window.addEventListener('resize', () => renderers[options.graphics].resize());
@@ -68,55 +67,11 @@ document.addEventListener('visibilitychange', () => {
 // Startup / Title Screen
 // ============================================================
 
-const DIFFICULTY_NAMES = ['NOVICE', 'PILOT', 'WARRIOR', 'COMMANDER'];
 let appState: 'title' | 'playing' = 'title';
 let selectedDifficulty = 0; // 0=Novice, 1=Pilot, 2=Warrior, 3=Commander
 let titleBlink = 0;
 let titleInputCooldown = 0;
 let titleTriggerPrev = false;
-
-/** Render the title screen */
-function renderTitleScreen(): void {
-  const imageData = screen.ctx.createImageData(PF_WIDTH, SCREEN_HEIGHT);
-  const data = imageData.data;
-
-  // Fill with dark blue background
-  const bg = atariColorToRGB(PFCOLORTAB[9]);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = bg[0]; data[i + 1] = bg[1]; data[i + 2] = bg[2]; data[i + 3] = 255;
-  }
-
-  const bright: [number, number, number] = atariColorToRGB(PFCOLORTAB[7]);  // PF2 bright
-  const medium: [number, number, number] = atariColorToRGB(PFCOLORTAB[6]);  // PF1
-  const dim: [number, number, number] = atariColorToRGB(PFCOLORTAB[5]);     // PF0
-
-  // Title: "STAR RAIDERS" in double-height
-  drawRomText('STAR RAIDERS', imageData, 32, bright, true);
-
-  // Subtitle
-  drawRomText('TYPESCRIPT PORT', imageData, 60, medium);
-
-  // Difficulty selection
-  drawRomText('MISSION LEVEL:', imageData, 88, dim);
-  const blink = titleBlink < 30;
-  const diffColor: [number, number, number] = blink ? bright : medium;
-  drawRomText('< ' + DIFFICULTY_NAMES[selectedDifficulty] + ' >', imageData, 102, diffColor);
-
-  // Graphics mode
-  drawRomText('V GRAPHICS: ' + options.graphics.toUpperCase(), imageData, 126, dim);
-
-  // Instructions
-  drawRomText('PRESS SPACE TO START', imageData, 140, medium);
-  drawRomText('? OR F1 FOR HELP', imageData, 154, medium);
-
-  // Credits
-  drawRomText('ORIGINAL: D.NEUBAUER', imageData, 176, dim);
-  drawRomText('ATARI 1979', imageData, 188, dim);
-
-  if (options.isHelpOpen) renderHelp(imageData, 'title', options.hasGamepad);
-  screen.ctx.putImageData(imageData, 0, 0);
-  screen.showBuffer();
-}
 
 /** Handle title screen input */
 function updateTitleScreen(): void {
@@ -199,8 +154,9 @@ function onTick(): void {
 // --- One display refresh ---
 function onFrame(alpha: number): void {
   screen.checkDensity();
-  if (appState === 'title') renderTitleScreen();
-  else renderers[options.graphics].render(state, alpha);
+  const renderer = renderers[options.graphics];
+  if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics });
+  else renderer.render(state, alpha);
 }
 
 // Start the frame loop

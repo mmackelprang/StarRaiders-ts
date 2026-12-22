@@ -111,7 +111,7 @@ describe('where it is shown', () => {
     expect(isEmpty()).toBe(true);
   });
 
-  it('is behind ships, but in front of a starbase, and on top in modern graphics', () => {
+  it('is behind ships, but in front of a starbase', () => {
     const { screen, pixel } = fakeScreen();
     const renderer = new CompositeRenderer(screen, new DisplayOptions());
     const crossHair = () => pixel(70, PF_Y_OFFSET + 100).join() === DIM;
@@ -121,8 +121,6 @@ describe('where it is shown', () => {
     renderer.render(state);
     expect(crossHair()).toBe(false);
     expect(pixel(65, PF_Y_OFFSET + 100).join()).toBe(DIM);
-    renderer.renderAroundSpaceView(state);
-    expect(crossHair()).toBe(true);
 
     spawnStarbase(state);
     state.setZ(2, coordFromSigned(0x300));

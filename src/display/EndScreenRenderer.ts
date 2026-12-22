@@ -17,14 +17,20 @@ const OUTCOME_LINES: Record<MissionEndReason, readonly string[]> = {
   energy: ['ZERO ENERGY'],
 };
 
-/** Text of the end screen, without the prompt */
+/** Texts of the end screen, without the prompt */
+export function endScreenTexts(result: MissionResult) {
+  return {
+    outcome: OUTCOME_LINES[result.reason],
+    rankIntro: result.reason === 'destroyed' ? 'POSTHUMOUS RANK IS' : 'NEW RANK IS',
+    rank: result.rankName,
+    rankClass: `CLASS ${result.classNumber}`,
+  };
+}
+
+/** The same, line by line */
 export function endScreenLines(result: MissionResult): string[] {
-  return [
-    ...OUTCOME_LINES[result.reason],
-    result.reason === 'destroyed' ? 'POSTHUMOUS RANK IS' : 'NEW RANK IS',
-    result.rankName,
-    `CLASS ${result.classNumber}`,
-  ];
+  const { outcome, rankIntro, rank, rankClass } = endScreenTexts(result);
+  return [...outcome, rankIntro, rank, rankClass];
 }
 
 /**

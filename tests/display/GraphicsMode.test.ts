@@ -92,7 +92,7 @@ describe('drawing', () => {
     const loop = new GameLoop(state);
     const motion = new Motion();
     const classic = new CompositeRenderer(screen, new DisplayOptions());
-    const renderers: Record<string, Renderer> = { classic, modern: new ModernRenderer(screen, classic, motion) };
+    const renderers: Record<string, Renderer> = { classic, modern: new ModernRenderer(screen, classic, motion, new DisplayOptions()) };
     state.galaxyMap[state.currentSector] = 3;
     motion.capture(state);
     for (let n = 0; n < 2000; n++) {

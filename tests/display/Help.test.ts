@@ -264,25 +264,6 @@ describe('help panel', () => {
     }
   });
 
-  it('dims and covers modern graphics, which show through a transparent picture, just as much', () => {
-    const over = (img: ImageData, column: number, line: number, behind: number) => {
-      const opacity = img.data[(line * PF_WIDTH + column) * 4 + 3] / 255;
-      return pixel(img, column, line).map(c => Math.round(c * opacity + behind * (1 - opacity)));
-    };
-    for (const screen of ['mission', 'end'] as const) {
-      const classic = picture([200, 200, 200]);
-      const modern = { ...picture([0, 0, 0]), data: new Uint8ClampedArray(PF_WIDTH * SCREEN_HEIGHT * 4) } as ImageData;
-      renderHelp(classic, screen, false);
-      renderHelp(modern, screen, false);
-      for (let line = PF_Y_OFFSET; line < PANEL_Y_OFFSET; line++) {
-        for (let col = 0; col < PF_WIDTH; col++) {
-          const [a, b] = [pixel(classic, col, line), over(modern, col, line, 200)];
-          if (a.some((c, i) => Math.abs(c - b[i]) > 1)) expect(b, `${screen} ${col},${line}`).toEqual(a);
-        }
-      }
-    }
-  });
-
   it('is solid on the title and end screens', () => {
     for (const screen of ['title', 'end'] as const) {
       const [dark, bright] = [picture([0, 0, 0]), picture([255, 255, 255])];

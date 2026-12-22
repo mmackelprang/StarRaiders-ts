@@ -140,14 +140,6 @@ describe('colour of the status and title bars (asm lines 8792-8826)', () => {
     expect([pixel(0, 0), pixel(0, 100), pixel(0, 190), pixel(0, 223)]).toEqual([pink, pink, pink, pink]);
   });
 
-  it('is there in modern graphics too', () => {
-    const { screen, pixel } = fakeScreen();
-    state.energyHi = 0;
-    state.count256 = 200;
-    new CompositeRenderer(screen, new DisplayOptions()).renderAroundSpaceView(state);
-    expect([pixel(0, 0), pixel(159, 223)]).toEqual([atariColorToRGB(0x44), atariColorToRGB(0x44)]);
-  });
-
   it('is orange while the shields are on but fail', () => {
     const loop = new GameLoop(state);
     const seen = (damage: number, drainShields: number) => {

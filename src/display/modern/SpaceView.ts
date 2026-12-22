@@ -13,12 +13,11 @@ import { ShapeType, ViewMode } from '../../types';
 import { atariColorToRGB } from '../AtariPalette';
 import { playersBackToFront } from '../PlayerRenderer';
 import { shimmer } from '../Shimmer';
-import { SignalColors } from '../Signals';
-import { FadingColor, mix, RGB } from './FadingColor';
+import { AttackComputer } from './AttackComputer';
+import { clamp, css, Glows, mix, outlinePath, paletteColor, RGB, WHITE } from './Paint';
 import { Motion, MovingObject, projectSmooth } from './Motion';
 import { OUTLINES, Outline, shapeColumns, WARP_MARKER } from './Shapes';
 
-const WHITE: RGB = [255, 255, 255];
 /** PLAYER objects from here on are not shown (asm lines 3736-3737) */
 const VANISHING_DISTANCE = 0x2000;
 /** A star trail is 6 objects, this far apart (INITTRAIL, asm line 5053 on) */
@@ -34,18 +33,8 @@ const FLASH_STEPS = 14;
 /** explLife after the step in which an explosion started */
 const FIRST_EXPL_LIFE = 0x7F;
 
-const css = ([r, g, b]: RGB, opacity = 1) => `rgba(${r},${g},${b},${opacity})`;
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-
 /** Star colours in the middle and far away. The nearest have the bright signal colour (asm lines 11463-11465) */
 const [MIDDLE_STAR, FAR_STAR] = [PFCOLORTAB[1], PFCOLORTAB[0]].map(atariColorToRGB);
-
-/** Palette colour with a brightness between the 8 steps of the palette (0 to 15) */
-function paletteColor(hue: number, brightness: number): RGB {
-  const step = clamp(brightness, 0, 14) / 2;
-  const from = Math.floor(step);
-  return mix(atariColorToRGB(hue | from * 2), atariColorToRGB(hue | Math.min(7, from + 1) * 2), step - from);
-}
 
 /** Brightness of a PLAYER, changing evenly with distance (PLSHAPBRITTAB) */
 function brightnessAt(distance: number): number {
@@ -72,27 +61,24 @@ function isSameTrail(near: Spot, far: Spot): boolean {
 }
 
 export class SpaceView {
-  private readonly paths = new Map<Outline, Path2D>();
-  private readonly glows = new Map<string, HTMLCanvasElement>();
-  private readonly background = new FadingColor();
-  private readonly bright = new FadingColor();
+  private readonly attackComputer = new AttackComputer();
   /** Colour of the nearest stars in the picture being drawn */
   private nearStar: RGB = WHITE;
 
-  constructor(private readonly motion: Motion) {}
+  constructor(private readonly motion: Motion, private readonly glows: Glows) {}
 
   /**
    * Draw into the current transform, with the origin at the top left of the space view
-   * @param signals The colours to fade to, whose changes a FlashLimiter has limited
+   * @param bright Colour of the nearest stars
    */
-  draw(ctx: CanvasRenderingContext2D, state: GameState, alpha: number, signals: SignalColors): void {
+  draw(ctx: CanvasRenderingContext2D, state: GameState, alpha: number, background: RGB, bright: RGB): void {
     const time = this.motion.time(alpha);
-    this.nearStar = this.bright.at(time, atariColorToRGB(signals.bright));
+    this.nearStar = bright;
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, PF_WIDTH * PIXEL_ASPECT, PF_LINES);
     ctx.clip();
-    ctx.fillStyle = css(this.background.at(time, atariColorToRGB(signals.background)));
+    ctx.fillStyle = css(background);
     ctx.fillRect(0, 0, PF_WIDTH * PIXEL_ASPECT, PF_LINES);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -100,10 +86,14 @@ export class SpaceView {
     const spots = Array.from({ length: MAX_SPACE_OBJECTS }, (_, i) => this.spot(state, i, alpha));
     this.drawStars(ctx, state, spots);
     this.drawFragments(ctx, state, spots);
+    // Ships fly in front of the crosshairs, but not in the front view of a starbase sector (asm lines 6022-6033)
+    const isOnTop = state.isStarbaseSector && state.viewMode === ViewMode.Front;
+    if (!isOnTop) this.attackComputer.draw(ctx, state, time);
     for (const i of playersBackToFront(state)) {
       const spot = spots[i];
       if (spot && spot.distance < VANISHING_DISTANCE) this.drawPlayer(ctx, state, i, spot, time);
     }
+    if (isOnTop) this.attackComputer.draw(ctx, state, time);
     ctx.restore();
   }
 
@@ -181,7 +171,7 @@ export class SpaceView {
     if (spread < 1) {
       const middle = (axis: 'x' | 'y') => fragments.reduce((sum, spot) => sum + spot[axis], 0) / fragments.length;
       const size = 1 - clamp(fragments[0].distance / VANISHING_DISTANCE, 0, 1);
-      this.drawGlow(ctx, middle('x'), middle('y'), (4 + 14 * size) * (0.7 + 0.3 * spread), WHITE, 0.9 * (1 - spread));
+      this.glows.draw(ctx, middle('x'), middle('y'), (4 + 14 * size) * (0.7 + 0.3 * spread), WHITE, 0.9 * (1 - spread));
     }
 
     const opacity = (state.explLife / 0x80) ** 0.7;
@@ -189,7 +179,7 @@ export class SpaceView {
       const near = 1 - clamp(spot.distance / VANISHING_DISTANCE, 0, 1);
       const radius = 0.6 + 0.9 * near;
       const color = this.starColor(spot.distance / 2);
-      this.drawGlow(ctx, spot.x, spot.y, radius * 3, color, opacity * 0.5 * spread);
+      this.glows.draw(ctx, spot.x, spot.y, radius * 3, color, opacity * 0.5 * spread);
       ctx.fillStyle = css(mix(color, WHITE, 0.35), opacity);
       ctx.beginPath();
       ctx.arc(spot.x, spot.y, radius, 0, Math.PI * 2);
@@ -244,7 +234,7 @@ export class SpaceView {
     ctx.save();
     ctx.translate(spot.x, spot.y);
     ctx.scale(size, size);
-    const path = this.path(outline);
+    const path = outlinePath(outline);
     const fill = ctx.createLinearGradient(0, -8, 0, 8);
     fill.addColorStop(0, css(mix(color, WHITE, 0.1)));
     fill.addColorStop(1, css(mix(color, [0, 0, 0], 0.3)));
@@ -270,7 +260,7 @@ export class SpaceView {
     const color = paletteColor(PLSHAPCOLORTAB[ShapeType.PhotonTorpedo], brightnessAt(spot.distance));
     const glow = atariColorToRGB(PLSHAPCOLORTAB[ShapeType.PhotonTorpedo] | 0x08);
     const radius = columns / 2 * PIXEL_ASPECT;
-    this.drawGlow(ctx, spot.x, spot.y, radius * (1.9 + 0.25 * flicker), glow, 0.65 + 0.25 * flicker);
+    this.glows.draw(ctx, spot.x, spot.y, radius * (1.9 + 0.25 * flicker), glow, 0.65 + 0.25 * flicker);
     const ball = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, radius);
     ball.addColorStop(0, css(WHITE));
     ball.addColorStop(0.45 + 0.15 * flicker, css(color));
@@ -292,43 +282,5 @@ export class SpaceView {
       });
     }
     ctx.stroke();
-  }
-
-  /** Soft light, from a picture made once per colour because gradients are slow to make */
-  private drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: RGB, opacity: number): void {
-    // Few distinct colours are enough for a glow
-    const [r, g, b] = color.map(c => Math.min(255, Math.round(c / 32) * 32)) as RGB;
-    const key = `${r},${g},${b}`;
-    let picture = this.glows.get(key);
-    if (!picture) {
-      picture = document.createElement('canvas');
-      picture.width = picture.height = 128;
-      const glowCtx = picture.getContext('2d')!;
-      const light = glowCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      light.addColorStop(0, `rgba(${key},0.9)`);
-      light.addColorStop(0.4, `rgba(${key},0.4)`);
-      light.addColorStop(1, `rgba(${key},0)`);
-      glowCtx.fillStyle = light;
-      glowCtx.fillRect(0, 0, 128, 128);
-      this.glows.set(key, picture);
-    }
-    ctx.globalAlpha = opacity;
-    ctx.drawImage(picture, x - radius, y - radius, 2 * radius, 2 * radius);
-    ctx.globalAlpha = 1;
-  }
-
-  /** The outline in lines, in both directions */
-  private path(outline: Outline): Path2D {
-    let path = this.paths.get(outline);
-    if (path) return path;
-    path = new Path2D();
-    for (const [n, edge] of outline.edges.entries()) {
-      if (edge.length === 4) path.quadraticCurveTo(edge[0] * PIXEL_ASPECT, edge[1], edge[2] * PIXEL_ASPECT, edge[3]);
-      else if (n === 0) path.moveTo(edge[0] * PIXEL_ASPECT, edge[1]);
-      else path.lineTo(edge[0] * PIXEL_ASPECT, edge[1]);
-    }
-    path.closePath();
-    this.paths.set(outline, path);
-    return path;
   }
 }

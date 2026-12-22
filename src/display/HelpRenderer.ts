@@ -133,10 +133,7 @@ export function renderHelp(imageData: ImageData, screen: HelpScreen, hasGamepad:
   }
 }
 
-/**
- * Dim the picture behind the texts, once where they overlap. Where it is transparent, modern
- * graphics show through, and get a shadow that dims them equally.
- */
+/** Dim the picture behind the texts, once where they overlap */
 function dimBehind(texts: readonly HelpText[], { data, width }: ImageData): void {
   const isDimmed = new Uint8Array(width * PANEL_Y_OFFSET);
   for (const { text, column, line } of texts) {
@@ -147,8 +144,6 @@ function dimBehind(texts: readonly HelpText[], { data, width }: ImageData): void
     for (let row = top; row < bottom; row++) isDimmed.fill(1, row * width + left, row * width + right);
   }
   isDimmed.forEach((dim, i) => {
-    if (!dim) return;
-    if (data[i * 4 + 3] === 0) data.set([0, 0, 0, 255 * (1 - BRIGHTNESS)], i * 4);
-    else for (let c = i * 4; c < i * 4 + 3; c++) data[c] *= BRIGHTNESS;
+    if (dim) for (let c = i * 4; c < i * 4 + 3; c++) data[c] *= BRIGHTNESS;
   });
 }

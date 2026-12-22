@@ -54,7 +54,7 @@ export class ScreenGeometry {
     this.resize();
   }
 
-  /** Fit the picture to the window */
+  /** Fit the picture to the window. This clears it, so draw at once after that */
   resize(): void {
     this.pixelRatio = window.devicePixelRatio || 1;
     const size = pictureSize(window.innerWidth, window.innerHeight, this.pixelRatio);
@@ -71,7 +71,6 @@ export class ScreenGeometry {
     style.height = `${size.height / this.pixelRatio}px`;
     style.left = middle(window.innerWidth, size.width);
     style.top = middle(window.innerHeight, size.height);
-    this.showBuffer(); // Setting the size cleared the canvas
   }
 
   /** Follow a change of pixel density without a change of size, as on another monitor */
@@ -79,7 +78,7 @@ export class ScreenGeometry {
     if ((window.devicePixelRatio || 1) !== this.pixelRatio) this.resize();
   }
 
-  /** Put the buffer on the page, over what is there where the buffer is transparent */
+  /** Put the buffer on the page */
   showBuffer(): void {
     const { enlarged, pageCtx } = this;
     enlarged.imageSmoothingEnabled = false; // Reset whenever the canvas size changes
