@@ -17,7 +17,7 @@ import { VEERMASKTAB, VICINITYMASKTAB, WARPSTARXTAB, WARPSTARYTAB } from '../dat
 import { NUMSPCOBJ_ALL, PF_CENTER_X, PF_CENTER_Y, POS_SIGN_POS } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
-import { BeepPattern, DockState, MissionLevel, ViewMode, ShapeType } from '../types';
+import { BeepPattern, DockState, MissionLevel, SectorType, ShapeType, SubSystem, ViewMode } from '../types';
 import { removeTarget } from './Combat';
 import { spawnStarbase } from './Docking';
 import { subtractEnergy } from './Energy';
@@ -103,6 +103,7 @@ export function updateHyperwarp(state: GameState): void {
     // until arrival, because DOCKING keeps it alive (asm lines 6179-6189).
     if (!state.isStarbaseSector) removeTargets(state);
     clearVessel(state);
+    state.plTracked = 0; // asm line 4976
     state.newTitlePhrase = 0x1B; // "HYPERSPACE"
     state.soundQueue.push({ type: 'beep', pattern: BeepPattern.HyperwarpTransit });
     // Expand object count for trail objects
@@ -135,22 +136,68 @@ export function updateHyperwarp(state: GameState): void {
 
 /**
  * Move the arrival marker by the offset of the Hyperwarp Target Marker (PLAYER3) from
- * its centered position. Asm reference: lines 4760-4774.
- *
+ * its centered position. Asm reference: lines 4760-4784.
+ */
+function moveArrivalMarker(state: GameState): void {
+  const offset = state.viewMode === ViewMode.Front ? targetMarkerOffset(state) : blindOffset(state);
+  if (!offset) return;
+  state.warpArrivalColumn = (state.warpTempColumn + offset.columns) & 0x7F;
+  state.warpArrivalRow = (state.warpTempRow + offset.rows) & 0x7F;
+}
+
+/**
  * The offset is in Player/Missile pixels, relative to column 125 and row 119. At n pixels
  * from the screen center the ROM puts a PLAYER at (asm lines 9408-9429 and 9480-9515)
  * - column 125 + n in the right half, 124 - n in the left half
  * - row 121 - 2 * n in the upper half, 122 + 2 * n in the lower half
  */
-function moveArrivalMarker(state: GameState): void {
-  if (state.pixelColumn[3] < 0 || state.pixelRow[3] < 0) return; // Not in view
+function targetMarkerOffset(state: GameState) {
+  if (state.pixelColumn[3] < 0 || state.pixelRow[3] < 0) return null; // Not in view
 
   const columns = Math.abs(state.pixelColumn[3] - PF_CENTER_X);
   const rows = Math.abs(state.pixelRow[3] - PF_CENTER_Y);
-  const dColumn = state.obj.xSign[3] === POS_SIGN_POS ? columns : -1 - columns;
-  const dRow = state.obj.ySign[3] === POS_SIGN_POS ? 2 - 2 * rows : 3 + 2 * rows;
-  state.warpArrivalColumn = (state.warpTempColumn + dColumn) & 0x7F;
-  state.warpArrivalRow = (state.warpTempRow + dRow) & 0x7F;
+  return {
+    columns: state.obj.xSign[3] === POS_SIGN_POS ? columns : -1 - columns,
+    rows: state.obj.ySign[3] === POS_SIGN_POS ? 2 - 2 * rows : 3 + 2 * rows,
+  };
+}
+
+/**
+ * Whoever does not steer by the marker, because another view is open, gets lost above Novice.
+ * What the ROM's code does there (asm lines 4779-4784, checked by running it):
+ * - Galactic Chart: a random column and row, which depend on each other.
+ * - Aft view: the marker is behind us, in row 251. The column is random.
+ * - Long-Range Scan: the marker's dot is 9 rows ahead of our ship, a full sector north.
+ *
+ * In Novice missions the ROM adds a fixed offset that depends on the view and on where the
+ * warp starts, up to half the chart. That contradicts the marker that stays centered by itself
+ * in these missions, so here they always arrive at the chosen position.
+ */
+function blindOffset(state: GameState) {
+  if (state.missionLevel === MissionLevel.Novice) return null;
+  switch (state.viewMode) {
+    case ViewMode.LongRangeScan: {
+      if (state.pixelColumn[3] < 0) return null;
+      const columns = state.pixelColumn[3] - PF_CENTER_X;
+      return { columns, rows: 2 * (state.pixelRow[3] - PF_CENTER_Y + 1) + 2 };
+    }
+    case ViewMode.Aft:
+      return { columns: randomByte() - 125, rows: 251 - 119 };
+    default: {
+      const place = randomByte();
+      return { columns: place - 125, rows: place - 119 };
+    }
+  }
+}
+
+/**
+ * Keep the chart up to date while it is looked at. A damaged radio, and not only a destroyed
+ * one, leaves it as it was. Asm reference: SELECTWARP at lines 7534-7544.
+ */
+export function updateChart(state: GameState): void {
+  if (state.warpState !== 0 || state.viewMode !== ViewMode.GalacticChart) return;
+  if (state.subsystemDamage[SubSystem.SubSpaceRadio] === 0) state.chartMap.set(state.galaxyMap);
+  calcWarp(state);
 }
 
 /**
@@ -194,6 +241,13 @@ function calcWarp(state: GameState): void {
   const tableIdx = Math.min(distance >>> 3, 23);
   const remainder = distance & 0x03;
   state.warpEnergy = WARPENERGYTAB[tableIdx] + remainder;
+  state.chartEnergy = state.warpEnergy;
+
+  // Only a destroyed radio stops this count, a damaged one does not (asm lines 7637-7645)
+  if (state.subsystemDamage[SubSystem.SubSpaceRadio] < 2) {
+    const content = state.galaxyMap[state.arrivalSector];
+    state.chartTargets = content === SectorType.Starbase ? 0 : content;
+  }
 }
 
 /** Create a star trail burst (6 objects). Asm: INITTRAIL at $A9B4. */
@@ -266,6 +320,7 @@ function endWarp(state: GameState): void {
   // Remove the Hyperwarp Target Marker (asm lines 4964, 4973)
   state.shapeType[3] = ShapeType.PhotonTorpedo;
   state.torpedoLife[0] = 0;
+  state.plTracked = 0; // asm line 4976
   clearVessel(state);
 }
 

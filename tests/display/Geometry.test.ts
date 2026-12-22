@@ -81,7 +81,7 @@ describe('stars and scan blips are two lines tall', () => {
     state.viewMode = ViewMode.LongRangeScan;
     state.maxSpaceObjIndex = 5;
     const image = blankImage();
-    new LongRangeScanRenderer().render(state, image, 0, [255, 255, 255], [255, 255, 255]);
+    new LongRangeScanRenderer().render(state, image, 0);
     expect(litLines(image, 80, 80).slice(0, 10)).toEqual(range(96, 10));
     expect(litLines(image, 78, 78)).toEqual(range(102, 4));
 
@@ -90,7 +90,7 @@ describe('stars and scan blips are two lines tall', () => {
     state.obj.zSign[5] = 1;
     state.obj.zHi[5] = 0x40;
     const withBlip = blankImage();
-    new LongRangeScanRenderer().render(state, withBlip, 0, [255, 255, 255], [255, 255, 255]);
+    new LongRangeScanRenderer().render(state, withBlip, 0);
     const lines = litLines(withBlip, 90);
     expect(lines.length).toBe(2);
     expect(lines[0] % 2).toBe(0);

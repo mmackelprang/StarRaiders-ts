@@ -10,6 +10,7 @@
  * by the sector grid + GC status panel.
  */
 
+import { renderAttackComputer } from './AttackComputerRenderer';
 import { Renderer } from './Renderer';
 import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
@@ -25,7 +26,7 @@ import { atariColorToRGB } from './AtariPalette';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
-import { FlashLimiter, SignalColors, signalColors } from './Signals';
+import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { renderHelp } from './HelpRenderer';
 
@@ -38,6 +39,7 @@ export class CompositeRenderer implements Renderer {
   private gcRenderer: GalacticChartRenderer;
   private lrsRenderer: LongRangeScanRenderer;
   private flashLimiter = new FlashLimiter();
+  private panelLimiter = new FlashLimiter(PFCOLORTAB[9]);
   private imageData: ImageData;
 
   constructor(screen: ScreenGeometry, private options: DisplayOptions) {
@@ -62,6 +64,11 @@ export class CompositeRenderer implements Renderer {
     return { background: this.flashLimiter.apply(background, state), bright };
   }
 
+  /** Background of the title and status bars and of the Galactic Chart */
+  private panelColor(state: GameState): number {
+    return this.panelLimiter.apply(panelBackground(state), state);
+  }
+
   /** Render a complete frame */
   render(state: GameState): void {
     const data = this.imageData.data;
@@ -69,7 +76,8 @@ export class CompositeRenderer implements Renderer {
     // --- Fill background regions ---
     const { background: spaceColor, bright } = this.signals(state);
     const [bgR, bgG, bgB] = atariColorToRGB(spaceColor);         // Normal BG
-    const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(PFCOLORTAB[9]); // DLI BG
+    const panelColor = this.panelColor(state);
+    const [dliBgR, dliBgG, dliBgB] = atariColorToRGB(panelColor); // DLI BG
 
     for (let row = 0; row < SCREEN_HEIGHT; row++) {
       let r: number, g: number, b: number;
@@ -94,17 +102,15 @@ export class CompositeRenderer implements Renderer {
     // --- View-dependent rendering ---
     if (state.viewMode === ViewMode.GalacticChart) {
       // Galactic Chart: sector grid + GC panel replace playfield + control panel
-      this.gcRenderer.render(state, this.imageData, PF_Y_OFFSET);
+      this.gcRenderer.render(state, this.imageData, PF_Y_OFFSET, panelColor);
 
     } else if (state.viewMode === ViewMode.LongRangeScan) {
       // Long Range Scan: z-x plane map in playfield area
-      const fgColor = atariColorToRGB(PFCOLORTAB[0]);  // PF0 for blips
-      const brightColor = atariColorToRGB(bright); // PF2 for starship
-      this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET, fgColor, brightColor);
+      this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET);
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
-      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
 
     } else {
       // Front / Aft view: playfield stars + PLAYER sprites
@@ -113,29 +119,36 @@ export class CompositeRenderer implements Renderer {
       this.playfield.drawStars(state);
       this.playfield.renderToImageData(this.imageData, PF_Y_OFFSET);
 
+      // Ships fly in front of the cross hairs, but not in the front view of a starbase sector
+      // (asm lines 6022-6033 and 6165)
+      const isOnTop = state.isStarbaseSector && state.viewMode === ViewMode.Front;
+      if (!isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
       this.playerRenderer.renderPlayers(state, this.imageData, PF_Y_OFFSET);
+      if (isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
-      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
+      this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
     }
 
-    this.renderText(state);
+    this.renderText(state, panelColor);
   }
 
   /**
    * Render only what surrounds or covers the front and aft space view: title bar, status bar,
-   * end screen text and help. The page shows through the rest.
+   * Attack Computer, end screen text and help. The page shows through the rest.
    */
   renderAroundSpaceView(state: GameState): void {
+    const panelColor = this.panelColor(state);
     this.imageData.data.fill(0);
+    renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
     this.panelRenderer.updateFromState(state);
-    this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET);
-    this.renderText(state);
+    this.panelRenderer.renderToImageData(this.imageData, PANEL_Y_OFFSET, panelColor);
+    this.renderText(state, panelColor);
   }
 
   /** Render the text that every view has, and show the picture */
-  private renderText(state: GameState): void {
+  private renderText(state: GameState, panelColor: number): void {
     // --- Outcome of a finished mission, over the stars ---
     if (state.missionResult) {
       const canContinue = state.endScreenFrames >= END_SCREEN_DELAY;
@@ -147,7 +160,7 @@ export class CompositeRenderer implements Renderer {
     }
 
     // --- Render title line (always, rows 0-15) ---
-    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0);
+    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0, panelColor);
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);

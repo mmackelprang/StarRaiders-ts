@@ -5,19 +5,21 @@
  *
  * Torpedoes are PLAYER objects 3 and 4 (indices 3 and 4).
  * They alternate between left and right barrels.
- * Collision uses z-range buckets + x/y pixel proximity.
+ * A hit needs contact of the drawn shapes and a matching z-range bucket.
  */
 
 import { GameState } from '../core/GameState';
 import { BARRELXTAB, HITMAXZTAB, HITMINZTAB } from '../data/CombatTables';
 import {
   POS_SIGN_POS, POS_SIGN_NEG, TORPEDO_ENERGY_COST,
-  NUMSPCOBJ_ALL,
+  NUMSPCOBJ_ALL, NUMSPCOBJ_NORM,
 } from '../constants';
 import { ShapeType, ViewMode, HitBadness, NoisePattern } from '../types';
 import { coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
+import { noteShot } from './AttackComputer';
 import { applyDamage } from './Damage';
+import { drawnShape, shapesTouch } from './DrawnShapes';
 import { subtractEnergy } from './Energy';
 import { countZylons } from './GalaxyMap';
 import { endMission } from './Mission';
@@ -26,10 +28,10 @@ import { endMission } from './Mission';
 const TORPEDO_Z_VEL = 102;
 /** A barrel cannot relaunch while its torpedo's lifetime is >= this (asm line 6515) */
 const TORPEDO_THROTTLE = 232;
+/** Explosion fragments disappear one by one from this lifetime on (asm line 8858) */
+const EXPLOSION_FADE = 24;
 /** Torpedoes of this age or older cannot destroy a Zylon basestar (asm line 7009) */
 const BASESTAR_TORPEDO_AGE = 15;
-/** Pixel proximity threshold for x/y hit detection */
-const HIT_PIXEL_PROXIMITY = 8;
 
 /**
  * Attempt to fire a torpedo.
@@ -40,15 +42,16 @@ const HIT_PIXEL_PROXIMITY = 8;
 export function fireTorpedo(state: GameState): boolean {
   if (state.isGameOver || state.warpState !== 0) return false; // asm lines 6503-6504
 
-  // Check if photon torpedoes subsystem is destroyed
-  if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
-
   // The barrel number also selects the torpedo: PLAYER3 (left) or PLAYER4 (right)
   const barrel = state.barrelNr;
   const objIdx = barrel + 3;
 
   // Throttle: this barrel's previous torpedo must be under way for > 23 game loops
   if (state.torpedoLife[barrel] >= TORPEDO_THROTTLE) return false;
+  noteShot(state);
+
+  // Check if photon torpedoes subsystem is destroyed
+  if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
 
   // Next launch uses the other barrel (unless photons damaged at level 1)
   if (state.subsystemDamage[0] === 0) {
@@ -102,6 +105,12 @@ export function isEmptyTarget(state: GameState, i: number): boolean {
   return i < 3 && state.obj.zHi[i] === 0 && state.obj.zLo[i] === 0;
 }
 
+/** True if a PLAYER is there to be seen: spent torpedoes stay hidden until their slot is reused */
+export function isPlayerPresent(state: GameState, i: number): boolean {
+  if (i < 3) return !isEmptyTarget(state, i);
+  return state.shapeType[i] !== ShapeType.PhotonTorpedo || isTorpedoInFlight(state, i - 3);
+}
+
 /** Distance along the line of sight, high byte: ABS(z) in the current view (asm line 6981) */
 export function viewRangeHi(state: GameState, i: number): number {
   return state.viewMode === ViewMode.Aft ? state.obj.zHi[i] ^ 0xFF : state.obj.zHi[i];
@@ -130,47 +139,48 @@ export function updateTorpedoes(state: GameState): void {
 }
 
 /**
- * Check for torpedo-target collisions.
- * Returns the index of the hit target (0-2) or -1 if no hit.
+ * Check for torpedo-target collisions: the drawn shapes must touch, and the torpedo must be
+ * at about the distance of the target. Asm reference: lines 6954-7000.
+ *
+ * Differs from the ROM in one detail: there every pixel of a torpedo is drawn, and so can
+ * touch, only in half of the frames, at random (asm line 3285).
+ *
+ * @returns the index of the hit target (0-2) or -1 if no hit
  */
 export function checkCollisions(state: GameState): number {
   for (let t = 0; t < 2; t++) {
     if (!isTorpedoInFlight(state, t)) continue;
+    const target = touchedTarget(state, t + 3);
+    if (target < 0) continue;
 
-    const torpIdx = t + 3;
-    const torpCol = state.pixelColumn[torpIdx];
-    const torpRow = state.pixelRow[torpIdx];
-    if (torpCol < 0 || torpRow < 0) continue;
-
-    const torpZHi = viewRangeHi(state, torpIdx);
-
-    // Check against each potential target (PLAYER 0-2)
-    for (let target = 0; target < 3; target++) {
-      const targetCol = state.pixelColumn[target];
-      const targetRow = state.pixelRow[target];
-      if (targetCol < 0 || targetRow < 0) continue;
-
-      // X/Y pixel proximity check
-      const dx = Math.abs(torpCol - targetCol);
-      const dy = Math.abs(torpRow - targetRow);
-      if (dx > HIT_PIXEL_PROXIMITY || dy > HIT_PIXEL_PROXIMITY) continue;
-
-      // Too far away to be drawn, so nothing to collide with (asm lines 3736-3737)
-      const targetZHi = viewRangeHi(state, target);
-      if (targetZHi >= 0x20) continue;
-
-      // Z-range check using bucket tables
-      const rangeIdx = Math.min(targetZHi, 15) >> 1;
-
-      if (torpZHi >= HITMINZTAB[rangeIdx] && torpZHi < HITMAXZTAB[rangeIdx]) {
-        // Hit confirmed
-        state.hitTorpedoAge = 255 - state.torpedoLife[t];
-        state.torpedoLife[t] = 0;
-        return target;
-      }
+    // Z-range check using bucket tables
+    const rangeIdx = Math.min(hitRangeHi(state, target), 15) >> 1;
+    const torpedoRange = hitRangeHi(state, t + 3);
+    if (torpedoRange >= HITMINZTAB[rangeIdx] && torpedoRange < HITMAXZTAB[rangeIdx]) {
+      state.hitTorpedoAge = 255 - state.torpedoLife[t];
+      state.torpedoLife[t] = 0;
+      state.lockOnLife = 0; // asm line 7016
+      return target;
     }
   }
   return -1;
+}
+
+/** Distance for hits: the ROM takes every view but the front view for the aft view (asm lines 6981-6985) */
+function hitRangeHi(state: GameState, i: number): number {
+  return state.viewMode === ViewMode.Front ? state.obj.zHi[i] : state.obj.zHi[i] ^ 0xFF;
+}
+
+/** The target (0-2) that a torpedo's shape touches, or -1 */
+function touchedTarget(state: GameState, torpedo: number): number {
+  const shape = drawnShape(state, torpedo);
+  if (!shape) return -1;
+  const touches = [0, 1, 2].map(i => {
+    const target = drawnShape(state, i);
+    return target !== null && shapesTouch(shape, target);
+  });
+  // Of several targets the ROM takes PLAYER1, or PLAYER2 before PLAYER0 (asm lines 6968-6975)
+  return [1, 2, 0].find(i => touches[i]) ?? -1;
 }
 
 /**
@@ -267,11 +277,14 @@ export function updateExplosion(state: GameState): void {
   // The flash of a hit ends early (asm lines 8852-8856)
   if (state.explLife < 112) state.hitBadness = HitBadness.NoHit;
 
+  const isFading = state.explLife < EXPLOSION_FADE;
   state.explLife--;
 
   if (state.explLife === 0) {
-    // Explosion over — reset to normal object count
-    state.maxSpaceObjIndex = 16; // NUMSPCOBJ_NORM - 1
+    state.maxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
+  } else if (isFading && state.maxSpaceObjIndex >= NUMSPCOBJ_NORM) {
+    // One fragment less in each loop (asm lines 8858-8861), but never a star
+    state.maxSpaceObjIndex--;
   }
 }
 

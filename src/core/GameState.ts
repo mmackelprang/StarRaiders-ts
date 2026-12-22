@@ -33,6 +33,12 @@ export interface SpaceObjectArrays {
   /** Y velocity (sign-magnitude) */ yVel: Uint8Array;
 }
 
+/** Zeroes, sign included. As in the ROM they read -99 -99 -infinity until something is tracked */
+function noPosition(): { x: Coordinate; y: Coordinate; z: Coordinate } {
+  const zero = { sign: 0, hi: 0, lo: 0 };
+  return { x: zero, y: zero, z: zero };
+}
+
 export class GameState {
   // === Mission / mode ===
   missionLevel: MissionLevel = MissionLevel.Novice;
@@ -83,7 +89,24 @@ export class GameState {
   isTracking = 0;  // Tracking state
   barrelNr = 0;    // 0=left barrel, 1=right barrel
   lockOnLife = 0;  // Lock-on countdown
-  plTracked = 0;   // Index of tracked PLAYER
+
+  // === Attack Computer ===
+  /** Top left corner of its blip ($A0, $A1). The row moves down while the blip is drawn */
+  blipColumn = 0;
+  blipRow = 0;
+  /** 0-4: draw the blip, 5-9: wait, 10: look at the target again ($A2) */
+  blipCycle = 5;
+  /** Rows of the blip that are drawn so far */
+  blipRowsShown = 0;
+  /** Bits of the x, y and z marker that are lit. All three are a full lock-on ($A3) */
+  lockOnMarkers = 0;
+
+  /** Index of the tracked PLAYER (TRACKDIGIT) */
+  plTracked = 0;
+  /** Zylon ship that has just fired and is not tracked yet, -1 = none (ZYLONATTACKER) */
+  newAttacker = -1;
+  /** Where the tracked object is, or was when the bearings last changed */
+  trackedPosition = noPosition();
   hitBadness: HitBadness = HitBadness.NoHit;
   redAlertLife = 0;
 
@@ -158,6 +181,15 @@ export class GameState {
   // === Sound ===
   /** What happened since SoundEngine.update() last emptied this */
   soundQueue: SoundEvent[] = [];
+
+  // === Galactic Chart ===
+  /** What the chart shows. The sub-space radio copies galaxyMap to it, as long as it works */
+  chartMap: Uint8Array = new Uint8Array(GC_SECTORS);
+  /** Readouts below the chart: Zylon ships in the chosen sector, and energy to get there, ÷10 */
+  chartTargets = 0;
+  chartEnergy = 0;
+  /** Star date in hundredths, 0..9999 ($09A3) */
+  starDate = 0;
 
   // === Zylon movement ===
   zylonUnitTimer = ZYLON_TIMER_INIT;
@@ -260,7 +292,14 @@ export class GameState {
     this.isTracking = 0;
     this.barrelNr = 0;
     this.lockOnLife = 0;
+    this.blipColumn = 0;
+    this.blipRow = 0;
+    this.blipCycle = 5;
+    this.blipRowsShown = 0;
+    this.lockOnMarkers = 0;
     this.plTracked = 0;
+    this.newAttacker = -1;
+    this.trackedPosition = noPosition();
     this.idleCounterHi = 0;
     this.idleCounterLo = 0;
     this.titlePhrase = 0xFF;
@@ -278,6 +317,10 @@ export class GameState {
     this.initGalaxyMap();
 
     // Initialize 12 stars with random positions
+    this.chartMap.set(this.galaxyMap);
+    this.chartTargets = 0;
+    this.chartEnergy = 0;
+    this.starDate = 0;
     this.initStars();
   }
 

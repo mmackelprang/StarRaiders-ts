@@ -18,6 +18,7 @@ import { BeepPattern, DockState, NoisePattern, ShapeType, ViewMode } from '../ty
 import { POS_SIGN_POS, NEG } from '../constants';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
+import { clearAttackComputer } from './AttackComputer';
 import { initExplosion, removeTarget } from './Combat';
 import { repairAllSubsystems } from './Damage';
 
@@ -193,6 +194,7 @@ function completeTransfer(state: GameState): void {
   state.energyHi = 0x99;
   state.energyLo = 0x99;
   repairAllSubsystems(state);
+  clearAttackComputer(state); // asm line 6315
 
   // Back toward the starbase (asm lines 6307-6312)
   state.obj.xVel[VESSEL] = NEG | 1;

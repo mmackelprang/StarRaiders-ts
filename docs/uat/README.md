@@ -67,11 +67,8 @@ starbase. x is right, y is up, z is ahead, in KM.
 
 ## 3. What correct play looks like
 
-"Stage 2" marks what is planned but missing; do not report it again. The plans are in
-`docs/superpowers/plans/`.
-
 **Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
-energy E, the tracked target T, and its bearings and range (stage 2). Speed keys 0 to 9 give 0, 1, 2, 4,
+energy E, the tracked target T, and below that its bearings and range (asm 9790-9823). M tracks the other ship; T puts a C before the target number. Speed keys 0 to 9 give 0, 1, 2, 4,
 8, 16, 32, 64, 96 and 112 (asm 10497), one step a frame. Destroyed engines stop at key 5; damaged ones
 do not have this limit (asm 7202-7206), but any damage makes the speed jump about below the chosen
 one (asm 9784-9789). Faster flight, shields and the attack
@@ -99,15 +96,21 @@ paused, after a mission and while the window is hidden.
 nose, so everything moves up; this is how the original works (asm 3371-3417). Torpedoes leave
 alternately from the left and right below the centre, shrink with distance, and cost 10 energy. Each
 barrel needs 23 frames to reload (asm 6495-6566). A ship is drawn from 8192 KM ($2000) and grows as it nears.
-Crosshairs and attack computer: stage 2.
+C shows the crosshairs and, at the lower right, the attack computer: a blip for the tracked target, redrawn every
+11 frames, and marks that light up when it is centred and in range (asm 4428-4582). A torpedo hits when its
+shape touches the ship's shape, so aim at the crosshairs. Torpedoes do not follow a locked-on target as in the
+original. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get close (asm 7009).
 
 **Aft view (A).** Stars shrink towards the centre. Torpedoes fly backwards.
 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
-upper half. It is upside down and shows no ships yet (stage 2).
+upper half. Ships, torpedoes and the starbase are dots that flicker in all colours. While damaged it also shows
+objects ahead that are behind and the reverse; destroyed, only your ship is left (asm 9493-9498).
 
 **Galactic Chart (G).** 16 by 8 sectors with Zylon groups and starbases; the arrows move the warp marker
-(asm 7534-7564). The marker itself and live values below the chart: stage 2. Whole
+(asm 7534-7564). Two flickering dots mark your ship and the destination. Below are the
+energy and targets of the chosen sector, the star date, and a letter for each system that changes colour with
+damage. While the radio is damaged or destroyed the chart keeps its old contents. Whole
 groups of Zylons move towards starbases, one sector a turn: first after 70 seconds, then about every 35
 (asm 8883-9095). A starbase with Zylons on all four sides gives STARBASE SURROUNDED, and is destroyed a turn
 later (asm 8901-9010). A mission starts with 27, 36, 45 or 54 Zylon ships and 3, 4, 5 or 6 starbases, by level
@@ -120,7 +123,8 @@ energy and may damage a system, except in novice missions; DAMAGE CONTROL and th
 
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
 254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
-Zylons are there. Above novice the marker drifts, and steering decides where you arrive. A speed key
+Zylons are there. Above novice the marker drifts, and steering decides where you arrive; without the front view open you
+arrive elsewhere (asm 4779-4784). A speed key
 aborts for 100 energy in every phase, also in hyperspace (asm 7198, 4906). Space does nothing (asm 6503).
 
 **Docking.** Centre the starbase, slightly above the middle, nearer than 512 KM, at speed 0

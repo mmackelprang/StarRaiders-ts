@@ -12,17 +12,21 @@
  *   Empty → bordered cell, 1-2 Zylons → pattern, 3 Zylons → pattern,
  *   4 Zylons → pattern, Starbase → starbase symbol.
  *
- * The current sector is highlighted by flashing or different color.
+ * Two dots that change colour at random mark our position and the chosen destination.
  */
 
 import { GameState } from '../core/GameState';
-import { CHARSET } from '../data/CharacterSet';
-import { SECTORCHARTAB, GCTXTTAB } from '../data/PanelLayout';
+import { CCS_COL2, CCS_COL3, CHARSET } from '../data/CharacterSet';
+import { SECTORCHARTAB, GCTXTTAB, ROM } from '../data/PanelLayout';
+import { PLSHAPOFFTAB, shapeLines } from '../data/ShapeMetadata';
+import { PLSHAP1TAB } from '../data/ShapeTables';
 import { PFCOLORTAB } from '../data/ColorTables';
 import { atariColorToRGB } from './AtariPalette';
 import { romCharBitmap } from '../data/RomCharset';
 import { GC_COLUMNS, GC_ROWS } from '../constants';
-import { ViewMode } from '../types';
+import { ShapeType, ViewMode } from '../types';
+import { renderShape } from './PlayerRenderer';
+import { shimmer } from './Shimmer';
 
 /** Grid layout constants */
 const CHAR_W = 8;
@@ -33,6 +37,19 @@ const GRID_LINES_PER_DOT = 2; // GR2 characters are 16 lines tall
 const PANEL_LINE = 160; // First line of the panel text
 const PANEL_ROWS = 3;  // 3 panel text rows
 
+/** Letter of a subsystem that works, is damaged or is destroyed: the top bits of its status byte */
+const DAMAGE_COLORS = [0, CCS_COL2, CCS_COL3];
+
+/**
+ * A marker at column 0, row 0 of the 128x128 positions. The ROM's PLAYER column 61 is pixel 13,
+ * and its row 63 the last line before the sectors, which start in scan line 64 (asm line 2731).
+ */
+const MARKER_LEFT = 13;
+const MARKER_TOP = 15;
+/** Shape cell 6, as the dots of the Long-Range Scan */
+const MARKER_OFFSET = PLSHAPOFFTAB[ShapeType.PhotonTorpedo][6];
+const MARKER_SHAPE = PLSHAP1TAB.slice(MARKER_OFFSET, MARKER_OFFSET + shapeLines(ShapeType.PhotonTorpedo, 6));
+
 export class GalacticChartRenderer {
   /**
    * Render the Galactic Chart into the playfield + panel area.
@@ -40,8 +57,9 @@ export class GalacticChartRenderer {
    * @param state Game state
    * @param imageData Target image buffer
    * @param pfYOffset Y offset where playfield area starts
+   * @param background Atari color
    */
-  render(state: GameState, imageData: ImageData, pfYOffset: number): void {
+  render(state: GameState, imageData: ImageData, pfYOffset: number, background = PFCOLORTAB[9]): void {
     if (state.viewMode !== ViewMode.GalacticChart) return;
 
     // DLI colors for GC (uses same DLI color set as title/panel)
@@ -51,7 +69,7 @@ export class GalacticChartRenderer {
       atariColorToRGB(PFCOLORTAB[7]),  // PF2
       atariColorToRGB(PFCOLORTAB[8]),  // PF3
     ];
-    const bgColor = atariColorToRGB(PFCOLORTAB[9]);
+    const bgColor = atariColorToRGB(background);
 
     // Build the 20×9 character grid
     const grid = this.buildGrid(state);
@@ -64,6 +82,8 @@ export class GalacticChartRenderer {
 
     // Render GC panel (lines 160-183) — uses ROM charset
     this.renderRomCharGrid(panelBuf, PANEL_ROWS, fgColors, bgColor, imageData, pfYOffset + PANEL_LINE);
+
+    this.renderMarkers(state, imageData, pfYOffset);
   }
 
   /** Build the 20×9 character grid from galaxy map data */
@@ -90,7 +110,7 @@ export class GalacticChartRenderer {
       // 16 sector characters at columns 2-17
       for (let sCol = 0; sCol < GC_COLUMNS; sCol++) {
         const sector = sRow * GC_COLUMNS + sCol;
-        const sectorVal = state.galaxyMap[sector];
+        const sectorVal = state.chartMap[sector];
 
         // Map sector type to character
         let charIdx: number;
@@ -101,14 +121,6 @@ export class GalacticChartRenderer {
           charIdx = SECTORCHARTAB[sectorVal];
         } else {
           charIdx = SECTORCHARTAB[0]; // Empty
-        }
-
-        // Highlight current sector with color modifier
-        const currentSectorRow = Math.floor(state.currentSector / GC_COLUMNS);
-        const currentSectorCol = state.currentSector % GC_COLUMNS;
-        if (sRow === currentSectorRow && sCol === currentSectorCol) {
-          // Flash current sector using different color register (COL2)
-          charIdx = charIdx | ((state.count8 < 4) ? 0x80 : 0x00);
         }
 
         buf[rowStart + 2 + sCol] = charIdx;
@@ -122,17 +134,34 @@ export class GalacticChartRenderer {
   }
 
   /** Build GC panel text from GCTXTTAB template with live values */
-  private buildPanel(_state: GameState): number[] {
+  private buildPanel(state: GameState): number[] {
     const buf = [...GCTXTTAB];
+    const write = (index: number, digits: string, color = 0) => {
+      for (const [i, digit] of [...digits].entries()) buf[index + i] = color | (ROM['0'] + Number(digit));
+    };
 
-    // Update warp energy display (row 1, chars 13-15)
-    // For now, show "  0" (default) — will be updated in Phase 8
+    write(12, String(state.chartEnergy).padStart(3, '0')); // The text has a 0 behind it: units of 10
+    write(28, String(state.chartTargets), CCS_COL2);
+    state.subsystemDamage.forEach((damage, i) => { buf[33 + i] |= DAMAGE_COLORS[damage]; });
 
-    // Update star date (row 3, chars 10-14)
-    // Star date format: XX.XX
-    // For now, show "00.00" (default) — will be updated in Phase 5
-
+    const date = String(state.starDate).padStart(4, '0');
+    write(50, date.slice(0, 2), CCS_COL3);
+    write(53, date.slice(2), CCS_COL3);
     return buf;
+  }
+
+  /** Dots of PLAYER3 and PLAYER4 (asm lines 7551-7578 and 3681-3689) */
+  private renderMarkers(state: GameState, imageData: ImageData, pfYOffset: number): void {
+    const markers = [
+      [state.warpDepartureColumn, state.warpDepartureRow],
+      [state.warpArrivalColumn, state.warpArrivalRow],
+    ];
+    markers.forEach(([column, row], i) => {
+      const shape = { left: MARKER_LEFT + column, top: MARKER_TOP + row, bytes: MARKER_SHAPE };
+      // Display only. The bright half of the colours, to be seen on any background
+      const color = Math.floor(shimmer(state.count256 * 2 + i) * 256) | 0x08;
+      renderShape(shape, color, imageData, pfYOffset);
+    });
   }
 
   /** Render a double-height character grid using custom charset into the image data */

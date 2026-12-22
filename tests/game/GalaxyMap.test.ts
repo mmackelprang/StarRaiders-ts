@@ -3,7 +3,7 @@ import { GameLoop } from '../../src/core/GameLoop';
 import { GameState } from '../../src/core/GameState';
 import { countZylons, updateGalaxyMovement } from '../../src/game/GalaxyMap';
 import { GC_SECTORS } from '../../src/constants';
-import { seedRandom } from '../../src/math/FixedPoint';
+import { randomByte, seedRandom } from '../../src/math/FixedPoint';
 import { MissionLevel } from '../../src/types';
 
 describe('GalaxyMap', () => {
@@ -263,6 +263,18 @@ describe('a turn of the Zylons (asm lines 8885-9095)', () => {
       picks.add(state.huntSector);
     }
     expect(picks).toEqual(new Set([BASE, 0x5C]));
+  });
+
+  it('takes the last starbase on the chart if chance finds none in 128 tries (asm lines 8957-8963)', () => {
+    seedRandom(1);
+    const tried = new Set(Array.from({ length: 128 }, () => randomByte() & 0x7F));
+    const missed = Array.from({ length: GC_SECTORS }, (_, i) => i).filter(i => !tried.has(i));
+    expect(missed.length).toBeGreaterThan(1);
+    const [first, last] = [missed[0], missed[missed.length - 1]];
+    chart({ [first]: 5, [last]: 5 });
+    seedRandom(1);
+    turn();
+    expect(state.huntSector).toBe(last);
   });
 
   it('picks again at once when the hunted starbase is gone, and rests without any', () => {

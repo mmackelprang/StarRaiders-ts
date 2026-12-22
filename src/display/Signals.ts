@@ -43,6 +43,20 @@ export function signalColors(state: GameState): SignalColors {
   return { background, bright };
 }
 
+const LOW_ENERGY_PANEL = 0x44; // Pink (asm line 8801)
+const FAILED_SHIELDS_PANEL = 0x26; // Orange (asm line 8823)
+
+/**
+ * Background of the title bar, status bar and Galactic Chart, as an Atari color: a warning
+ * when shields are on but fail, or when energy is below 1000 (asm lines 8792-8826). Pass it
+ * through a FlashLimiter.
+ */
+export function panelBackground(state: GameState): number {
+  if (state.drainShields !== 0 && state.shieldsColor === 0) return FAILED_SHIELDS_PANEL;
+  const isEnergyLow = state.energyHi < 0x10 && !state.isGameOver;
+  return isEnergyLow && state.count256 >= 128 ? LOW_ENERGY_PANEL : PFCOLORTAB[9];
+}
+
 /** Game loops that a background color stays at least: at most 6 changes, so 3 flashes, a second */
 const MIN_LOOPS_PER_COLOR = 10;
 
@@ -52,10 +66,12 @@ const MIN_LOOPS_PER_COLOR = 10;
  * recover up to 15 times a second.
  */
 export class FlashLimiter {
-  private color = 0;
   private lastLoop = 0;
   /** Game loops since the last change. While paused there are none, so pictures count instead */
   private age = MIN_LOOPS_PER_COLOR;
+
+  /** @param color Color to start from */
+  constructor(private color = 0) {}
 
   apply(color: number, state: GameState): number {
     this.age += state.isPaused ? 1 : (state.count256 - this.lastLoop) & 0xFF;
