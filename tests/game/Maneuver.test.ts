@@ -6,7 +6,7 @@ import { controlShip } from '../../src/game/Commands';
 import { toggleShields } from '../../src/game/Controls';
 import { maneuverZylons } from '../../src/game/Maneuver';
 import { InputState } from '../../src/input/InputState';
-import { seedRandom, velToSigned } from '../../src/math/FixedPoint';
+import { randomByte, seedRandom, velToSigned } from '../../src/math/FixedPoint';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { MissionLevel, ShapeType, ViewMode } from '../../src/types';
 
@@ -77,6 +77,39 @@ describe('new Zylon ships (asm lines 5644-5682)', () => {
       expect(x).toBeGreaterThanOrEqual(0x1200);
       expect(x).toBeLessThanOrEqual(0x2300);
     }
+  });
+
+  it('start $1300 KM further to the side than up or down (asm line 5676)', () => {
+    sectorHolds(1);
+    state.vicinityMask = 0x7F;
+    for (let i = 0; i < 100; i++) {
+      put(0, 0, 0, 0);
+      turnOf(0);
+      const [x, y] = [state.getX(0), state.getY(0)].map(c => Math.abs(coordToSigned(c)));
+      expect(x - y).toBe(0x1300);
+    }
+  });
+
+  it('take over the low bytes of the empty slot, which turns and moves on (asm lines 3365-3478)', () => {
+    const start = (steps: number, turn: number) => {
+      put(0, 0x1234, 0x2345, 0x3456);
+      [state.obj.xVel[0], state.obj.yVel[0], state.obj.zVel[0]] = [3, 0, 5];
+      removeTarget(state, 0);
+      state.count256 = 1;
+      for (let n = 0; n < steps; n++) { // No new ship yet: the sector is empty
+        if (turn !== 0) loop.rotateField(turn, 0);
+        loop.tick();
+      }
+      expect(isThere(0)).toBe(false);
+      sectorHolds(1);
+      turnOf(0);
+      sectorHolds(0);
+      return [Math.abs(coordToSigned(state.getX(0))) & 0xFF, state.obj.zLo[0]];
+    };
+    expect(start(0, 0)).toEqual([0x34, 0x56]);
+    expect(start(10, 0)).toEqual([0x34 + 30, 0x56 + 50]);
+    // Turning adds 1/64 of the other coordinate in every step: about 209 to x, and -77 to z
+    expect(start(2, 1)).not.toEqual([0x34 + 6, 0x56 + 10]);
   });
 
   it('attack at once in Novice missions, and keep other patterns for later ones', () => {
@@ -350,26 +383,68 @@ describe('meteors (asm lines 5609-5637)', () => {
 
   it('start in many places', () => {
     const places = new Set<string>();
+    const lowBytes = new Set<number>();
     for (let i = 0; i < 40; i++) {
       waitForMeteor();
       places.add([state.obj.xHi[2], state.obj.yHi[2]].join());
+      lowBytes.add(state.obj.xLo[2]);
       state.setZ(2, coordFromSigned(0));
       state.zylonTorpedoLife = 0;
       state.shapeType[2] = ShapeType.PhotonTorpedo;
     }
     expect(places.size).toBeGreaterThan(25);
+    expect(lowBytes.size).toBeGreaterThan(25);
   });
 
   it('are on a collision course in 1 of 256 cases, not more', () => {
     // Low bytes of 0 would let -256 count as a hit too, and make it 1 of 114
+    let meteors = 0;
     let close = 0;
-    for (let i = 0; i < 6000; i++) {
+    state.count256 = 1;
+    for (let seed = 1; meteors < 6000; seed++) {
+      seedRandom(seed);
+      const lows = [seed & 0xFF, seed * 7 & 0xFF]; // As the empty slot moves on
+      if (randomByte() >= 4) continue; // No meteor now, nor in the game: skip the wait
+      seedRandom(seed);
       state.shapeType[2] = ShapeType.PhotonTorpedo;
       removeTarget(state, 2);
-      while (state.shapeType[2] !== ShapeType.Meteor) loop.tick();
+      [state.obj.xLo[2], state.obj.yLo[2]] = lows;
+      maneuverZylons(state);
+      expect(state.shapeType[2]).toBe(ShapeType.Meteor);
+      meteors++;
       if ([state.obj.xHi[2], state.obj.yHi[2]].every(hi => hi === 0 || hi === 0xFF)) close++;
     }
+    expect(close).toBeGreaterThan(10);
     expect(close).toBeLessThan(38);
+  });
+
+  it('start as far behind us as to the side in the aft view (asm lines 9595-9625)', () => {
+    state.viewMode = ViewMode.Aft;
+    for (let i = 0; i < 40; i++) {
+      state.shapeType[2] = ShapeType.PhotonTorpedo;
+      removeTarget(state, 2);
+      state.count256 = 4;
+      while (state.shapeType[2] !== ShapeType.Meteor) maneuverZylons(state);
+      const [x, y] = [state.getX(2), state.getY(2)].map(c => Math.abs(coordToSigned(c)));
+      // The high bytes are 0-15, the low bytes 0, and z has a low byte of $80
+      expect([x & 0xFF, y & 0xFF]).toEqual([0, 0]);
+      const far = Math.max(x, y);
+      if (far > 0) expect(z(2)).toBe(-far + 0x80);
+    }
+  });
+
+  it('start anywhere on the Long-Range Scan, ahead for odd distances and behind us for even ones', () => {
+    state.viewMode = ViewMode.LongRangeScan;
+    const signs = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      state.shapeType[2] = ShapeType.PhotonTorpedo;
+      removeTarget(state, 2);
+      state.count256 = 4;
+      while (state.shapeType[2] !== ShapeType.Meteor) maneuverZylons(state);
+      expect(state.obj.zSign[2]).toBe(state.obj.zHi[2] & 1);
+      signs.add(`${state.obj.zSign[2]} ${state.obj.zHi[2] >> 7}`);
+    }
+    expect(signs.size).toBe(4);
   });
 
   it('stay as long as they can be seen, unless a Zylon ship shoots', () => {

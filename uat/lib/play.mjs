@@ -30,7 +30,8 @@ export const keepCalm = (game, options) => game.set(decoy(options));
 /** Take the Zylon ships and their torpedo out of this sector, so that a journey can go on in peace */
 export async function endFight(game) {
   const { sector } = await game.state();
-  await game.set({ galaxyMap: { [sector]: 0 }, objects: { 0: { z: 0 }, 1: { z: 0 }, 2: { z: 0 } } });
+  // Without a lifetime, or a torpedo right beside us would count as a hit at distance 0
+  await game.set({ galaxyMap: { [sector]: 0 }, zylonTorpedoLife: 0, objects: { 0: { z: 0 }, 1: { z: 0 }, 2: { z: 0 } } });
 }
 
 /** Put one Zylon ship at a position, at rest for now and without a shot. The sector then holds `count` ships */

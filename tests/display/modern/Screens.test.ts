@@ -61,6 +61,7 @@ function put(i: number, x: number, z: number, shape?: ShapeType): void {
 
 function step(count = 1): void {
   for (let n = 0; n < count; n++) {
+    state.frame++;
     state.count256 = (state.count256 + 1) & 0xFF;
     motion.capture(state);
   }
@@ -68,7 +69,7 @@ function step(count = 1): void {
 
 function marks(alpha = 1): Mark[] {
   page.context.marks = [];
-  renderer.render(state, alpha);
+  renderer.render(state, alpha, state.frame + alpha);
   return page.context.marks;
 }
 
@@ -225,7 +226,7 @@ describe('fades', () => {
     step(2);
     marks();
     state.isPaused = true;
-    for (let n = 0; n < 30; n++) marks();
+    for (let n = 0; n < 30; n++) { state.frame++; marks(); }
     expect(marks()[0].style).toBe(rgba(0));
   });
 });
@@ -503,6 +504,12 @@ describe('pause', () => {
 });
 
 describe('title screen', () => {
+  it('ends with the credit for the original, then the port and its author', () => {
+    page.context.marks = [];
+    renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
+    expect(words(page.context.marks)).toMatch(/ORIGINAL:D\.NEUBAUER·ATARI1979TYPESCRIPTPORT·MARKMACKELPRANG$/);
+  });
+
   it('names the level and lists the keys for graphics and help', () => {
     page.context.marks = [];
     renderer.renderTitle({ level: 2, step: 0, graphics: 'modern' });
@@ -522,7 +529,7 @@ describe('help', () => {
     if (screen === 'end') Object.assign(state, { isGameOver: true, missionResult: { reason: 'aborted', rankName: 'ACE', classNumber: 1, totalScore: 0 } });
     page.context.marks = [];
     if (screen === 'title') renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
-    else renderer.render(state, 1);
+    else renderer.render(state, 1, state.frame + 1);
     const all = texts(page.context.marks);
     const panels = helpPanels(screen, hasGamepad);
     for (const { lines } of helpGroups(screen, hasGamepad)) {

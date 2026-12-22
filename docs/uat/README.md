@@ -57,7 +57,8 @@ npx vite --port 3417     # then open http://localhost:3417/?uat
 |---|---|
 | `__uat.snapshot()` | The game in plain values: view, energy, message, chart, objects and so on |
 | `__uat.freeze(true)`, `freeze(false)` | Stop and restart the clock |
-| `__uat.step(10)` | Run 10 frames while frozen. Keys work as usual |
+| `__uat.step(10)` | Run 10 game steps while frozen, or 10 frames on the title screen and while paused. Keys work as usual |
+| `__uat.frames()` | Frames of 1/60 second so far. A game step takes 1 to 5 of them |
 | `__uat.seed(7)` | Fix the randomness. Do it on the title screen to repeat a whole mission |
 | `__uat.set({ energyLo: 0x50, objects: { 0: { kind: 'zylon fighter', x: 0, y: 0, z: 3000 } } })` | Arrange a situation, using `GameState` field names. Energy digits are BCD |
 
@@ -66,6 +67,12 @@ Zylon ships, 2 is the Zylon torpedo or a meteor, 3 and 4 are your torpedoes. In 
 starbase. x is right, y is up, z is ahead, in KM.
 
 ## 3. What correct play looks like
+
+**Pace.** The original slows down when much is on the screen, and so does the port, in both looks. A game step takes 1.1 frames
+of 1/60 second in quiet flight, 1.3 to 1.5 while steering, 3 to 5 during an explosion ahead, and about 3 more
+right after a change of view or the keys S, C and T. In this chapter a frame or loop of the game is such a step, and seconds
+are for steps of one frame. Sound and keys do not slow down. In classic graphics the picture stands
+still during a long step; in modern graphics it must keep moving evenly.
 
 **Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
 energy E, the tracked target T, and below that its bearings and range (asm 9790-9823). M tracks the other ship; T puts a C before the target number, and lets the view follow the target. Speed keys 0 to 9 give 0, 1, 2, 4,
@@ -102,7 +109,8 @@ alternately from the left and right below the centre, shrink with distance, and 
 barrel needs 23 frames to reload (asm 6495-6566). A ship is drawn from 8192 KM ($2000) and grows as it nears.
 C shows the crosshairs and, at the lower right, the attack computer: a blip for the tracked target, redrawn every
 11 frames, and marks that light up when it is centred and in range (asm 4428-4582). A torpedo hits when its
-shape touches the ship's shape, so aim at the crosshairs. With all marks lit, a torpedo follows the
+shape touches the ship's shape, so aim at the crosshairs. It sparkles: each pixel is there half of the time, at random, so
+a shot that only grazes a ship can miss (asm 3285, 6954-7000). With all marks lit, a torpedo follows the
 target, and if the trigger is still held one frame later the other barrel fires too, for another 10 energy (asm
 5529-5553, 6506-6530). A tap of a single frame fires one. Fired from the right barrel alone, a torpedo can climb
 past its target, as in the original: both rise by the position of the left one. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get close (asm 7009).
@@ -112,7 +120,7 @@ past its target, as in the original: both rise by the position of the left one. 
 **Tracking computer (T).** With C on too, the view switches between front and aft by itself, one frame after the target
 has passed us (asm 3887-3900), and names itself unless another message is showing. F or A by hand then lasts one frame if the target is
 on the other side. The scan and the chart stay open. Nothing switches without a target, or with the computer destroyed.
-During a warp the target is the marker, so a warp started in the aft view opens the front view; the chart stays open. A starbase left behind turns the view aft in hyperspace.
+During a warp the target is the marker, so a warp started in the aft view opens the front view; the chart stays if you open it again. A starbase left behind turns the view aft in hyperspace.
 A target exactly beside us can make the view go back and forth while we turn, as in the original.
 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
@@ -142,7 +150,7 @@ energy and may damage a system, except in novice missions; DAMAGE CONTROL and th
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
 254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
 Zylons are there. Above novice the marker drifts, and steering decides where you arrive; without the front view open you
-arrive elsewhere (asm 4779-4784). A speed key
+arrive elsewhere (asm 4779-4784). H on the chart opens the front view (the owner's choice; in the ROM the chart stays). A speed key
 aborts for 100 energy in every phase, also in hyperspace (asm 7198, 4906). Space does nothing (asm 6503).
 
 **Docking.** Centre the starbase, slightly above the middle, nearer than 512 KM, at speed 0
@@ -205,6 +213,8 @@ list the check in `uat/known-failures.mjs` with the reason.
 A file in `uat/journeys/` exports `name`, `stage` and `run(game)`. `uat/driver.mjs` documents what `game`
 offers; `uat/lib/play.mjs` has common manoeuvres.
 
+- `step(n)` counts game steps, `clock()` frames of 1/60 second. Use the clock only for what must happen in real time.
+- Meteors are kept away, because one can destroy a ship without shields during any journey. `export const meteors = true` lets them come.
 - Act with `press` and `hold`. Use `set` only to arrange the situation.
 - Give every check its own label that states the correct behaviour.
 - If a check cannot run, call `cannotCheck` with the reason or the label of the check that blocks it.

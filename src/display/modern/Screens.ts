@@ -20,8 +20,7 @@ export function fillTitle(ctx: CanvasRenderingContext2D): void {
 
 export function drawTitleScreen(ctx: CanvasRenderingContext2D, { level, step, graphics }: TitleScreen): void {
   fillTitle(ctx);
-  drawText(ctx, TITLE_TEXTS.name, MIDDLE, 40, { ...centered, size: 19, color: COLORS.orange, weight: 700, spacing: 0.04 });
-  drawText(ctx, TITLE_TEXTS.subtitle, MIDDLE, 62, { ...centered, size: 6, color: COLORS.pink, spacing: 0.32 });
+  drawText(ctx, TITLE_TEXTS.name, MIDDLE, 48, { ...centered, size: 19, color: COLORS.orange, weight: 700, spacing: 0.04 });
 
   drawText(ctx, TITLE_TEXTS.level, MIDDLE, 92, { ...centered, size: 5.2, color: COLORS.mint, spacing: 0.12 });
   const levelColor = mix(COLORS.orange, COLORS.pink, pulse(step, 60));
@@ -39,7 +38,9 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, { level, step, gr
   drawKeyText(ctx, [['?', 'F1'], 'HELP'], MIDDLE, 175, 5.2);
 
   const credits: TextStyle = { ...centered, size: 4.4, color: mix(COLORS.bar, COLORS.mint, 0.75), spacing: 0.06 };
-  drawText(ctx, TITLE_TEXTS.credits.join('   ·   '), MIDDLE, 207, credits);
+  [TITLE_TEXTS.credits, TITLE_TEXTS.port].forEach((line, i) => {
+    drawText(ctx, line.join('   ·   '), MIDDLE, 200 + i * 9, credits);
+  });
 }
 
 /** Left and right of the mission level */

@@ -12,7 +12,7 @@ import {
 } from '../types';
 import {
   MAX_SPACE_OBJECTS, GC_COLUMNS, GC_SECTORS, NUMSPCOBJ_NORM,
-  ZYLON_TIMER_INIT,
+  TORPEDO_LINES, ZYLON_TIMER_INIT,
 } from '../constants';
 import { Coordinate, coordFromSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
@@ -33,11 +33,11 @@ export interface SpaceObjectArrays {
   /** Y velocity (sign-magnitude) */ yVel: Uint8Array;
 }
 
-/** Zeroes, sign included. As in the ROM they read -99 -99 -infinity until something is tracked */
-function noPosition(): { x: Coordinate; y: Coordinate; z: Coordinate } {
-  const zero = { sign: 0, hi: 0, lo: 0 };
-  return { x: zero, y: zero, z: zero };
-}
+/** Zeroes, sign included, as in memory that the ROM has cleared */
+const zero = (): Coordinate => ({ sign: 0, hi: 0, lo: 0 });
+
+/** Reads -99 -99 -infinity until something is tracked, as in the ROM */
+const noPosition = (): { x: Coordinate; y: Coordinate; z: Coordinate } => ({ x: zero(), y: zero(), z: zero() });
 
 export class GameState {
   // === Mission / mode ===
@@ -58,6 +58,10 @@ export class GameState {
   // === Counters ===
   count8 = 0;       // 0..7 wrap-around counter
   count256 = 0;     // 0..255 wrap-around counter
+  /** Frames of 1/60 second. Unlike the counters above it goes on while paused, and never starts again */
+  frame = 0;
+  /** Work of the present game step in processor cycles, see Pace.ts */
+  work = 0;
   clockTimer = 0; // Stardate clock countdown (40→0)
   idleCounterHi = 0;
   idleCounterLo = 0;
@@ -77,14 +81,19 @@ export class GameState {
   /** Color register for PLAYER objects 0..4 */
   playerColor: Uint8Array = new Uint8Array(5);
 
+  /** Where the empty target slots 0-2 have got to in z. In obj, z = 0 marks them as empty */
+  emptyZ: Coordinate[] = [zero(), zero(), zero()];
+
   // === Velocity ===
   velocityLo = 0;  // Current velocity (low byte), $70
   velocityHi = 0;  // Current velocity (high byte), $C1
   newVelocity = 32; // Target velocity (set by speed keys)
 
   // === Combat ===
-  pl3Hit = 0;      // Collision register for torpedo 0
-  pl4Hit = 0;      // Collision register for torpedo 1
+  /** Target (0-2) that the picture of our torpedo 0 and 1 touches after a game step, or -1 (PL3HIT, PL4HIT) */
+  contact: [number, number] = [-1, -1];
+  /** Pixels drawn in each line of a photon torpedo in the slots 2-4: random gaps, new in every step */
+  torpedoGaps: Uint8Array = new Uint8Array(3 * TORPEDO_LINES).fill(0xFF);
   oldTrig0 = 1;    // Previous trigger state (1=not pressed, 0=pressed, SECOND_SHOT=a second torpedo is due)
   /** Joystick of this game step, -1 to 1 as in InputState. Zylon ships follow our turns ($C8, $C9) */
   joystickX = 0;
@@ -249,10 +258,13 @@ export class GameState {
       (arr as Uint8Array).fill(0);
     }
 
+    this.emptyZ = [zero(), zero(), zero()];
+
     this.viewMode = ViewMode.Front;
     this.shipView = 0;
     this.count8 = 0;
     this.count256 = 0;
+    this.work = 0;
     this.clockTimer = 0; // The first game loop is a clock tick (asm lines 2877-2890 and 8864)
     this.maxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
     this.oldMaxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
@@ -301,8 +313,8 @@ export class GameState {
     this.zylonUnitTimer = ZYLON_TIMER_INIT;
     this.huntSector = 0;
     this.huntTimer = 0;
-    this.pl3Hit = 0;
-    this.pl4Hit = 0;
+    this.contact = [-1, -1];
+    this.torpedoGaps.fill(0xFF);
     this.torpedoLife = [0, 0];
     this.zylonTorpedoLife = 0;
     this.hitTorpedoAge = 0;

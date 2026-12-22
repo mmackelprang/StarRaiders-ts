@@ -505,6 +505,7 @@ describe('guards for earlier rules', () => {
       put(3, 0, 0, z);
       state.torpedoLife[0] = 200;
       state.shapeType[3] = ShapeType.PhotonTorpedo;
+      state.contact = [0, -1];
       tick();
       expect(state.killCount).toBe(isHit ? 1 : 0);
     });

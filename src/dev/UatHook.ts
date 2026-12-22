@@ -6,6 +6,7 @@
  */
 
 import { GameState } from '../core/GameState';
+import { PacerHost } from '../core/Pacer';
 import { TITLE_PHRASES } from '../data/PhraseTable';
 import { titleText } from '../display/TitleLineRenderer';
 import { seedRandom, signedToVel } from '../math/FixedPoint';
@@ -19,6 +20,11 @@ export interface UatTarget {
   clock: { start(onTick: () => void, onFrame: (alpha: number) => void): void; stop(): void };
   onTick: () => void;
   onFrame: (alpha: number) => void;
+  pacerHost: PacerHost;
+  /** Play up to the end of the next game step, or one frame while the game stands still */
+  advance: () => void;
+  /** Draw the state after the last step */
+  draw: () => void;
   /** Which screen is showing, e.g. 'title' or 'playing' */
   screen: () => string;
   /** The graphics in use: 'classic' or 'modern' */
@@ -189,11 +195,21 @@ function createApi(target: UatTarget) {
       if (on) target.clock.stop();
       else target.clock.start(target.onTick, target.onFrame);
     },
-    /** Run whole game steps (input, rules and sound), then draw the last one */
-    step(frames: number): void {
+    /**
+     * Run whole game steps, then draw the last one. A step takes 1 to 5 frames, see frames().
+     * On the title screen and while paused there are no steps, so this counts frames there
+     */
+    step(count: number): void {
       if (!frozen) throw new Error('step: call freeze(true) first');
-      for (let f = 0; f < frames; f++) target.onTick();
-      target.onFrame(1);
+      for (let n = 0; n < count; n++) target.advance();
+      target.draw();
+    },
+    /** Frames of 1/60 second since the page was loaded, without the title screen */
+    frames: () => target.state.frame,
+    /** Have a function called after every frame, also those within a step */
+    everyFrame(listener: () => void): void {
+      const { blank } = target.pacerHost;
+      target.pacerHost.blank = () => { blank(); listener(); };
     },
     /** Arrange a situation. Never use it for the behaviour under test */
     set: (partial: Fields) => setState(target.state, partial),

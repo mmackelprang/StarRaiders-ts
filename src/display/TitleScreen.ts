@@ -18,12 +18,12 @@ export interface TitleScreen {
 /** Texts for every graphics mode */
 export const TITLE_TEXTS = {
   name: 'STAR RAIDERS',
-  subtitle: 'TYPESCRIPT PORT',
   level: 'MISSION LEVEL',
   graphics: 'GRAPHICS',
   start: 'PRESS SPACE TO START',
   help: '? OR F1 FOR HELP',
   credits: ['ORIGINAL: D.NEUBAUER', 'ATARI 1979'],
+  port: ['TYPESCRIPT PORT', 'MARK MACKELPRANG'],
 } as const;
 
 /** Draw the title screen in classic style, over the whole picture */
@@ -37,12 +37,13 @@ export function renderTitleScreen(imageData: ImageData, { level, step, graphics 
   const dim = atariColorToRGB(PFCOLORTAB[5]);
 
   drawRomText(TITLE_TEXTS.name, imageData, 32, bright, true);
-  drawRomText(TITLE_TEXTS.subtitle, imageData, 60, medium);
-  drawRomText(`${TITLE_TEXTS.level}:`, imageData, 88, dim);
-  drawRomText(`< ${LEVEL_NAMES[level]} >`, imageData, 102, step < 30 ? bright : medium);
-  drawRomText(`V ${TITLE_TEXTS.graphics}: ${graphics.toUpperCase()}`, imageData, 126, dim);
-  drawRomText(TITLE_TEXTS.start, imageData, 140, medium);
-  drawRomText(TITLE_TEXTS.help, imageData, 154, medium);
-  drawRomText(TITLE_TEXTS.credits[0], imageData, 176, dim);
-  drawRomText(TITLE_TEXTS.credits[1], imageData, 188, dim);
+  drawRomText(`${TITLE_TEXTS.level}:`, imageData, 72, dim);
+  drawRomText(`< ${LEVEL_NAMES[level]} >`, imageData, 86, step < 30 ? bright : medium);
+  drawRomText(`V ${TITLE_TEXTS.graphics}: ${graphics.toUpperCase()}`, imageData, 112, dim);
+  drawRomText(TITLE_TEXTS.start, imageData, 126, medium);
+  drawRomText(TITLE_TEXTS.help, imageData, 140, medium);
+  drawRomText(TITLE_TEXTS.credits[0], imageData, 164, dim);
+  drawRomText(TITLE_TEXTS.credits[1], imageData, 176, dim);
+  drawRomText(TITLE_TEXTS.port[0], imageData, 194, dim);
+  drawRomText(TITLE_TEXTS.port[1], imageData, 206, dim);
 }

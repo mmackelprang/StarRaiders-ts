@@ -33,13 +33,14 @@ function picture(left = 0, right = PF_WIDTH - 1, top = 0, bottom = PF_LINES / 2 
   const at = (column: number, line: number) => {
     const i = (line * PF_WIDTH + column) * 4;
     if (image.data[i + 3] === 0) return '.';
-    const color = image.data.slice(i, i + 3).join();
+    const color = `${image.data[i]},${image.data[i + 1]},${image.data[i + 2]}`;
     return color === DIM ? '-' : color === BRIGHT ? '#' : '?';
   };
-  return Array.from({ length: bottom - top + 1 }, (_, r) => Array.from({ length: right - left + 1 }, (_, c) => {
-    expect(at(left + c, 2 * (top + r) + 1)).toBe(at(left + c, 2 * (top + r))); // 2 lines per row
-    return at(left + c, 2 * (top + r));
-  }).join(''));
+  const line = (n: number) => Array.from({ length: right - left + 1 }, (_, c) => at(left + c, n)).join('');
+  return Array.from({ length: bottom - top + 1 }, (_, r) => {
+    expect(line(2 * (top + r) + 1)).toBe(line(2 * (top + r))); // 2 lines per row
+    return line(2 * (top + r));
+  });
 }
 
 const isEmpty = () => picture().every(row => /^\.+$/.test(row));

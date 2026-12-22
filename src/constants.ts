@@ -38,6 +38,8 @@ export const PF_ROWS = 96;
 export const MAX_SPACE_OBJECTS = 49;
 /** PLAYER objects (indices 0..4) */
 export const NUM_PLAYER_OBJECTS = 5;
+/** Lines of the largest photon torpedo */
+export const TORPEDO_LINES = 16;
 /** Star objects (indices 5..16) */
 export const NUM_STAR_OBJECTS = 12;
 /** Explosion/trail objects (indices 17..48) */

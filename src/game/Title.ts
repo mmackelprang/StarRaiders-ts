@@ -5,6 +5,7 @@
  */
 
 import { GameState } from '../core/GameState';
+import { TITLE_WORK } from '../core/Pace';
 import { EOP, EOS, LONG, PHRASETAB } from '../data/PhraseTable';
 
 const NONE = 0xFF;
@@ -31,7 +32,9 @@ const SEGMENTS = new Map<number, Segment>();
 function show(state: GameState, phrase: number): void {
   state.titlePhrase = phrase;
   // The port's own view names are not in the table
-  state.titleLifetime = SEGMENTS.get(phrase)?.lifetime ?? SHORT_LIFETIME;
+  const segment = SEGMENTS.get(phrase);
+  state.titleLifetime = segment?.lifetime ?? SHORT_LIFETIME;
+  if (segment) state.work += TITLE_WORK;
 }
 
 /** Phase 24: show a new message at once, or count down the present one */

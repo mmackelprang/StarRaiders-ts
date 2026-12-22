@@ -25,18 +25,16 @@ import { ScanView } from './ScanView';
 import { drawEndScreen, drawPause, drawTitleScreen, fillTitle } from './Screens';
 import { SpaceView } from './SpaceView';
 
-/** Duration of a change of colour in game steps. The FlashLimiter keeps a colour at least as long */
-const FADE_STEPS = 10;
+/** Duration of a change of colour in frames. The FlashLimiter keeps a colour at least as long */
+const FADE_FRAMES = 10;
 
 export class ModernRenderer implements Renderer {
   private readonly spaceView: SpaceView;
   private readonly scanView: ScanView;
   private readonly chartView = new ChartView();
-  private readonly background = new Glide<RGB>(FADE_STEPS);
-  private readonly bright = new Glide<RGB>(FADE_STEPS);
-  private readonly bar = new Glide<RGB>(FADE_STEPS);
-  /** Pictures drawn while paused. Fades go on then, although the game stands still */
-  private pausedPictures = 0;
+  private readonly background = new Glide<RGB>(FADE_FRAMES);
+  private readonly bright = new Glide<RGB>(FADE_FRAMES);
+  private readonly bar = new Glide<RGB>(FADE_FRAMES);
 
   constructor(
     private readonly screen: ScreenGeometry,
@@ -49,27 +47,25 @@ export class ModernRenderer implements Renderer {
     this.scanView = new ScanView(motion, glows);
   }
 
-  render(state: GameState, alpha: number): void {
+  render(state: GameState, progress: number, time: number): void {
     const { motion } = this;
-    if (state.isPaused) this.pausedPictures++;
-    const fadeTime = motion.time(alpha) + this.pausedPictures;
     // The flash limits are shared, so that switching between the renderers cannot add flashes
     const signals = this.classic.signals(state);
     const [background, bright, bar] = [
-      this.background.at(fadeTime, atariColorToRGB(signals.background)),
-      this.bright.at(fadeTime, atariColorToRGB(signals.bright)),
-      this.bar.at(fadeTime, atariColorToRGB(this.classic.panelColor(state))),
+      this.background.at(time, atariColorToRGB(signals.background)),
+      this.bright.at(time, atariColorToRGB(signals.bright)),
+      this.bar.at(time, atariColorToRGB(this.classic.panelColor(state))),
     ];
 
     const ctx = this.begin();
     if (state.viewMode === ViewMode.GalacticChart) {
-      const { ship, target } = motion.chartMarkers(alpha);
-      this.chartView.draw(ctx, state, ship, target, motion.time(alpha), bar);
+      const { ship, target } = motion.chartMarkers(progress);
+      this.chartView.draw(ctx, state, ship, target, motion.time(progress), bar);
     } else {
       ctx.save();
       ctx.translate(0, PF_Y_OFFSET);
-      if (state.viewMode === ViewMode.LongRangeScan) this.scanView.draw(ctx, state, alpha, background);
-      else this.spaceView.draw(ctx, state, alpha, background, bright);
+      if (state.viewMode === ViewMode.LongRangeScan) this.scanView.draw(ctx, state, progress, background);
+      else this.spaceView.draw(ctx, state, progress, background, bright);
       ctx.restore();
       drawStatusBar(ctx, state, bar);
     }

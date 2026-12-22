@@ -20,6 +20,10 @@ import { OUTLINES, Outline, shapeColumns, WARP_MARKER } from './Shapes';
 
 /** PLAYER objects from here on are not shown (asm lines 3736-3737) */
 const VANISHING_DISTANCE = 0x2000;
+/** Radius of a dot as large as the smallest classic sprite, 1 column by 2 lines */
+const DOT_RADIUS = Math.sqrt(2 * PIXEL_ASPECT / Math.PI);
+/** Mean brightness of a classic starbase, at every distance */
+const STARBASE_BRIGHTNESS = 7.5;
 /** A star trail is 6 objects, this far apart (INITTRAIL, asm line 5053 on) */
 const TRAIL_STEP = 80;
 const TRAIL_LENGTH = 6 * TRAIL_STEP;
@@ -212,7 +216,10 @@ export class SpaceView {
       this.drawTorpedo(ctx, spot, columns, time + i * 37);
     } else {
       const outline = OUTLINES[shape];
-      if (outline) this.drawOutline(ctx, spot, outline, columns / outline.columns, this.shapeColor(shape, spot, time + i * 37));
+      if (!outline) return;
+      const color = this.shapeColor(shape, spot, time + i * 37);
+      this.drawDistantDot(ctx, spot, columns, color);
+      this.drawOutline(ctx, spot, outline, columns / outline.columns, color);
     }
   }
 
@@ -225,9 +232,22 @@ export class SpaceView {
       const randomColor = (n: number) => paletteColor(Math.floor(shimmer(n) * 16) << 4, brightness - 2);
       return mix(randomColor(step), randomColor(step + 1), time / 12 - step);
     }
-    // A starbase pulsates (asm lines 3719-3722), here once per 64 steps
-    if (shape === ShapeType.StarbaseCenter) return paletteColor(hue, brightness - 3 + 2.5 * Math.sin(time * Math.PI / 32));
+    if (shape === ShapeType.StarbaseCenter) {
+      // A starbase runs through all 16 values in the ROM (asm lines 3719-3722), so far away it is
+      // brighter than a ship. Here it pulsates once per 64 steps
+      return paletteColor(hue, Math.max(STARBASE_BRIGHTNESS, brightness - 3) + 2.5 * Math.sin(time * Math.PI / 32));
+    }
     return paletteColor(hue, brightness);
+  }
+
+  /** Far away an outline is too thin to be seen. Classic sprites end as a solid dot, and so do these */
+  private drawDistantDot(ctx: CanvasRenderingContext2D, { x, y }: Spot, columns: number, color: RGB): void {
+    const opacity = clamp(2 - columns, 0, 1);
+    if (opacity === 0) return;
+    ctx.fillStyle = css(color, opacity);
+    ctx.beginPath();
+    ctx.arc(x, y, DOT_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   private drawOutline(ctx: CanvasRenderingContext2D, spot: Spot, outline: Outline, size: number, color: RGB): void {
