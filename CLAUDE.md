@@ -11,9 +11,9 @@ TypeScript port of Star Raiders (Atari, 1979) — a faithful line-by-line transl
 ```bash
 npm run dev          # Vite dev server on localhost:3000
 npm run build        # Type-check (tsc) then bundle to dist/
-npm test             # Single run, 622 tests (vitest run)
+npm test             # Single run, 623 tests (vitest run)
 npm run test:watch   # Watch mode (vitest)
-npm run uat          # Play the game in a real browser, about 35 s (docs/uat/README.md)
+npm run uat          # Play the game in a real browser, about 30 s (docs/uat/README.md)
 ```
 
 Run a single test file: `npx vitest run tests/math/FixedPoint.test.ts`

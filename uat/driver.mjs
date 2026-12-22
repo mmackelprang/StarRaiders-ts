@@ -70,6 +70,8 @@ export class Game {
   screenshots = [];
   /** Remarks for the report that are not about the game */
   notes = [];
+  /** Errors that the page reported */
+  pageErrors = [];
   /** Frames played since the journey began */
   frames = 0;
   /** Optional function (state, frames) that sees the state after every step */
@@ -94,16 +96,36 @@ export class Game {
 
   // --- Starting ---
 
+  /** Load the page until the game runs. Fails at once when a file of the game cannot be fetched */
+  async #load() {
+    let onFailure;
+    const failure = new Promise((_, reject) => {
+      onFailure = request => reject(new Error(`${request.failure()?.errorText} at ${request.url()}`));
+    });
+    this.page.on('requestfailed', onFailure);
+    const loaded = async () => {
+      await this.page.goto(`${this.url}?uat`);
+      await this.page.waitForFunction(() => window.__uat);
+    };
+    try {
+      await Promise.race([loaded(), failure]);
+    } finally {
+      this.page.off('requestfailed', onFailure);
+    }
+  }
+
   /** Load the page and stop its clock. Every open starts from the same seed */
   async open(seed = this.seed) {
-    const load = () => this.page.goto(`${this.url}?uat`);
-    // Nothing has been played yet, so trying once more cannot hide a bug of the game
-    await (this.frames > 0 ? load() : load().catch(error => {
-      if (!/net::ERR_/.test(error.message)) throw error;
+    try {
+      await this.#load();
+    } catch (error) {
+      // Nothing has been played yet, so trying once more cannot hide a bug of the game
+      if (this.frames > 0 || !/net::ERR_/.test(error.message)) throw error;
       this.notes.push(`The first page load failed and was repeated: ${error.message.split('\n')[0]}`);
-      return load();
-    }));
-    await this.page.waitForFunction(() => window.__uat);
+      await this.page.waitForTimeout(200); // For the browser's own message about it
+      this.pageErrors.length = 0;
+      await this.#load();
+    }
     await this.page.evaluate(n => { window.__uat.freeze(true); window.__uat.seed(n); }, seed);
     if (this.isListening) await this.page.evaluate(() => window.__ear.followFrames(window.__uat));
     let state = await this.step(1);
@@ -203,9 +225,9 @@ export class Game {
       context.drawImage(image, 0, 0, width, height);
       const pixels = context.getImageData(0, 0, width, height).data;
       return Array.from({ length: width * height }, (_, i) =>
-        (pixels[i * 4] << 16) | (pixels[i * 4 + 1] << 8) | pixels[i * 4 + 2]);
+        (pixels[i * 4] << 16) | (pixels[i * 4 + 1] << 8) | pixels[i * 4 + 2]).join(); // Text travels much faster than a list
     }, { data: png, width: LAYOUT.width, height: LAYOUT.height });
-    return new Picture(rgb);
+    return new Picture(rgb.split(',').map(Number));
   }
 
   async screenshot(name) {

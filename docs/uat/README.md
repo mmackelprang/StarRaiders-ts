@@ -9,7 +9,7 @@ Judge the game against the original ROM, not against the code of this port. The 
 ## 1. Run the suite
 
 ```bash
-npm run uat                          # everything, about 35 seconds
+npm run uat                          # everything, about 30 seconds
 npm run uat -- --only warp,docking   # some journeys, in every look they have
 npm run uat -- --only warp-modern    # one journey in modern graphics only
 npm run uat -- --stage 1             # the journeys of one project stage

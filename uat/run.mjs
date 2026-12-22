@@ -54,9 +54,9 @@ async function runJourney(browser, url, journey, seed) {
   const started = performance.now();
   const context = await browser.newContext({ viewport: { width: 1120, height: 512 } });
   const page = await context.newPage();
-  const pageErrors = [];
-  page.on('pageerror', e => pageErrors.push(e.message));
   const game = new Game(page, { url, seed, name: journey.name, graphics: journey.graphics, resultsDir: RESULTS });
+  const { pageErrors } = game;
+  page.on('pageerror', e => pageErrors.push(e.message));
   page.on('console', m => {
     if (m.type() !== 'error') return;
     if (isFromDevServer(m.text())) game.notes.push(`Not from the game: ${m.text().split('\n')[0]}`);
