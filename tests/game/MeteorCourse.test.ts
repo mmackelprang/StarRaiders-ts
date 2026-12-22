@@ -4,10 +4,10 @@ import { maneuverZylons } from '../../src/game/Maneuver';
 import { ShapeType } from '../../src/types';
 
 const dice: number[] = [];
-vi.mock('../../src/math/FixedPoint', async original => ({
-  ...await original<typeof import('../../src/math/FixedPoint')>(),
-  randomByte: () => dice.shift()!,
-}));
+vi.mock('../../src/math/FixedPoint', async original => {
+  const real = await original<typeof import('../../src/math/FixedPoint')>();
+  return { ...real, randomByte: () => dice.shift() ?? real.randomByte() };
+});
 
 /** How many of all possible new meteors fly at our ship: both high bytes are 0 or $FF (asm lines 6869-6900) */
 function hits(xLo: number, yLo: number): number {

@@ -6,7 +6,7 @@ import { controlShip } from '../../src/game/Commands';
 import { toggleShields } from '../../src/game/Controls';
 import { maneuverZylons } from '../../src/game/Maneuver';
 import { InputState } from '../../src/input/InputState';
-import { randomByte, seedRandom, velToSigned } from '../../src/math/FixedPoint';
+import { seedRandom, velToSigned } from '../../src/math/FixedPoint';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { MissionLevel, ShapeType, ViewMode } from '../../src/types';
 
