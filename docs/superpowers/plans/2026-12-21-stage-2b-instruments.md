@@ -79,5 +79,5 @@
 
 ## Finishing
 
-- [ ] Play a Novice mission in a real browser using only what the instruments show, through real keys, and report how it went.
-- [ ] UAT passes, with journeys for each instrument. `gate full` is green on the final commit. Put its summary in the pull request. Do not run `gate publish` on this public repository.
+- [x] Play a Novice mission in a real browser using only what the instruments show, through real keys, and report how it went.
+- [x] UAT passes, with journeys for each instrument. `gate full` is green on the final commit. Put its summary in the pull request. Do not run `gate publish` on this public repository.
