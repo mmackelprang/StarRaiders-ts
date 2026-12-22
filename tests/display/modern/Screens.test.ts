@@ -9,7 +9,7 @@ import { CompositeRenderer } from '../../../src/display/CompositeRenderer';
 import { DisplayOptions } from '../../../src/display/DisplayOptions';
 import { drawStatusBar, drawTitleBar } from '../../../src/display/modern/Bars';
 import { ChartView } from '../../../src/display/modern/ChartView';
-import { HelpPanel, helpPanels } from '../../../src/display/modern/HelpView';
+import { CHART_PANEL, HelpPanel, helpPanels, keysOf } from '../../../src/display/modern/HelpView';
 import { ModernRenderer } from '../../../src/display/modern/ModernRenderer';
 import { Motion } from '../../../src/display/modern/Motion';
 import { RGB } from '../../../src/display/modern/Paint';
@@ -526,8 +526,9 @@ describe('help', () => {
     const all = texts(page.context.marks);
     const panels = helpPanels(screen, hasGamepad);
     for (const { lines } of helpGroups(screen, hasGamepad)) {
-      for (const { keyLabel, action, longAction } of lines) {
-        for (const text of [keyLabel.split(' ').join('  '), screen === 'title' ? longAction ?? action : action]) {
+      for (const line of lines) {
+        const { action, longAction } = line;
+        for (const text of [keysOf(line), screen === 'title' ? longAction ?? action : action]) {
           expect(all.some(m => m.text === text && panels.some(p => inside(m, p))), text).toBe(true);
         }
       }
@@ -578,11 +579,27 @@ describe('help', () => {
       expect(m.x + m.width).toBeLessThanOrEqual(PF_WIDTH * COLUMN);
     }
     const labels = added.filter(m => m.kind === 'text');
-    expect(labels.map(m => m.text)).toEqual(chartHelp(pad).flatMap(l => [l.keyLabel.split(' ').join('  '), l.action]));
+    expect(labels.map(m => m.text)).toEqual(chartHelp(pad).flatMap(l => [keysOf(l), l.action]));
     labels.forEach((m, i) => {
       const next = labels[i + 1];
       if (next?.y === m.y) expect(m.x + m.width, m.text).toBeLessThan(next.x);
     });
+  });
+
+  it('draws a wide font smaller, so that all keys stay on the strip below the chart', () => {
+    state.viewMode = ViewMode.GalacticChart;
+    const normal = RecordingContext.letterWidth;
+    const sizes = [normal, 1].map(letterWidth => {
+      RecordingContext.letterWidth = letterWidth;
+      Object.assign(options, { isHelpOpen: false, hasGamepad: true });
+      const before = marks().length;
+      options.isHelpOpen = true;
+      const labels = marks().slice(before).filter(m => m.kind === 'text');
+      expect(Math.max(...labels.map(m => m.x + m.width))).toBeLessThanOrEqual((CHART_PANEL.left + CHART_PANEL.width) * COLUMN);
+      return labels[0].height;
+    });
+    RecordingContext.letterWidth = normal;
+    expect(sizes[1]).toBeLessThan(sizes[0]);
   });
 
   /** Fill style of the first panel, which is set when its path is filled */

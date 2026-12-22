@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { drawRomTextAt } from '../src/display/RomText';
 import { GameState } from '../src/core/GameState';
-import { chartLayout, helpLayout } from '../src/display/HelpRenderer';
+import { ChartHelp, helpLayout } from '../src/display/HelpRenderer';
 import { PF_WIDTH, PF_Y_OFFSET, SCREEN_HEIGHT } from '../src/constants';
 import { chartHelp, HelpScreen, helpGroups } from '../src/input/KeyBindings';
 import { FakeAudioContext } from './helpers/Audio';
@@ -79,7 +79,7 @@ function showsHelp(screen: HelpScreen | 'chart'): boolean {
   const expected = { width: PF_WIDTH, height: SCREEN_HEIGHT, data: new Uint8ClampedArray(PF_WIDTH * SCREEN_HEIGHT * 4) };
   // The keys in the chart's grid depend on the markers, those around it do not
   const layout = screen === 'chart'
-    ? chartLayout(new GameState(), false).filter(t => t.line < 14 || t.line >= 144)
+    ? new ChartHelp().layout(new GameState(), false).filter(t => t.line < 14 || t.line >= 144)
     : helpLayout(screen, false);
   for (const { text, column, line, color } of layout) {
     drawRomTextAt(text, expected as unknown as ImageData, column * 8, PF_Y_OFFSET + line, color);

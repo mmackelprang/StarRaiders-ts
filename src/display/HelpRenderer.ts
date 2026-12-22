@@ -131,74 +131,177 @@ const CHART_COLUMN = 11;
 const GRID_COLUMN = 2;
 const GRID_LINE = 16;
 const SECTOR_LINES = 2 * CHAR;
+/** Contents of a sector from here on are starbases */
+const STARBASE = 5;
 
 type ChartState = Pick<GameState,
   'chartMap' | 'warpDepartureColumn' | 'warpDepartureRow' | 'warpArrivalColumn' | 'warpArrivalRow'>;
-/** Texts that cover part of a sector row */
-interface GridBlock { row: number; column: number; width: number; texts: HelpText[] }
+/** Keys that cover part of a sector row */
+interface GridBlock {
+  row: number;
+  column: number;
+  width: number;
+  actions: readonly string[];
+  /** A single key with its action below it */
+  isNarrow: boolean;
+}
 
-/** The best place in the grid: not in the row or column of a marker, and rather over empty sectors. Null if there is none */
+/** What it costs to cover a sector, or to stand somewhere */
+const COST = {
+  starbase: 1000, // More than a block of Zylons
+  zylons: 100,
+  nextToMarker: 100,
+  /** Where the target could be within half a second, to push the block away again: one row or two columns on */
+  inTheWay: 40,
+  sector: 2,
+  /** In another row than the first block */
+  apart: 1,
+} as const;
+
+/** The sector of a marker, and the row above if the dot touches it: its two lines begin one line above its position */
+function markerPlaces(state: ChartState) {
+  const place = (column: number, row: number) => ({ column: (column >> 3) + GRID_COLUMN, row: row >> 4, top: (row - 1) >> 4 });
+  return [
+    place(state.warpDepartureColumn, state.warpDepartureRow),
+    place(state.warpArrivalColumn, state.warpArrivalRow),
+  ];
+}
+type MarkerPlace = ReturnType<typeof markerPlaces>[number];
+
+/** True if the row or column of a marker needs the place */
+const isNeeded = (markers: readonly MarkerPlace[], row: number, column: number, width: number) =>
+  markers.some(m => m.row === row || m.top === row || (m.column >= column && m.column < column + width));
+
+/** The best place in the grid, or null if the markers leave none */
 function placeInGrid(state: ChartState, width: number, taken: readonly GridBlock[]): { row: number; column: number } | null {
-  const markers = [
-    [state.warpDepartureColumn, state.warpDepartureRow],
-    [state.warpArrivalColumn, state.warpArrivalRow],
-  ].map(([column, row]) => ({ column: column >> 3, row: row >> 4, nextRow: (row + 1) >> 4 })); // A dot may touch two rows
+  const markers = markerPlaces(state);
   let best: { row: number; column: number } | null = null;
   let least = Infinity;
   for (let row = 0; row < GC_ROWS; row++) {
-    if (markers.some(m => m.row === row || m.nextRow === row)) continue;
     for (let column = 0; column + width <= COLUMNS; column++) {
-      const sectors = Array.from({ length: width }, (_, i) => column + i - GRID_COLUMN).filter(c => c >= 0 && c < GC_COLUMNS);
-      if (sectors.some(c => markers.some(m => m.column === c))) continue;
+      if (isNeeded(markers, row, column, width)) continue;
       if (taken.some(t => t.row === row && column <= t.column + t.width && t.column <= column + width)) continue;
-      const isNear = (c: number) => markers.some(m => Math.abs(m.column - c) <= 1 && Math.abs(m.row - row) <= 1);
-      const hidden = sectors.filter(c => state.chartMap[row * GC_COLUMNS + c] !== 0 || isNear(c)).length;
-      const isApart = taken.some(t => t.row !== row);
-      const cost = hidden * 100 + sectors.length * 2 + (isApart ? 1 : 0);
+      const cost = costOf(state, markers, row, column, width) + (taken.some(t => t.row !== row) ? COST.apart : 0);
       if (cost < least) [best, least] = [{ row, column }, cost];
     }
   }
   return best;
 }
 
-/** The keys that stand in the grid */
-function gridBlocks(state: ChartState, lines: readonly HelpLine[]): GridBlock[] {
-  const blocks: GridBlock[] = [];
-  /** Place entries below each other. Without room for that, each stands alone, with its key above the action */
-  const add = (entries: readonly HelpLine[], isNarrow = false): void => {
-    const width = Math.max(...entries.map(l => (isNarrow
-      ? Math.max(l.keyLabel.length, l.action.length)
-      : l.keyLabel.length + 1 + l.action.length)));
-    const place = placeInGrid(state, width, blocks);
-    if (!place) {
-      if (!isNarrow) entries.forEach(l => add([l], true));
-      return;
-    }
-    const { row, column } = place;
-    const line = GRID_LINE + row * SECTOR_LINES;
-    const texts = entries.flatMap((l, i) => entry(l, column, line + i * CHAR));
-    if (isNarrow) Object.assign(texts[1], { column, line: line + CHAR });
-    blocks.push({ row, column, width, texts });
-  };
-  for (const actions of GRID_BLOCKS) add(byAction(lines, actions));
-  return blocks;
+/** Distance on a chart whose edges join: a marker that leaves on one side comes back on the other */
+const aroundChart = (a: number, b: number, size: number) => Math.min((a - b + 2 * size) % size, (b - a + 2 * size) % size);
+
+function columnsApart(column: number, width: number, marker: number): number {
+  let least = GC_COLUMNS;
+  for (let c = Math.max(column, GRID_COLUMN); c < Math.min(column + width, GRID_COLUMN + GC_COLUMNS); c++) {
+    least = Math.min(least, aroundChart(c, marker, GC_COLUMNS));
+  }
+  return least;
+}
+
+function costOf({ chartMap }: ChartState, markers: readonly MarkerPlace[], row: number, column: number, width: number): number {
+  let cost = 0;
+  const [, target] = markers;
+  if (aroundChart(row, target.row, GC_ROWS) <= 1) cost += COST.inTheWay;
+  const apart = columnsApart(column, width, target.column);
+  if (apart <= 2) cost += apart === 1 ? COST.inTheWay : COST.inTheWay / 2;
+  for (let c = Math.max(column, GRID_COLUMN); c < Math.min(column + width, GRID_COLUMN + GC_COLUMNS); c++) {
+    const content = chartMap[row * GC_COLUMNS + c - GRID_COLUMN];
+    cost += COST.sector;
+    if (content >= STARBASE) cost += COST.starbase;
+    else if (content > 0) cost += COST.zylons;
+    if (markers.some(m => Math.abs(m.column - c) <= 1 && Math.abs(m.row - row) <= 1)) cost += COST.nextToMarker;
+  }
+  return cost;
 }
 
 const byAction = (lines: readonly HelpLine[], actions: readonly string[]) =>
   actions.flatMap(action => lines.filter(l => l.action === action));
 
-/** Where the help writes what on the Galactic Chart */
-export function chartLayout(state: ChartState, hasGamepad: boolean): HelpText[] {
+/** The texts around the grid, without and with a gamepad, and the keys for which their row is then too short */
+const CHART_TEXTS = [false, true].map(hasGamepad => {
   const lines = chartHelp(hasGamepad);
-  const texts: HelpText[] = [];
+  const around: HelpText[] = [];
+  const homeless: string[] = [];
   for (const { line, actions } of CHART_ROWS) {
     let column = 0;
     for (const l of byAction(lines, actions)) {
-      texts.push(...entry(l, column, line));
-      column = Math.max(CHART_COLUMN, column + l.keyLabel.length + l.action.length + 2);
+      const end = column + l.keyLabel.length + 1 + l.action.length;
+      if (end > COLUMNS) {
+        homeless.push(l.action);
+        continue;
+      }
+      around.push(...entry(l, column, line));
+      column = Math.max(CHART_COLUMN, end + 1);
     }
   }
-  return [...texts, ...gridBlocks(state, lines).flatMap(b => b.texts)];
+  return { lines, around, homeless };
+});
+
+/**
+ * The help on the Galactic Chart. Remembers where the keys in the grid stand: they stay until a marker
+ * needs their place, so that they do not jump about while the player aims.
+ */
+export class ChartHelp {
+  private blocks: GridBlock[] = [];
+
+  /** Look for the best places again when the help is shown next */
+  forget(): void {
+    this.blocks = [];
+  }
+
+  /** Where the help writes what */
+  layout(state: ChartState, hasGamepad: boolean): HelpText[] {
+    const { lines, around, homeless } = CHART_TEXTS[hasGamepad ? 1 : 0];
+    this.makeWay(state, homeless);
+    const texts = [...around];
+    for (const { row, column, actions, isNarrow } of this.blocks) {
+      const line = GRID_LINE + row * SECTOR_LINES;
+      const block = byAction(lines, actions).flatMap((l, i) => entry(l, column, line + i * CHAR));
+      if (isNarrow) Object.assign(block[1], { column, line: line + CHAR });
+      texts.push(...block);
+    }
+    return texts;
+  }
+
+  /** Draw the help over the finished picture */
+  render(imageData: ImageData, state: ChartState, hasGamepad: boolean): void {
+    const { width } = imageData;
+    const texts = this.layout(state, hasGamepad);
+    const isDimmed = new Uint8Array(width * SCREEN_HEIGHT);
+    for (const [top, bottom] of CHART_ROOM) isDimmed.fill(1, (PF_Y_OFFSET + top) * width, (PF_Y_OFFSET + bottom) * width);
+    for (const { row, column, width: columns } of this.blocks) {
+      const top = PF_Y_OFFSET + GRID_LINE + row * SECTOR_LINES;
+      for (let y = top; y < top + SECTOR_LINES; y++) isDimmed.fill(1, y * width + column * CHAR, y * width + (column + columns) * CHAR);
+    }
+    dim(isDimmed, imageData);
+    drawTexts(texts, imageData);
+  }
+
+  /** Find places for the keys that have none yet, and for those whose place a marker needs */
+  private makeWay(state: ChartState, homeless: readonly string[]): void {
+    const markers = markerPlaces(state);
+    const leaving = this.blocks.filter(b => isNeeded(markers, b.row, b.column, b.width));
+    if (leaving.length > 0) this.blocks = this.blocks.filter(b => !leaving.includes(b));
+    for (const { actions, isNarrow } of leaving) this.place(state, actions, isNarrow);
+
+    const hasPlace = (action: string) => this.blocks.some(b => b.actions.includes(action));
+    for (const actions of GRID_BLOCKS) if (!hasPlace(actions[0])) this.place(state, actions);
+    for (const action of homeless) if (!hasPlace(action)) this.place(state, [action], true);
+    // The gamepad may have gone, and with it the need for a place in the grid
+    const isAtHome = (action: string) => CHART_ROWS.some(r => r.actions.includes(action)) && !homeless.includes(action);
+    if (this.blocks.some(b => isAtHome(b.actions[0]))) this.blocks = this.blocks.filter(b => !isAtHome(b.actions[0]));
+  }
+
+  /** Place keys below each other. Without room for that, each stands alone, with its action below it */
+  private place(state: ChartState, actions: readonly string[], isNarrow = false): void {
+    const width = Math.max(...byAction(CHART_TEXTS[0].lines, actions).map(({ keyLabel, action }) => (isNarrow
+      ? Math.max(keyLabel.length, action.length)
+      : keyLabel.length + 1 + action.length)));
+    const place = placeInGrid(state, width, this.blocks);
+    if (place) this.blocks.push({ ...place, width, actions, isNarrow });
+    else if (!isNarrow) for (const action of actions) this.place(state, [action], true);
+  }
 }
 
 /** Where the help writes what on the other screens */
@@ -220,22 +323,10 @@ export function renderHelp(imageData: ImageData, screen: HelpScreen, hasGamepad:
   } else {
     for (let i = PF_Y_OFFSET * width * 4; i < PANEL_Y_OFFSET * width * 4; i += 4) data.set([...SOLID_COLOR, 255], i);
   }
-  for (const { text, column, line, color } of texts) {
-    drawRomTextAt(text, imageData, column * CHAR, PF_Y_OFFSET + line, color);
-  }
+  drawTexts(texts, imageData);
 }
 
-/** Draw the help over the finished picture of the Galactic Chart */
-export function renderChartHelp(imageData: ImageData, state: ChartState, hasGamepad: boolean): void {
-  const { width } = imageData;
-  const texts = chartLayout(state, hasGamepad);
-  const isDimmed = new Uint8Array(width * SCREEN_HEIGHT);
-  for (const [top, bottom] of CHART_ROOM) isDimmed.fill(1, (PF_Y_OFFSET + top) * width, (PF_Y_OFFSET + bottom) * width);
-  for (const { row, column, width: columns } of gridBlocks(state, chartHelp(hasGamepad))) {
-    const top = PF_Y_OFFSET + GRID_LINE + row * SECTOR_LINES;
-    for (let y = top; y < top + SECTOR_LINES; y++) isDimmed.fill(1, y * width + column * CHAR, y * width + (column + columns) * CHAR);
-  }
-  dim(isDimmed, imageData);
+function drawTexts(texts: readonly HelpText[], imageData: ImageData): void {
   for (const { text, column, line, color } of texts) {
     drawRomTextAt(text, imageData, column * CHAR, PF_Y_OFFSET + line, color);
   }

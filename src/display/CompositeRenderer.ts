@@ -28,7 +28,7 @@ import { ViewMode } from '../types';
 import { renderEndScreen } from './EndScreenRenderer';
 import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
-import { renderChartHelp, renderHelp } from './HelpRenderer';
+import { ChartHelp, renderHelp } from './HelpRenderer';
 import { TitleScreen, renderTitleScreen } from './TitleScreen';
 
 export class CompositeRenderer implements Renderer {
@@ -41,6 +41,9 @@ export class CompositeRenderer implements Renderer {
   private lrsRenderer: LongRangeScanRenderer;
   private flashLimiter = new FlashLimiter();
   private panelLimiter = new FlashLimiter(PFCOLORTAB[9]);
+  private chartHelp = new ChartHelp();
+  /** What DisplayOptions.switches was when the chart's help was last drawn */
+  private helpSwitches = 0;
   private imageData: ImageData;
 
   constructor(screen: ScreenGeometry, private options: DisplayOptions) {
@@ -143,8 +146,12 @@ export class CompositeRenderer implements Renderer {
       renderEndScreen(state.missionResult, canContinue, this.imageData, PF_Y_OFFSET);
     }
 
-    if (this.options.isHelpOpen && state.viewMode === ViewMode.GalacticChart) {
-      renderChartHelp(this.imageData, state, this.options.hasGamepad);
+    const isChartHelp = this.options.isHelpOpen && state.viewMode === ViewMode.GalacticChart;
+    // Its keys find new places after it was away, but not after a pause
+    if (!isChartHelp || this.options.switches !== this.helpSwitches) this.chartHelp.forget();
+    this.helpSwitches = this.options.switches;
+    if (isChartHelp) {
+      this.chartHelp.render(this.imageData, state, this.options.hasGamepad);
     } else if (this.options.isHelpOpen) {
       renderHelp(this.imageData, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
     }
@@ -158,6 +165,7 @@ export class CompositeRenderer implements Renderer {
   }
 
   renderTitle(title: TitleScreen): void {
+    this.chartHelp.forget();
     renderTitleScreen(this.imageData, title);
     if (this.options.isHelpOpen) renderHelp(this.imageData, 'title', this.options.hasGamepad);
     this.screen.ctx.putImageData(this.imageData, 0, 0);

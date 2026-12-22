@@ -98,8 +98,8 @@ export const GAMEPAD_BINDINGS: readonly GamepadBinding[] = [
   { buttons: [12], command: 'up', ...PAD_STEER },
   { buttons: [13], command: 'down', ...PAD_STEER },
   {
-    buttons: [0, 1], command: 'fire', keyLabel: 'A B', action: 'FIRE', group: 'GAMEPAD',
-    elsewhere: { title: { keyLabel: 'A B', action: 'START' }, end: { keyLabel: 'A B', action: 'CONTINUE' } },
+    buttons: [0, 1], command: 'fire', keyLabel: 'PAD A B', action: 'FIRE', group: 'GAMEPAD', // Not the A key
+    elsewhere: { title: { keyLabel: 'A B', action: 'START' }, end: { keyLabel: 'PAD A B', action: 'CONTINUE' } },
   },
 ];
 

@@ -129,7 +129,7 @@ function drawBackground(ctx: CanvasRenderingContext2D, { left, top, width, heigh
 }
 
 /** Names of keys, set a little further apart than words */
-const keysOf = ({ keyLabel }: HelpLine) => keyLabel.split(' ').join('  ');
+export const keysOf = ({ keyLabel }: HelpLine) => keyLabel.split(' ').join('  ');
 
 function drawPanel(ctx: CanvasRenderingContext2D, panel: HelpPanel, hasHeadings: boolean): void {
   const { groups, left, top, width, text, row, groupGap, isLong } = panel;
