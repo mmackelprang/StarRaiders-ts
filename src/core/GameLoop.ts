@@ -20,8 +20,9 @@ import { randomByte, velToSigned } from '../math/FixedPoint';
 import {
   updateTorpedoes, checkCollisions, processHit, updateExplosion,
   checkZylonHit, processPlayerHit,
-  isPlayerPresent, isEmptyTarget, keepTarget,
+  isPlayerPresent, moveSlotZ, slotZ,
 } from '../game/Combat';
+import { notePicture } from '../game/DrawnShapes';
 import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
 import { subtractEnergy } from '../game/Energy';
@@ -141,6 +142,9 @@ export class GameLoop {
     updateAttackComputer(s);
     updateTracking(s);
 
+    // Phases 5-6 of the ROM's next loop: draw the PLAYERs
+    notePicture(s);
+
     // Phase 32: Update counters
     s.count8 = (s.count8 + 1) & 7;
     s.count256 = (s.count256 + 1) & 0xFF;
@@ -163,9 +167,7 @@ export class GameLoop {
       // BUG at $A3C1: PLAYERs with photon torpedo shape skip forward motion.
       // Faithfully replicated per plan
       if (isPlayer && s.shapeType[i] === ShapeType.PhotonTorpedo) continue;
-      if (isEmptyTarget(s, i)) continue;
-      s.setZ(i, moveCoord(s.getZ(i), -velocity, isPlayer));
-      keepTarget(s, i);
+      moveSlotZ(s, i, moveCoord(slotZ(s, i), -velocity, isPlayer));
     }
   }
 
@@ -178,12 +180,7 @@ export class GameLoop {
     for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
       const isPlayer = i < NUM_PLAYER_OBJECTS;
       if (!isPlayer && i < NUMSPCOBJ_NORM) continue;
-      // An empty slot keeps its z, which marks it, but moves sideways like in the ROM. That gives the
-      // next object there its low bytes
-      if (!isEmptyTarget(s, i)) {
-        s.setZ(i, moveCoord(s.getZ(i), velToSigned(s.obj.zVel[i]), isPlayer));
-        keepTarget(s, i);
-      }
+      moveSlotZ(s, i, moveCoord(slotZ(s, i), velToSigned(s.obj.zVel[i]), isPlayer));
       s.setX(i, moveCoord(s.getX(i), velToSigned(s.obj.xVel[i]), isPlayer));
       // BUG at $A419: the loop ends 3 components early, so objects 46..48 keep their y
       if (i >= 46) continue;
@@ -349,17 +346,15 @@ export class GameLoop {
       const delta = joystickX & 0xFF; // right=$01, left=$FF (asm line 3379)
 
       for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
-        if (isEmptyTarget(s, i)) continue;
         const xCoord: Coordinate = { sign: s.obj.xSign[i], hi: s.obj.xHi[i], lo: s.obj.xLo[i] };
-        const zCoord: Coordinate = { sign: s.obj.zSign[i], hi: s.obj.zHi[i], lo: s.obj.zLo[i] };
+        const zCoord = slotZ(s, i);
 
         // Rotate x using z, then z using new x
         const [newX, delta2] = rotate(xCoord, zCoord, delta);
         const [newZ] = rotate(zCoord, newX, delta2);
 
         s.obj.xSign[i] = newX.sign; s.obj.xHi[i] = newX.hi; s.obj.xLo[i] = newX.lo;
-        s.obj.zSign[i] = newZ.sign; s.obj.zHi[i] = newZ.hi; s.obj.zLo[i] = newZ.lo;
-        keepTarget(s, i);
+        moveSlotZ(s, i, newZ);
       }
     }
 
@@ -368,16 +363,14 @@ export class GameLoop {
       const delta = joystickY & 0xFF; // down=$01, up=$FF (asm line 3401)
 
       for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
-        if (isEmptyTarget(s, i)) continue;
         const yCoord: Coordinate = { sign: s.obj.ySign[i], hi: s.obj.yHi[i], lo: s.obj.yLo[i] };
-        const zCoord: Coordinate = { sign: s.obj.zSign[i], hi: s.obj.zHi[i], lo: s.obj.zLo[i] };
+        const zCoord = slotZ(s, i);
 
         const [newY, delta2] = rotate(yCoord, zCoord, delta);
         const [newZ] = rotate(zCoord, newY, delta2);
 
         s.obj.ySign[i] = newY.sign; s.obj.yHi[i] = newY.hi; s.obj.yLo[i] = newY.lo;
-        s.obj.zSign[i] = newZ.sign; s.obj.zHi[i] = newZ.hi; s.obj.zLo[i] = newZ.lo;
-        keepTarget(s, i);
+        moveSlotZ(s, i, newZ);
       }
     }
   }

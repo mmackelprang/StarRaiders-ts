@@ -145,6 +145,12 @@ describe('Long-Range Scan (asm lines 3562-3590, 9480-9515)', () => {
     const [before] = middle();
     for (let f = 0; f < 60; f++) { loop.rotateField(1, 0); loop.tick(); }
     expect(Math.abs(state.pixelColumn[0] - before)).toBeGreaterThan(5);
-    for (let i = 5; i <= 16; i++) expect(state.pixelRow[i], `star ${i}`).toBeGreaterThanOrEqual(0);
+    // One that has just left is placed again at once, and seen after the next step
+    const seen = new Set<number>();
+    for (let f = 0; f < 3; f++) {
+      loop.tick();
+      for (let i = 5; i <= 16; i++) if (state.pixelRow[i] >= 0) seen.add(i);
+    }
+    expect(seen.size).toBe(12);
   });
 });

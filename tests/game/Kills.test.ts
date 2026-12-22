@@ -1,7 +1,8 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
 import { GameLoop } from '../../src/core/GameLoop';
-import { checkCollisions, processHit, removeTarget } from '../../src/game/Combat';
+import { processHit, removeTarget } from '../../src/game/Combat';
+import { hitSoon } from '../helpers/Hits';
 import { countZylons } from '../../src/game/GalaxyMap';
 import { coordFromSigned } from '../../src/math/PositionVector';
 import { seedRandom } from '../../src/math/FixedPoint';
@@ -30,6 +31,7 @@ function aim(slot: number, shape: ShapeType, age = 5) {
   }
   state.shapeType[slot] = shape;
   state.shapeType[3] = ShapeType.PhotonTorpedo;
+  state.contact = [slot, -1]; // As the picture of the last step showed it
   state.count256 = 1; // No replacement ship or Zylon torpedo in the next tick
   state.torpedoLife[0] = 255 - age + 1; // The tick ages it by 1 before the collision check
 }
@@ -192,6 +194,6 @@ it('checkCollisions records the age of the torpedo', () => {
   aim(0, ShapeType.ZylonFighter, 20);
   state.pixelColumn[0] = state.pixelColumn[3] = 80;
   state.pixelRow[0] = state.pixelRow[3] = 48;
-  expect(checkCollisions(state)).toBe(0);
+  expect(hitSoon(state)).toBe(0);
   expect(state.hitTorpedoAge).toBe(19);
 });

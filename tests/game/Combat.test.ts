@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState';
-import { fireTorpedo, checkCollisions, initExplosion, updateExplosion } from '../../src/game/Combat';
+import { fireTorpedo, initExplosion, updateExplosion } from '../../src/game/Combat';
+import { hitSoon } from '../helpers/Hits';
 import { ViewMode, ShapeType } from '../../src/types';
 import { POS_SIGN_POS } from '../../src/constants';
 
@@ -82,7 +83,7 @@ describe('Combat', () => {
       state.pixelColumn[3] = 82; // Within 8px
       state.pixelRow[3] = 49;
 
-      const hit = checkCollisions(state);
+      const hit = hitSoon(state);
       expect(hit).toBe(0);
     });
 
@@ -99,7 +100,7 @@ describe('Combat', () => {
       state.pixelColumn[3] = 100; // More than 8px away
       state.pixelRow[3] = 48;
 
-      const hit = checkCollisions(state);
+      const hit = hitSoon(state);
       expect(hit).toBe(-1);
     });
   });

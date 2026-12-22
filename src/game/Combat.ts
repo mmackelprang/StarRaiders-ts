@@ -16,11 +16,10 @@ import {
   NUMSPCOBJ_ALL, NUMSPCOBJ_NORM,
 } from '../constants';
 import { ShapeType, ViewMode, HitBadness, NoisePattern } from '../types';
-import { coordToSigned } from '../math/PositionVector';
+import { Coordinate, coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
 import { isLockedOn, noteShot } from './AttackComputer';
 import { applyDamage } from './Damage';
-import { drawnShape, shapesTouch } from './DrawnShapes';
 import { subtractEnergy } from './Energy';
 import { countZylons } from './GalaxyMap';
 import { noteTarget } from './Homing';
@@ -124,7 +123,7 @@ export function isTorpedoInFlight(state: GameState, t: number): boolean {
 
 /**
  * True if a target slot (PLAYER0..2) is empty. Empty slots have z = 0.
- * They must not be moved or rotated, or they drift into view as phantom targets.
+ * Move them with moveSlotZ, or they drift into view as phantom targets.
  */
 export function isEmptyTarget(state: GameState, i: number): boolean {
   return i < 3 && state.obj.zHi[i] === 0 && state.obj.zLo[i] === 0;
@@ -136,6 +135,24 @@ export function isEmptyTarget(state: GameState, i: number): boolean {
  */
 export function keepTarget(state: GameState, i: number): void {
   if (!state.isStarbaseSector && isEmptyTarget(state, i)) state.obj.zLo[i] = 1;
+}
+
+/**
+ * z of an object that may be an empty target slot. The ROM goes on moving and turning those. All
+ * that is left of it is where the next object starts: it takes over the low bytes.
+ */
+export function slotZ(state: GameState, i: number): Coordinate {
+  return isEmptyTarget(state, i) ? state.emptyZ[i] : state.getZ(i);
+}
+
+/** Move an object, or an empty target slot, which stays empty */
+export function moveSlotZ(state: GameState, i: number, z: Coordinate): void {
+  if (isEmptyTarget(state, i)) {
+    state.emptyZ[i] = z;
+    return;
+  }
+  state.setZ(i, z);
+  keepTarget(state, i);
 }
 
 /** True if a PLAYER is there to be seen: spent torpedoes stay hidden until their slot is reused */
@@ -172,19 +189,17 @@ export function updateTorpedoes(state: GameState): void {
 }
 
 /**
- * Check for torpedo-target collisions: the drawn shapes must touch, and the torpedo must be
- * at about the distance of the target. Asm reference: lines 6954-7000.
- *
- * Differs from the ROM in one detail: there every pixel of a torpedo is drawn, and so can
- * touch, only in half of the frames, at random (asm line 3285).
+ * Check for torpedo-target collisions: the shapes touched in the picture that the last step left
+ * (notePicture), and the torpedo now is at about the distance of the target. Asm reference:
+ * lines 6954-7000. The ROM reads the hardware's collision registers.
  *
  * @returns the index of the hit target (0-2) or -1 if no hit
  */
 export function checkCollisions(state: GameState): number {
   for (let t = 0; t < 2; t++) {
     if (!isTorpedoInFlight(state, t)) continue;
-    const target = touchedTarget(state, t + 3);
-    if (target < 0) continue;
+    const target = state.contact[t];
+    if (target < 0 || isEmptyTarget(state, target)) continue;
 
     // Z-range check using bucket tables
     const rangeIdx = Math.min(hitRangeHi(state, target), 15) >> 1;
@@ -202,18 +217,6 @@ export function checkCollisions(state: GameState): number {
 /** Distance for hits: the ROM takes every view but the front view for the aft view (asm lines 6981-6985) */
 function hitRangeHi(state: GameState, i: number): number {
   return state.viewMode === ViewMode.Front ? state.obj.zHi[i] : state.obj.zHi[i] ^ 0xFF;
-}
-
-/** The target (0-2) that a torpedo's shape touches, or -1 */
-function touchedTarget(state: GameState, torpedo: number): number {
-  const shape = drawnShape(state, torpedo);
-  if (!shape) return -1;
-  const touches = [0, 1, 2].map(i => {
-    const target = drawnShape(state, i);
-    return target !== null && shapesTouch(shape, target);
-  });
-  // Of several targets the ROM takes PLAYER1, or PLAYER2 before PLAYER0 (asm lines 6968-6975)
-  return [1, 2, 0].find(i => touches[i]) ?? -1;
 }
 
 /**
@@ -250,6 +253,7 @@ export function processHit(state: GameState, targetIdx: number): void {
 
 /** Empty a target slot: z = 0 marks it as such */
 export function removeTarget(state: GameState, i: number): void {
+  if (!isEmptyTarget(state, i)) state.emptyZ[i] = state.getZ(i);
   state.obj.zHi[i] = 0;
   state.obj.zLo[i] = 0;
   state.pixelColumn[i] = -1;

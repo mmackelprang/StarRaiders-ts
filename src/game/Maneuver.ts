@@ -16,7 +16,7 @@ import { GameState } from '../core/GameState';
 import { randomByte } from '../math/FixedPoint';
 import { coordFromSigned } from '../math/PositionVector';
 import { MissionLevel, ShapeType, ViewMode } from '../types';
-import { isEmptyTarget, keepTarget } from './Combat';
+import { isEmptyTarget, keepTarget, slotZ } from './Combat';
 import { SCAN_DOT, shapeOffset } from './DrawnShapes';
 
 /** PLAYER2: the Zylon torpedo or a meteor */
@@ -110,7 +110,7 @@ function placeMeteor(state: GameState): void {
     zSign = z & 1;
   }
 
-  state.setZ(i, { sign: zSign, hi: z, lo: obj.zLo[i] });
+  state.setZ(i, { sign: zSign, hi: z, lo: slotZ(state, i).lo });
   placeSideways(state, i, x, y);
   keepTarget(state, i);
 }
@@ -152,7 +152,7 @@ function addShip(state: GameState, ship: number): void {
 
   const y = randomByte() & state.vicinityMask;
   const x = (y + 19) & 0xFF;
-  state.setZ(ship, { sign: POS_SIGN_POS, hi: x | 0x71, lo: state.obj.zLo[ship] });
+  state.setZ(ship, { sign: POS_SIGN_POS, hi: x | 0x71, lo: slotZ(state, ship).lo });
   placeSideways(state, ship, x, y);
   hideUntilProjected(state, ship);
 }
