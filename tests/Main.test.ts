@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { drawRomTextAt } from '../src/display/RomText';
-import { helpLayout } from '../src/display/HelpRenderer';
+import { GameState } from '../src/core/GameState';
+import { ChartHelp, helpLayout } from '../src/display/HelpRenderer';
 import { PF_WIDTH, PF_Y_OFFSET, SCREEN_HEIGHT } from '../src/constants';
-import { HelpScreen, helpGroups } from '../src/input/KeyBindings';
+import { chartHelp, HelpScreen, helpGroups } from '../src/input/KeyBindings';
 import { FakeAudioContext } from './helpers/Audio';
 import { RecordingCanvas, stubPage } from './helpers/RecordingCanvas';
 
@@ -66,23 +67,28 @@ const classicPicture = () => created.map(c => c.context).find(c => c.pixels.leng
 const modernTexts = () => page.context.marks.filter(m => m.kind === 'text').map(m => m.text!);
 
 /** True if the picture has the help for a screen: all texts, or all pixels in classic graphics */
-function showsHelp(screen: HelpScreen): boolean {
+function showsHelp(screen: HelpScreen | 'chart'): boolean {
   if (saved.get(GRAPHICS_KEY) === 'modern') {
-    const wanted = helpGroups(screen, false).flatMap(g => g.lines)
+    const lines = screen === 'chart' ? chartHelp(false) : helpGroups(screen, false).flatMap(g => g.lines);
+    const wanted = lines
       .map(l => (screen === 'title' ? l.longAction ?? l.action : l.action));
     const seen = modernTexts();
     // The end screen itself says CONTINUE too, but not how to close the help
     return wanted.every(text => seen.includes(text)) && seen.includes('CLOSE');
   }
   const expected = { width: PF_WIDTH, height: SCREEN_HEIGHT, data: new Uint8ClampedArray(PF_WIDTH * SCREEN_HEIGHT * 4) };
-  for (const { text, column, line, color } of helpLayout(screen, false)) {
+  // The keys in the chart's grid depend on the markers, those around it do not
+  const layout = screen === 'chart'
+    ? new ChartHelp().layout(new GameState(), false).filter(t => t.line < 14 || t.line >= 144)
+    : helpLayout(screen, false);
+  for (const { text, column, line, color } of layout) {
     drawRomTextAt(text, expected as unknown as ImageData, column * 8, PF_Y_OFFSET + line, color);
   }
   const { pixels } = classicPicture();
   return expected.data.every((v, i) => expected.data[i - (i % 4) + 3] === 0 || v === pixels[i]);
 }
 
-const showsAnyHelp = () => (['title', 'mission', 'end'] as const).some(showsHelp);
+const showsAnyHelp = () => (['title', 'mission', 'chart', 'end'] as const).some(showsHelp);
 const heard = () => FakeAudioContext.last?.heard() ?? [];
 
 describe.each(['classic', 'modern'])('help in the running program with %s graphics', mode => {
@@ -92,7 +98,7 @@ describe.each(['classic', 'modern'])('help in the running program with %s graphi
   });
 
   it('opens and closes with both keys on every screen', () => {
-    const toggle = (screen: HelpScreen) => {
+    const toggle = (screen: HelpScreen | 'chart') => {
       for (const [code, key] of [['F1', 'F1'], ['Slash', '?']]) {
         expect(showsHelp(screen), screen).toBe(false);
         press(code, key);
@@ -105,8 +111,18 @@ describe.each(['classic', 'modern'])('help in the running program with %s graphi
     press('Enter');
     for (const view of ['KeyF', 'KeyA', 'KeyL', 'KeyG']) {
       press(view);
-      toggle('mission');
+      toggle(view === 'KeyG' ? 'chart' : 'mission');
     }
+    press('KeyP');
+    toggle('chart');
+    press('KeyP');
+    press('F1');
+    press('KeyF'); // Changing the view changes the help with it
+    expect(showsHelp('mission')).toBe(true);
+    press('KeyG');
+    expect(showsHelp('chart')).toBe(true);
+    press('F1');
+    press('KeyF');
     press('KeyP');
     toggle('mission');
     press('KeyP');

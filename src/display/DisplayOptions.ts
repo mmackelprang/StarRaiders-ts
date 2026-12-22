@@ -13,6 +13,8 @@ export class DisplayOptions {
   graphics: GraphicsMode = loadGraphicsMode();
   /** The help lists the gamepad's controls only if there is one */
   hasGamepad = false;
+  /** Counts how often the player switched the help or the graphics. A renderer is not told while the other one draws */
+  switches = 0;
 
   private screen: HelpScreen = 'title';
 
@@ -28,6 +30,7 @@ export class DisplayOptions {
   /** Carry out the display commands among those of one frame. They work on every screen */
   handle(commands: readonly GameCommand[]): void {
     for (const command of commands) {
+      if (command === GameCommand.ToggleHelp || command === GameCommand.ToggleGraphics) this.switches++;
       if (command === GameCommand.ToggleHelp) this.isHelpOpen = !this.isHelpOpen;
       if (command === GameCommand.ToggleGraphics) {
         this.graphics = this.graphics === 'classic' ? 'modern' : 'classic';

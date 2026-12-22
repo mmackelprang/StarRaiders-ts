@@ -29,6 +29,8 @@ interface Binding extends HelpLine {
   inMission?: false;
   /** Help for the screens around a mission, where the key works too */
   elsewhere?: Partial<Record<'title' | 'end', HelpLine>>;
+  /** Other words for the help on the Galactic Chart, which has less room. False if the key is of no use there */
+  onChart?: Partial<HelpLine> | false;
 }
 
 export interface KeyBinding extends Binding {
@@ -41,7 +43,7 @@ export interface GamepadBinding extends Binding {
   buttons: readonly number[];
 }
 
-const STEER = { keyLabel: 'ARROWS IJKN', action: 'STEER', group: 'FLIGHT' } as const;
+const STEER = { keyLabel: 'ARROWS IJKN', action: 'STEER', group: 'FLIGHT', onChart: { action: 'AIM' } } as const;
 const PICK_LEVEL = { title: { keyLabel: 'LEFT RIGHT J K', action: 'LEVEL' } };
 const START: HelpLine = { keyLabel: 'SPACE ENTER', action: 'START' };
 const HELP: HelpLine = { keyLabel: 'F1 ?', action: 'CLOSE' };
@@ -65,7 +67,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { codes: ['KeyF'], command: GameCommand.FrontView, keyLabel: 'F', action: 'FRONT', longAction: 'FRONT VIEW', group: 'VIEWS' },
   { codes: ['KeyA'], command: GameCommand.AftView, keyLabel: 'A', action: 'AFT', longAction: 'AFT VIEW', group: 'VIEWS' },
   { codes: ['KeyL'], command: GameCommand.LongRangeScanView, keyLabel: 'L', action: 'SCAN', longAction: 'LONG RANGE SCAN', group: 'VIEWS' },
-  { codes: ['KeyG'], command: GameCommand.GalacticChartView, keyLabel: 'G', action: 'CHART', longAction: 'GALACTIC CHART', group: 'VIEWS' },
+  { codes: ['KeyG'], command: GameCommand.GalacticChartView, keyLabel: 'G', action: 'CHART', longAction: 'GALACTIC CHART', group: 'VIEWS', onChart: false },
 
   { codes: ['KeyS'], command: GameCommand.Shields, keyLabel: 'S', action: 'SHIELDS', group: 'SYSTEMS' },
   { codes: ['KeyC'], command: GameCommand.Computer, keyLabel: 'C', action: 'COMPUTER', longAction: 'ATTACK COMPUTER', group: 'SYSTEMS' },
@@ -73,7 +75,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { codes: ['KeyH'], command: GameCommand.Hyperwarp, keyLabel: 'H', action: 'WARP', longAction: 'HYPERWARP', group: 'SYSTEMS' },
   { codes: ['KeyM'], command: GameCommand.ManualTarget, keyLabel: 'M', action: 'TARGET', longAction: 'NEXT TARGET', group: 'SYSTEMS' },
 
-  { codes: ['Escape'], command: GameCommand.AbortMission, keyLabel: 'ESC', action: 'END MISSION', group: 'GAME' },
+  { codes: ['Escape'], command: GameCommand.AbortMission, keyLabel: 'ESC', action: 'END MISSION', group: 'GAME', onChart: { action: 'END' } },
   { codes: ['KeyP'], command: GameCommand.Pause, keyLabel: 'P', action: 'PAUSE', group: 'GAME' },
   { codes: ['Enter'], command: 'start', ...START, group: 'GAME', inMission: false, elsewhere: { title: START } },
   {
@@ -86,7 +88,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   },
 ];
 
-const PAD_STEER = { keyLabel: 'STICK D-PAD', action: 'STEER', group: 'GAMEPAD' } as const;
+const PAD_STEER = { keyLabel: 'STICK D-PAD', action: 'STEER', group: 'GAMEPAD', onChart: { keyLabel: 'PAD', action: 'AIM' } } as const;
 const PAD_LEVEL = { title: { keyLabel: 'STICK D-PAD', action: 'LEVEL' } };
 
 /** The left stick steers as well */
@@ -96,8 +98,8 @@ export const GAMEPAD_BINDINGS: readonly GamepadBinding[] = [
   { buttons: [12], command: 'up', ...PAD_STEER },
   { buttons: [13], command: 'down', ...PAD_STEER },
   {
-    buttons: [0, 1], command: 'fire', keyLabel: 'A B', action: 'FIRE', group: 'GAMEPAD',
-    elsewhere: { title: { keyLabel: 'A B', action: 'START' }, end: { keyLabel: 'A B', action: 'CONTINUE' } },
+    buttons: [0, 1], command: 'fire', keyLabel: 'PAD A B', action: 'FIRE', group: 'GAMEPAD', // Not the A key
+    elsewhere: { title: { keyLabel: 'A B', action: 'START' }, end: { keyLabel: 'PAD A B', action: 'CONTINUE' } },
   },
 ];
 
@@ -139,4 +141,20 @@ export function helpGroups(screen: HelpScreen, hasGamepad: boolean): HelpGroup[]
     }
   }
   return groups;
+}
+
+/**
+ * The help on the Galactic Chart, where room is scarce: keys and buttons that do the same share
+ * a line. Without G, which would only show the chart again.
+ */
+export function chartHelp(hasGamepad: boolean): HelpLine[] {
+  const lines: HelpLine[] = [];
+  for (const b of ALL_BINDINGS) {
+    if (b.inMission === false || b.onChart === false || (b.group === 'GAMEPAD' && !hasGamepad)) continue;
+    const { keyLabel, action } = { ...b, ...b.onChart };
+    const line = lines.find(l => l.action === action);
+    if (!line) lines.push({ keyLabel, action });
+    else if (!line.keyLabel.endsWith(keyLabel)) line.keyLabel += ` ${keyLabel}`;
+  }
+  return lines;
 }
