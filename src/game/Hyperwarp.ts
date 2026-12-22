@@ -41,6 +41,9 @@ export function engageHyperwarp(state: GameState): void {
   state.obj.xLo[pl] = 0;
   state.obj.yLo[pl] = 0;
   state.obj.zVel[pl] = 0;
+  // The slot can still have the velocity of a steered torpedo. The ROM clears it right away in
+  // Novice missions. In others the marker keeps it until it first veers (asm lines 4776-4798)
+  if (state.missionLevel === MissionLevel.Novice) state.obj.xVel[pl] = state.obj.yVel[pl] = 0;
   state.obj.zSign[pl] = POS_SIGN_POS;
   state.obj.xSign[pl] = POS_SIGN_POS;
   state.obj.ySign[pl] = POS_SIGN_POS;

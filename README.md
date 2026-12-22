@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (710 tests)
+npm test              # single run (794 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -115,7 +115,7 @@ Zylons will gradually advance toward your starbases. When they occupy the sector
 
 When you enter a sector with Zylons, the title line shows RED ALERT and the background flashes. You'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
 
-Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** of the attack computer (C). A Zylon basestar, which flickers in all colors, can only be destroyed from close up. The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too.
+Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** of the attack computer (C). A Zylon basestar, which flickers in all colors, can only be destroyed from close up. The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too. With all of them lit, your torpedoes follow the target, and one press fires both barrels unless you let go at once. That costs twice the energy. The Aft view has no lock-on.
 
 The control panel shows the tracked target after T, and below that its bearings and range. Hold Right while the first bearing (theta) is positive and Down, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means that the target is behind you. Press **M** to track the other ship. The **Long-Range Scan** (L) shows your surroundings from above: whatever is ahead of you is above your ship.
 

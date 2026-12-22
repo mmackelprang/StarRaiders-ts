@@ -17,17 +17,20 @@ import {
 import { ShapeType, ViewMode, HitBadness, NoisePattern } from '../types';
 import { coordToSigned } from '../math/PositionVector';
 import { randomByte } from '../math/FixedPoint';
-import { noteShot } from './AttackComputer';
+import { isLockedOn, noteShot } from './AttackComputer';
 import { applyDamage } from './Damage';
 import { drawnShape, shapesTouch } from './DrawnShapes';
 import { subtractEnergy } from './Energy';
 import { countZylons } from './GalaxyMap';
+import { noteTarget } from './Homing';
 import { endMission } from './Mission';
 
 /** Torpedo z-velocity (positive = forward in Front view) */
 const TORPEDO_Z_VEL = 102;
 /** A barrel cannot relaunch while its torpedo's lifetime is >= this (asm line 6515) */
 const TORPEDO_THROTTLE = 232;
+/** Value of oldTrig0 after a shot at full lock-on: neither pressed nor released (asm lines 6522 and 6530) */
+export const SECOND_SHOT = 0xA0;
 /** Explosion fragments disappear one by one from this lifetime on (asm line 8858) */
 const EXPLOSION_FADE = 24;
 /** Torpedoes of this age or older cannot destroy a Zylon basestar (asm line 7009) */
@@ -44,11 +47,28 @@ export function fireTorpedo(state: GameState): boolean {
 
   // The barrel number also selects the torpedo: PLAYER3 (left) or PLAYER4 (right)
   const barrel = state.barrelNr;
-  const objIdx = barrel + 3;
 
   // Throttle: this barrel's previous torpedo must be under way for > 23 game loops
   if (state.torpedoLife[barrel] >= TORPEDO_THROTTLE) return false;
   noteShot(state);
+  noteTarget(state);
+  if (isLockedOn(state)) state.oldTrig0 = SECOND_SHOT; // asm line 6530
+  return launchTorpedo(state);
+}
+
+/**
+ * Launch a second torpedo if the trigger is still pressed in the game loop after a shot at full
+ * lock-on. It does not wait for its barrel to reload, and does not look for a target of its
+ * own (asm lines 6508-6510).
+ */
+export function fireSecondTorpedo(state: GameState): boolean {
+  return !state.isGameOver && state.warpState === 0 && launchTorpedo(state);
+}
+
+/** Asm reference: lines 6530-6568 */
+function launchTorpedo(state: GameState): boolean {
+  const barrel = state.barrelNr;
+  const objIdx = barrel + 3;
 
   // Check if photon torpedoes subsystem is destroyed
   if (state.subsystemDamage[0] >= 2) return false; // SubSystem.Photons = 0
@@ -76,7 +96,9 @@ export function fireTorpedo(state: GameState): boolean {
   if (state.viewMode === ViewMode.Aft) {
     state.obj.zVel[objIdx] = 0x80 | TORPEDO_Z_VEL; // Negative z for aft
   } else {
-    state.obj.zVel[objIdx] = TORPEDO_Z_VEL; // Positive z for front
+    // Positive z for front. The ROM works it out from the view number (asm lines 6556-6560),
+    // which makes torpedoes from the Long-Range Scan a little faster
+    state.obj.zVel[objIdx] = TORPEDO_Z_VEL | (state.viewMode === ViewMode.LongRangeScan ? 0x10 : 0);
   }
 
   // Shape type
@@ -191,6 +213,7 @@ export function processHit(state: GameState, targetIdx: number): void {
   state.soundQueue.push({ type: 'targetHit', torpedoAge: state.hitTorpedoAge });
 
   if (state.isStarbaseSector) {
+    state.isTracking = 0;
     // Our own starbase: DOCKING removes it once it is off the chart (asm lines 7036-7045)
     state.galaxyMap[sector] = 0;
     state.score -= 3;
@@ -204,6 +227,7 @@ export function processHit(state: GameState, targetIdx: number): void {
 
   removeTarget(state, targetIdx);
   if (shape === ShapeType.PhotonTorpedo || shape === ShapeType.Meteor) return;
+  state.isTracking = 0; // asm line 7028
 
   // Zylon ship destroyed. A starbase is stored as 5, which is not a number of ships.
   const ships = state.galaxyMap[sector];

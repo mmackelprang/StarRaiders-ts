@@ -10,7 +10,7 @@ import { GameState } from '../core/GameState';
 import { InputState } from '../input/InputState';
 import { BeepPattern, GameCommand, ViewMode } from '../types';
 import { clearAttackComputer } from './AttackComputer';
-import { fireTorpedo } from './Combat';
+import { fireSecondTorpedo, fireTorpedo, SECOND_SHOT } from './Combat';
 import { setSpeed, toggleShields } from './Controls';
 import { engageHyperwarp, selectWarp } from './Hyperwarp';
 import { endMission } from './Mission';
@@ -38,6 +38,8 @@ function changeView(state: GameState, viewMode: ViewMode): void {
   state.viewMode = viewMode;
   state.initStars();
   clearAttackComputer(state);
+  // The ROM would still launch the second torpedo, backwards in the aft view
+  if (state.oldTrig0 === SECOND_SHOT) state.oldTrig0 = 0;
 }
 
 function processCommand(state: GameState, command: GameCommand): void {
@@ -119,9 +121,11 @@ export function controlShip(state: GameState, gameLoop: GameLoop, input: InputSt
 
   // A new press fires. One made while paused is only remembered, so that it does not count later
   const isNewPress = input.trigger && state.oldTrig0 === 1;
+  const isStillPressed = input.trigger && state.oldTrig0 === SECOND_SHOT;
   state.oldTrig0 = input.trigger ? 0 : 1;
   if (wasPaused || state.isPaused) return;
   if (isNewPress) fireTorpedo(state);
+  if (isStillPressed) fireSecondTorpedo(state);
 
   // Move warp marker on Galactic Chart, or rotate star field
   if (input.joystickX !== 0 || input.joystickY !== 0) {

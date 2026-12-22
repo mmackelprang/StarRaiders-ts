@@ -2,8 +2,8 @@
  * Attack Computer: where its blip is, and whether the tracked object is locked on.
  *
  * Asm reference: UPDATTCOMP at lines 4428-4582, DRAWLINES at line 4208, and the lock-on part
- * of TRIGGER at lines 6514-6527. In the ROM a full lock-on also lets torpedoes follow their
- * target; here it is only shown.
+ * of TRIGGER at lines 6514-6527. At full lock-on torpedoes follow their target (Homing.ts), and
+ * a second one follows the first (Combat.ts).
  */
 
 import { GameState } from '../core/GameState';
@@ -22,6 +22,9 @@ export const LOCK_ON = { x: 1, y: 2, z: 4 } as const;
 export const isComputerWorking = (state: GameState): boolean =>
   state.drainAttComp !== 0 && state.subsystemDamage[SubSystem.Computer] < 2;
 
+/** All three markers are lit: ISINLOCKON */
+export const isLockedOn = (state: GameState): boolean => (state.lockOnMarkers & LOCK_ON.z) !== 0;
+
 /** Start with an empty display: after a change of view, and after the keys T, S and C */
 export function clearAttackComputer(state: GameState): void {
   state.blipCycle = BLIPSHAPTAB.length;
@@ -31,6 +34,9 @@ export function clearAttackComputer(state: GameState): void {
 
 /** Phase 23. Call before the tracking computer picks its target, as in the ROM */
 export function updateAttackComputer(state: GameState): void {
+  // The ROM keeps the last picture of a destroyed computer, and with it the lock-on. Here
+  // nothing is shown any more, so there is no lock-on either
+  if (state.subsystemDamage[SubSystem.Computer] >= 2) state.lockOnMarkers = 0;
   if (state.viewMode !== ViewMode.Front || !isComputerWorking(state)) return;
 
   if (state.blipCycle < LAST_CYCLE) {
@@ -71,5 +77,5 @@ function lockOnMarkers(state: GameState): number {
 
 /** A shot without full lock-on puts the markers out for a while (asm lines 6514-6527) */
 export function noteShot(state: GameState): void {
-  state.lockOnLife = state.lockOnMarkers & LOCK_ON.z ? 0 : LOCK_ON_PAUSE;
+  state.lockOnLife = isLockedOn(state) ? 0 : LOCK_ON_PAUSE;
 }

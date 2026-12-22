@@ -26,7 +26,7 @@ A separate project covers "real" 3D. This one stays close to the original.
 - 3D models, lighting, ship rotation, new gameplay, new sounds, touch controls.
 - Game rules or timing that depart from the ROM. Classic mode keeps its pixels.
 - Zylon attack logic (ships you pass do not return) and meteors. Both are separate later work.
-- Homing torpedoes, the automatic second shot, and automatic view switching by the tracking computer.
+- Automatic view switching by the tracking computer.
 
 What would make this a failure even if it works: it feels like a different game, or the two modes
 disagree about where something is or whether a shot hit.
@@ -83,7 +83,11 @@ exist, so they come first, drawn in classic style.
 | Help overlay (owner request) | None | `?` or F1 shows every key over the running game. Semi-transparent, in both modes, on every view |
 | Sound effects | Written but never triggered | Played as in the ROM |
 
-Lock-on is display only.
+Full lock-on also works as in the ROM, by the owner's decisions of 2026-12-21, which replace the earlier
+"display only": torpedoes fired then follow their target (asm 5529-5553, 6684-6697), and a trigger still held in the
+next game step launches a second torpedo (asm 6506-6530). The aft view has no lock-on, so it has neither. Three
+details differ from the ROM: changing the view cancels a second torpedo that is due, so does pausing, and a destroyed
+computer has no lock-on.
 
 The ROM view is centred on row 50 and the port on row 48, so crosshair and attack computer rows from
 DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs.

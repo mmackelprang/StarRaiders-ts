@@ -85,8 +85,12 @@ export class GameState {
   // === Combat ===
   pl3Hit = 0;      // Collision register for torpedo 0
   pl4Hit = 0;      // Collision register for torpedo 1
-  oldTrig0 = 1;    // Previous trigger state (1=not pressed)
-  isTracking = 0;  // Tracking state
+  oldTrig0 = 1;    // Previous trigger state (1=not pressed, 0=pressed, SECOND_SHOT=a second torpedo is due)
+  isTracking = 0;  // 1 = our torpedoes follow homingTarget ($86)
+  homingTarget = 0; // PLAYER that was tracked when the trigger was last pressed ($89)
+  /** Player/Missile pixels of the PLAYERs ($0C2A, $0BF9), by which torpedoes are steered */
+  playerColumn: Uint8Array = new Uint8Array(5);
+  playerRow: Uint8Array = new Uint8Array(5);
   barrelNr = 0;    // 0=left barrel, 1=right barrel
   lockOnLife = 0;  // Lock-on countdown
 
@@ -290,6 +294,9 @@ export class GameState {
     this.hitTorpedoAge = 0;
     this.oldTrig0 = 1;
     this.isTracking = 0;
+    this.homingTarget = 0;
+    this.playerColumn.fill(0);
+    this.playerRow.fill(0);
     this.barrelNr = 0;
     this.lockOnLife = 0;
     this.blipColumn = 0;
