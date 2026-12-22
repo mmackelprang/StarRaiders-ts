@@ -2,13 +2,13 @@
  * Help overlay of modern graphics, with the same content as the classic one (helpGroups).
  *
  * During a mission it stands in two see-through panels at the sides, which leave free what a
- * player looks at: the crosshairs, the Attack Computer, the bars, and the values below the
- * Galactic Chart. The title screen shows all keys in two wide panels, the end screen its few
+ * player looks at: the crosshairs, the Attack Computer and the bars. On the Galactic Chart it
+ * stands in the empty strip at the bottom, so that every sector can be seen. The title screen shows all keys in two wide panels, the end screen its few
  * keys in one below the rank.
  */
 
 import { PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT } from '../../constants';
-import { HelpGroup, HelpLine, HelpScreen, helpGroups } from '../../input/KeyBindings';
+import { chartHelp, HelpGroup, HelpLine, HelpScreen, helpGroups } from '../../input/KeyBindings';
 import { BLACK, COLORS, css, mix, roundRect, RGB } from './Paint';
 import { drawText, textWidth, TextStyle } from './Text';
 
@@ -84,18 +84,56 @@ export function drawHelp(ctx: CanvasRenderingContext2D, screen: HelpScreen, hasG
   for (const panel of helpPanels(screen, hasGamepad)) drawPanel(ctx, panel, screen !== 'end');
 }
 
-/** Names of keys, set a little further apart than words */
-const keysOf = ({ keyLabel }: HelpLine) => keyLabel.split(' ').join('  ');
+/** The strip below the values of the Galactic Chart, in columns and scan lines */
+export const CHART_PANEL = { left: 2, top: 204.5, width: 156, height: 18 };
+const CHART_TEXT = { size: 4.2, row: 7.6, padding: 3, keyGap: 1.4, minimumGap: 3 };
 
-function drawPanel(ctx: CanvasRenderingContext2D, panel: HelpPanel, hasHeadings: boolean): void {
-  const { groups, left, top, width, text, row, groupGap, isLong } = panel;
+/** Draw the help over the finished picture of the Galactic Chart: two rows of keys */
+export function drawChartHelp(ctx: CanvasRenderingContext2D, hasGamepad: boolean): void {
+  const { left, top, width, height } = CHART_PANEL;
+  const { row, padding, keyGap, minimumGap } = CHART_TEXT;
+  drawBackground(ctx, CHART_PANEL);
+
+  const lines = chartHelp(hasGamepad);
+  const keyStyle = (size: number): TextStyle => ({ size, color: COLORS.orange, weight: 700 });
+  const actionStyle = (size: number): TextStyle => ({ size, color: COLORS.light });
+  const widthOf = (l: HelpLine, size: number) =>
+    textWidth(ctx, keysOf(l), keyStyle(size)) + keyGap + textWidth(ctx, l.action, actionStyle(size));
+  const sum = (entries: HelpLine[], size: number) => entries.reduce((all, l) => all + widthOf(l, size) + minimumGap, -minimumGap);
+
+  // Divide the keys where the longer row is shortest. A wide font is drawn smaller
+  const room = width - 2 * padding;
+  const longer = (at: number) => Math.max(sum(lines.slice(0, at), CHART_TEXT.size), sum(lines.slice(at), CHART_TEXT.size));
+  const middle = lines.map((_, i) => i).slice(1).reduce((best, i) => (longer(i) < longer(best) ? i : best));
+  const size = CHART_TEXT.size * Math.min(1, room / longer(middle));
+  [lines.slice(0, middle), lines.slice(middle)].forEach((entries, i) => {
+    const gap = minimumGap + (room - sum(entries, size)) / (entries.length - 1);
+    const y = top + height / 2 + (i - 0.5) * row;
+    let x = left + padding;
+    for (const l of entries) {
+      drawText(ctx, keysOf(l), x, y, keyStyle(size));
+      drawText(ctx, l.action, x + textWidth(ctx, keysOf(l), keyStyle(size)) + keyGap, y, actionStyle(size));
+      x += widthOf(l, size) + gap;
+    }
+  });
+}
+
+function drawBackground(ctx: CanvasRenderingContext2D, { left, top, width, height }: Pick<HelpPanel, 'left' | 'top' | 'width' | 'height'>): void {
   ctx.beginPath();
-  roundRect(ctx, left * PIXEL_ASPECT, top, width * PIXEL_ASPECT, panel.height, 3.5);
+  roundRect(ctx, left * PIXEL_ASPECT, top, width * PIXEL_ASPECT, height, 3.5);
   ctx.fillStyle = css(PANEL_COLOR, OPACITY);
   ctx.fill();
   ctx.lineWidth = 0.4;
   ctx.strokeStyle = css(COLORS.mint, 0.35);
   ctx.stroke();
+}
+
+/** Names of keys, set a little further apart than words */
+export const keysOf = ({ keyLabel }: HelpLine) => keyLabel.split(' ').join('  ');
+
+function drawPanel(ctx: CanvasRenderingContext2D, panel: HelpPanel, hasHeadings: boolean): void {
+  const { groups, left, top, width, text, row, groupGap, isLong } = panel;
+  drawBackground(ctx, panel);
 
   const inside = PADDING / PIXEL_ASPECT;
   const keyStyle: TextStyle = { size: text, color: COLORS.orange, weight: 700 };

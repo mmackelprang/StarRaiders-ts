@@ -18,7 +18,7 @@ import { TitleScreen } from '../TitleScreen';
 import { drawStatusBar, drawTitleBar } from './Bars';
 import { ChartView } from './ChartView';
 import { Glide } from './Glide';
-import { drawHelp } from './HelpView';
+import { drawChartHelp, drawHelp } from './HelpView';
 import { Motion } from './Motion';
 import { Glows, RGB } from './Paint';
 import { ScanView } from './ScanView';
@@ -77,7 +77,8 @@ export class ModernRenderer implements Renderer {
 
     if (state.missionResult) drawEndScreen(ctx, state.missionResult, state.endScreenFrames >= END_SCREEN_DELAY);
     if (state.isPaused) drawPause(ctx, state.viewMode === ViewMode.GalacticChart);
-    if (this.options.isHelpOpen) drawHelp(ctx, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
+    if (this.options.isHelpOpen && state.viewMode === ViewMode.GalacticChart) drawChartHelp(ctx, this.options.hasGamepad);
+    else if (this.options.isHelpOpen) drawHelp(ctx, state.isGameOver ? 'end' : 'mission', this.options.hasGamepad);
   }
 
   renderTitle(title: TitleScreen): void {

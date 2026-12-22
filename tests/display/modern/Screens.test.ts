@@ -9,7 +9,7 @@ import { CompositeRenderer } from '../../../src/display/CompositeRenderer';
 import { DisplayOptions } from '../../../src/display/DisplayOptions';
 import { drawStatusBar, drawTitleBar } from '../../../src/display/modern/Bars';
 import { ChartView } from '../../../src/display/modern/ChartView';
-import { HelpPanel, helpPanels } from '../../../src/display/modern/HelpView';
+import { CHART_PANEL, HelpPanel, helpPanels, keysOf } from '../../../src/display/modern/HelpView';
 import { ModernRenderer } from '../../../src/display/modern/ModernRenderer';
 import { Motion } from '../../../src/display/modern/Motion';
 import { RGB } from '../../../src/display/modern/Paint';
@@ -17,7 +17,7 @@ import { LEVEL_NAMES } from '../../../src/display/TitleScreen';
 import { ScreenGeometry } from '../../../src/display/ScreenGeometry';
 import { LOCK_ON } from '../../../src/game/AttackComputer';
 import { scanPosition } from '../../../src/game/Scan';
-import { helpGroups, HelpScreen } from '../../../src/input/KeyBindings';
+import { chartHelp, helpGroups, HelpScreen } from '../../../src/input/KeyBindings';
 import { coordFromSigned } from '../../../src/math/PositionVector';
 import { ShapeType, SubSystem, ViewMode } from '../../../src/types';
 import { Mark, RecordingCanvas, RecordingContext, stubPage } from '../../helpers/RecordingCanvas';
@@ -526,8 +526,9 @@ describe('help', () => {
     const all = texts(page.context.marks);
     const panels = helpPanels(screen, hasGamepad);
     for (const { lines } of helpGroups(screen, hasGamepad)) {
-      for (const { keyLabel, action, longAction } of lines) {
-        for (const text of [keyLabel.split(' ').join('  '), screen === 'title' ? longAction ?? action : action]) {
+      for (const line of lines) {
+        const { action, longAction } = line;
+        for (const text of [keysOf(line), screen === 'title' ? longAction ?? action : action]) {
           expect(all.some(m => m.text === text && panels.some(p => inside(m, p))), text).toBe(true);
         }
       }
@@ -542,8 +543,8 @@ describe('help', () => {
   });
 
   it('leaves free what a player looks at during a mission', () => {
-    // In columns and lines: crosshairs and all around them, the Attack Computer, the chart's values, both bars
-    const free = [[62, 16, 99, 208], [119, 156, 149, 190], [16, 166, 144, 204], [0, 0, 160, 16], [0, 208, 160, SCREEN_HEIGHT]];
+    // In columns and lines: crosshairs and all around them, the Attack Computer, both bars
+    const free = [[62, 16, 99, 208], [119, 156, 149, 190], [0, 0, 160, 16], [0, 208, 160, SCREEN_HEIGHT]];
     for (const p of [false, true].flatMap(pad => helpPanels('mission', pad))) {
       expect(p.left).toBeGreaterThanOrEqual(0);
       expect(p.left + p.width).toBeLessThanOrEqual(PF_WIDTH);
@@ -563,6 +564,42 @@ describe('help', () => {
         expect(contrast(rgbOf(m.style), behind), `${m.text} on ${color}`).toBeGreaterThan(4.5);
       }
     }
+  });
+
+  it.each([false, true])('covers neither the grid nor the values of the chart, and lists every key: gamepad %s', pad => {
+    state.viewMode = ViewMode.GalacticChart;
+    const before = marks().length;
+    Object.assign(options, { isHelpOpen: true, hasGamepad: pad });
+    const added = marks().slice(before);
+    expect(added.length).toBeGreaterThan(20);
+    for (const m of added) {
+      expect(m.y - m.height, m.text).toBeGreaterThan(202 * LINE); // The star date ends at 201
+      expect(m.y).toBeLessThanOrEqual(SCREEN_HEIGHT * LINE);
+      expect(m.x).toBeGreaterThanOrEqual(0);
+      expect(m.x + m.width).toBeLessThanOrEqual(PF_WIDTH * COLUMN);
+    }
+    const labels = added.filter(m => m.kind === 'text');
+    expect(labels.map(m => m.text)).toEqual(chartHelp(pad).flatMap(l => [keysOf(l), l.action]));
+    labels.forEach((m, i) => {
+      const next = labels[i + 1];
+      if (next?.y === m.y) expect(m.x + m.width, m.text).toBeLessThan(next.x);
+    });
+  });
+
+  it('draws a wide font smaller, so that all keys stay on the strip below the chart', () => {
+    state.viewMode = ViewMode.GalacticChart;
+    const normal = RecordingContext.letterWidth;
+    const sizes = [normal, 1].map(letterWidth => {
+      RecordingContext.letterWidth = letterWidth;
+      Object.assign(options, { isHelpOpen: false, hasGamepad: true });
+      const before = marks().length;
+      options.isHelpOpen = true;
+      const labels = marks().slice(before).filter(m => m.kind === 'text');
+      expect(Math.max(...labels.map(m => m.x + m.width))).toBeLessThanOrEqual((CHART_PANEL.left + CHART_PANEL.width) * COLUMN);
+      return labels[0].height;
+    });
+    RecordingContext.letterWidth = normal;
+    expect(sizes[1]).toBeLessThan(sizes[0]);
   });
 
   /** Fill style of the first panel, which is set when its path is filled */
