@@ -95,9 +95,16 @@ function processCommand(state: GameState, command: GameCommand): void {
       state.newTitlePhrase = state.isTrackCompOn ? 0x0B : 0x0E;
       acknowledge(state);
       break;
-    case GameCommand.Hyperwarp:
+    case GameCommand.Hyperwarp: {
+      const isNewWarp = state.warpState === 0;
       engageHyperwarp(state);
+      // The player has to see the target marker to steer. In the ROM the chart stays open
+      if (isNewWarp && state.viewMode === ViewMode.GalacticChart) {
+        changeView(state, ViewMode.Front);
+        state.shipView = 0;
+      }
       break;
+    }
     case GameCommand.ManualTarget:
       switchTarget(state);
       break;

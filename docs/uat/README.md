@@ -120,7 +120,7 @@ past its target, as in the original: both rise by the position of the left one. 
 **Tracking computer (T).** With C on too, the view switches between front and aft by itself, one frame after the target
 has passed us (asm 3887-3900), and names itself unless another message is showing. F or A by hand then lasts one frame if the target is
 on the other side. The scan and the chart stay open. Nothing switches without a target, or with the computer destroyed.
-During a warp the target is the marker, so a warp started in the aft view opens the front view; the chart stays open. A starbase left behind turns the view aft in hyperspace.
+During a warp the target is the marker, so a warp started in the aft view opens the front view; the chart stays if you open it again. A starbase left behind turns the view aft in hyperspace.
 A target exactly beside us can make the view go back and forth while we turn, as in the original.
 
 **Long-Range Scan (L).** A map from above with your ship in the centre. Space ahead belongs in the
@@ -150,7 +150,7 @@ energy and may damage a system, except in novice missions; DAMAGE CONTROL and th
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
 254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
 Zylons are there. Above novice the marker drifts, and steering decides where you arrive; without the front view open you
-arrive elsewhere (asm 4779-4784). A speed key
+arrive elsewhere (asm 4779-4784). H on the chart opens the front view (the owner's choice; in the ROM the chart stays). A speed key
 aborts for 100 energy in every phase, also in hyperspace (asm 7198, 4906). Space does nothing (asm 6503).
 
 **Docking.** Centre the starbase, slightly above the middle, nearer than 512 KM, at speed 0

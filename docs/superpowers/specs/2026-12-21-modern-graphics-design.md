@@ -85,6 +85,7 @@ exist, so they come first, drawn in classic style.
 | Tracked target | Always 0 | Follow the ROM: the live Zylon (asm 3855-3885), the starbase in its sector (asm 6168), the target marker during warp (asm 4750). M switches between two Zylons (asm 7324). Feeds the blip, T, and bearings |
 | Status bar: theta, phi, range | Always zero | Computed from the tracked target as in UPDPANEL |
 | Long-Range Scan | Stars and debris only, drawn upside down | Also Zylons and other ships. Space ahead of the ship is in the upper half (asm 9500-9510) |
+| Chart: H (owner request, 2026-12-22) | The chart stays open, as in the ROM | The front view opens, so that the player can steer. The one intended departure from the ROM here |
 | Chart: departure and arrival markers | Not drawn | Drawn from the warp row and column already in `GameState`. |
 | Full-screen signals | Not drawn | Background tint while shields are up, red alert, and the flash when hit (asm 3773-3789, 4051-4063) |
 | Chart: warp energy, targets, star date, damage letters | Fixed text | Live values. Star date needs a counter driven by the existing clock timer |
