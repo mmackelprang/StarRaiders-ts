@@ -6,16 +6,17 @@ export const stage = 1;
 export const looks = 'both';
 
 /** One trip with the player's keys, checking each phase on the way */
-async function trip(game, where, sector) {
+async function trip(game, where, sector, from) {
   const chosen = await selectSector(game, sector);
   await game.screenshot(`chart-${where}`);
   game.expect(`${where}: a warp costs energy`, chosen.warpEnergy >= 100, chosen.warpEnergy);
-  await game.press('f');
+  if (from === 'front') await game.press('f');
   const before = await game.picture();
 
   const engaged = await game.press('h');
   game.expect(`${where}: H engages the warp`, engaged.warp === 'engaged' && engaged.message === 'HYPERWARP ENGAGED',
     [engaged.warp, engaged.message]);
+  game.expect(`${where}: the warp is seen in the front view`, engaged.view === 'front', engaged.view);
   const marker = engaged.objects[3];
   const cells = marker.column < 0 ? 0 : (await game.picture()).changedCells(before, around(marker));
   game.expect(`${where}: the target marker can be seen`, marker.kind === 'warp marker' && cells >= 4, { marker, cells });
@@ -58,13 +59,13 @@ async function trip(game, where, sector) {
 
 export async function run(game) {
   let state = await game.start();
-  const quiet = await trip(game, 'empty sector', nearestSector(state, c => c === 0));
+  const quiet = await trip(game, 'empty sector', nearestSector(state, c => c === 0), 'front');
   const label = 'empty sector: arrival is announced';
   if (quiet) game.expect(label, quiet.message === 'HYPERWARP COMPLETE', quiet.message);
   else game.cannotCheck(label, 'empty sector: the ship arrives');
 
   state = await game.state();
-  const battle = await trip(game, 'Zylon sector', nearestSector(state, c => c >= 2 && c <= 4));
+  const battle = await trip(game, 'Zylon sector', nearestSector(state, c => c >= 2 && c <= 4), 'chart');
   const labels = ['Zylon sector: red alert is announced', 'Zylon sector: two Zylons are ahead', 'Zylon sector: red alert flashes'];
   if (!battle) {
     game.cannotCheck(labels, 'Zylon sector: the ship arrives');

@@ -38,7 +38,7 @@ npm run preview
 **Tests:**
 
 ```bash
-npm test              # single run (871 tests)
+npm test              # single run (878 tests)
 npm run test:watch    # watch mode
 ```
 
@@ -109,7 +109,7 @@ Press **G** to view the strategic map. The chart is a 16x8 grid of sectors. Each
 - **A group of up to 4 Zylon ships** (one icon for one or two ships, then one for three and one for four, as in the original)
 - **A starbase** (special icon) — dock here for repairs and refueling
 
-Two dots flicker on the chart: your ship and the hyperwarp destination. In modern graphics your ship is a white dot in a pulsing sector, and the destination a ring. Move the destination with the joystick (arrow keys), then press **H** to engage hyperwarp. Below the grid the chart shows the energy that this warp costs, the Zylon ships in the chosen sector, the star date, and a letter for each subsystem (photon torpedoes, engines, shields, computer, long-range scan, radio), which changes color when it is damaged and again when it is destroyed (in modern graphics it also gets a frame, then a filled box).
+Two dots flicker on the chart: your ship and the hyperwarp destination. In modern graphics your ship is a white dot in a pulsing sector, and the destination a ring. Move the destination with the joystick (arrow keys), then press **H** to engage hyperwarp. The front view opens by itself, so that you can steer (in the original the chart stays open). Below the grid the chart shows the energy that this warp costs, the Zylon ships in the chosen sector, the star date, and a letter for each subsystem (photon torpedoes, engines, shields, computer, long-range scan, radio), which changes color when it is damaged and again when it is destroyed (in modern graphics it also gets a frame, then a filled box).
 
 Zylons will gradually advance toward your starbases. When they occupy the sectors to the north, east, south and west of one, the title line warns STARBASE SURROUNDED. Destroy one of the four units before they move again, or the starbase is lost.
 

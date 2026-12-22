@@ -132,7 +132,7 @@ energy and may damage a system, except in novice missions; DAMAGE CONTROL and th
 **Hyperwarp (H).** HYPERWARP ENGAGED and a target marker; star trails from velocity 128; HYPERSPACE at
 254 while the energy shown on the chart is spent; then HYPERWARP COMPLETE and a stop (asm 4736-4887). RED ALERT if
 Zylons are there. Above novice the marker drifts, and steering decides where you arrive; without the front view open you
-arrive elsewhere (asm 4779-4784). A speed key
+arrive elsewhere (asm 4779-4784). H on the chart opens the front view (the owner's choice; in the ROM the chart stays). A speed key
 aborts for 100 energy in every phase, also in hyperspace (asm 7198, 4906). Space does nothing (asm 6503).
 
 **Docking.** Centre the starbase, slightly above the middle, nearer than 512 KM, at speed 0
