@@ -5,6 +5,7 @@ import { GameState } from '../../src/core/GameState';
 import { Motion, projectSmooth } from '../../src/display/modern/Motion';
 import { initExplosion, updateExplosion } from '../../src/game/Combat';
 import { seedRandom } from '../../src/math/FixedPoint';
+import { coordFromSigned } from '../../src/math/PositionVector';
 import { projection } from '../../src/math/Projection';
 import { ShapeType, ViewMode } from '../../src/types';
 
@@ -256,5 +257,26 @@ describe('Clock', () => {
   it('does not make up for a minute in a hidden tab', () => {
     const { steps } = run([16, 33, 60_000]);
     expect(steps[2]).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('a star trail that wraps around far behind the ship (#23)', () => {
+  it('is not blended across the view', () => {
+    const state = new GameState();
+    const motion = new Motion();
+    state.reset();
+    state.maxSpaceObjIndex = 48;
+    const place = (z: number) => {
+      state.setX(20, coordFromSigned(100));
+      state.setY(20, coordFromSigned(100));
+      state.setZ(20, coordFromSigned(z));
+      state.count256 = (state.count256 + 1) & 0xFF;
+      motion.capture(state);
+    };
+    place(-64_800);
+    place(-65_300);
+    expect(motion.view(20, 0.5)!.z).toBeCloseTo(-65_050);
+    place(65_236);
+    for (const alpha of [0, 0.5, 1]) expect(motion.view(20, alpha)!.z).toBe(65_236);
   });
 });

@@ -13,6 +13,10 @@ const MAX_OWN_SPEED = 127;
 /** Rotation moves a coordinate by 1/64 of another one, and a little rounding (ROTATE, asm 9200 on) */
 const ROTATION_DIVISOR = 64;
 const ROTATION_SLACK = 8;
+/** More than a star trail or fragment moves in a step. A greater distance means that its position wrapped around */
+const MAX_FRAGMENT_STEP = 0x2000;
+/** The chart markers move by 1 a step. A greater distance is a new destination or a wrap-around */
+const MAX_MARKER_STEP = 4;
 
 export interface MovingObject {
   x: number;
@@ -26,6 +30,8 @@ export interface MovingObject {
    */
   age: number;
 }
+
+export interface ChartPlace { column: number; row: number }
 
 /** What one game step left behind */
 class Step {
@@ -41,6 +47,8 @@ class Step {
   trailIndex = 0;
   /** Lives of the torpedoes in slots 2-4 */
   torpedoLives = [0, 0, 0];
+  /** Column and row of our ship and of the warp destination on the Galactic Chart */
+  markers = [0, 0, 0, 0];
   time = 0;
 
   read(state: GameState): void {
@@ -57,6 +65,7 @@ class Step {
     this.velocity = (state.velocityHi << 8) | state.velocityLo;
     this.explLife = state.explLife;
     this.trailIndex = state.trailIndex;
+    this.markers = [state.warpDepartureColumn, state.warpDepartureRow, state.warpArrivalColumn, state.warpArrivalRow];
     this.torpedoLives = [state.zylonTorpedoLife, ...state.torpedoLife];
   }
 }
@@ -109,6 +118,8 @@ export class Motion {
 
     // Explosions count down from the step they start in
     if (current.explLife > 0 && current.explLife >= last.explLife) return false;
+    const p = i * 3;
+    if ([p, p + 1, p + 2].some(n => Math.abs(current.position[n] - last.position[n]) > MAX_FRAGMENT_STEP)) return false;
     // A new star trail takes the slots from the old index down to the new one, and wraps around
     const slots = MAX_SPACE_OBJECTS - NUMSPCOBJ_NORM;
     const below = (slot: number) => (last.trailIndex - slot + slots) % slots;
@@ -144,6 +155,17 @@ export class Motion {
       return from + (to - from) * alpha;
     };
     return { x: at(0), y: at(1), z: at(2), isNew, age: Math.max(0, this.time(alpha) - this.bornAt[i]) };
+  }
+
+  /** Our ship and the warp destination on the Galactic Chart, 0-127 in both directions */
+  chartMarkers(alpha: number): { ship: ChartPlace; target: ChartPlace } {
+    const at = (n: number): ChartPlace => {
+      const [from, to] = [this.last, this.current].map(step => step.markers.slice(n, n + 2));
+      const isJump = from.some((v, axis) => Math.abs(to[axis] - v) > MAX_MARKER_STEP);
+      const [column, row] = to.map((v, axis) => (isJump ? v : from[axis] + (v - from[axis]) * alpha));
+      return { column, row };
+    };
+    return { ship: at(0), target: at(2) };
   }
 
   /** Game steps so far, with decimals. Stands still while the game is paused */
