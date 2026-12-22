@@ -6,7 +6,7 @@ import { controlShip } from '../../src/game/Commands';
 import { toggleShields } from '../../src/game/Controls';
 import { maneuverZylons } from '../../src/game/Maneuver';
 import { InputState } from '../../src/input/InputState';
-import { seedRandom, velToSigned } from '../../src/math/FixedPoint';
+import { randomByte, seedRandom, velToSigned } from '../../src/math/FixedPoint';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { MissionLevel, ShapeType, ViewMode } from '../../src/types';
 
@@ -394,6 +394,28 @@ describe('meteors (asm lines 5609-5637)', () => {
     }
     expect(places.size).toBeGreaterThan(25);
     expect(lowBytes.size).toBeGreaterThan(25);
+  });
+
+  it('are on a collision course in 1 of 256 cases, not more', () => {
+    // Low bytes of 0 would let -256 count as a hit too, and make it 1 of 114
+    let meteors = 0;
+    let close = 0;
+    state.count256 = 1;
+    for (let seed = 1; meteors < 6000; seed++) {
+      seedRandom(seed);
+      const lows = [seed & 0xFF, seed * 7 & 0xFF]; // As the empty slot moves on
+      if (randomByte() >= 4) continue; // No meteor now, nor in the game: skip the wait
+      seedRandom(seed);
+      state.shapeType[2] = ShapeType.PhotonTorpedo;
+      removeTarget(state, 2);
+      [state.obj.xLo[2], state.obj.yLo[2]] = lows;
+      maneuverZylons(state);
+      expect(state.shapeType[2]).toBe(ShapeType.Meteor);
+      meteors++;
+      if ([state.obj.xHi[2], state.obj.yHi[2]].every(hi => hi === 0 || hi === 0xFF)) close++;
+    }
+    expect(close).toBeGreaterThan(10);
+    expect(close).toBeLessThan(38);
   });
 
   it('start as far behind us as to the side in the aft view (asm lines 9595-9625)', () => {
