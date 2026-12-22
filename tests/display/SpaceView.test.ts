@@ -99,6 +99,22 @@ describe('ships', () => {
     }
   });
 
+  it('a distant starbase is as bright as the classic one on average', () => {
+    state.isStarbaseSector = true;
+    // Its brightness runs through all 16 values in the ROM, at every distance (asm lines 3719-3722)
+    const classic = Array.from({ length: 16 }, (_, b) => atariColorToRGB(0x20 | b)[0]).reduce((a, b) => a + b) / 16;
+    for (const distance of [5888, 8191]) {
+      put(2, 0, 0, distance, ShapeType.StarbaseCenter);
+      motion.reset();
+      let red = 0;
+      for (let n = 0; n < 64; n++) {
+        step();
+        red += Number(/rgba?\((\d+)/.exec(String(drawn().find(m => m.kind === 'dot')!.style))![1]) / 64;
+      }
+      expect(red, `${distance} KM`).toBeGreaterThan(0.95 * classic);
+    }
+  });
+
   it('get their dot gradually, and none while their outline is large enough', () => {
     let last = 0;
     for (let distance = 256; distance < 8192; distance += 64) {
