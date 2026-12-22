@@ -3,6 +3,7 @@
  *
  *   npm run uat                        everything
  *   npm run uat -- --only warp,firing  some journeys
+ *   npm run uat -- --only warp-modern  one journey in modern graphics only
  *   npm run uat -- --stage 1           journeys of one project stage
  *   npm run uat -- --seed 42            other randomness: known failures may differ
  *   npm run uat -- --jobs 2            fewer pages at once (default 8)
@@ -39,10 +40,14 @@ async function loadJourneys({ only, stage }) {
   const files = (await readdir(join(ROOT, 'uat', 'journeys'))).filter(f => f.endsWith('.mjs')).sort();
   const all = await Promise.all(files.map(f => import(`./journeys/${f}`)));
   const names = all.map(j => j.name);
+  // In modern graphics too, as a journey of its own
+  const twins = all.filter(j => j.looks === 'both').map(j => ({ ...j, name: `${j.name}-modern`, base: j.name, graphics: 'modern' }));
+  all.push(...twins);
+  names.push(...twins.map(j => j.name));
   const wanted = only?.split(',');
   const unknown = [...(wanted ?? []), ...Object.keys(KNOWN_FAILURES)].filter(n => !names.includes(n));
   if (unknown.length) throw new Error(`No journey named ${unknown.join(', ')}. Journeys: ${names.join(', ')}`);
-  return all.filter(j => (!wanted || wanted.includes(j.name)) && (!stage || String(j.stage) === stage));
+  return all.filter(j => (!wanted || wanted.includes(j.name) || wanted.includes(j.base)) && (!stage || String(j.stage) === stage));
 }
 
 async function runJourney(browser, url, journey, seed) {
@@ -53,7 +58,7 @@ async function runJourney(browser, url, journey, seed) {
   page.on('pageerror', e => pageErrors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') pageErrors.push(m.text()); });
 
-  const game = new Game(page, { url, seed, name: journey.name, resultsDir: RESULTS });
+  const game = new Game(page, { url, seed, name: journey.name, graphics: journey.graphics, resultsDir: RESULTS });
   let error = null;
   try {
     await untilStuck(journey.run(game), () => `${game.frames} ${game.checks.length}`);

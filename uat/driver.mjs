@@ -75,8 +75,8 @@ export class Game {
   /** Optional function (state, frames) that sees the state after every step */
   onStep = null;
 
-  constructor(page, { url, seed, name, resultsDir }) {
-    Object.assign(this, { page, url, seed, name, resultsDir });
+  constructor(page, { url, seed, name, resultsDir, graphics = 'classic' }) {
+    Object.assign(this, { page, url, seed, name, resultsDir, graphics });
   }
 
   // --- Listening ---
@@ -106,7 +106,11 @@ export class Game {
     await this.page.waitForFunction(() => window.__uat);
     await this.page.evaluate(n => { window.__uat.freeze(true); window.__uat.seed(n); }, seed);
     if (this.isListening) await this.page.evaluate(() => window.__ear.followFrames(window.__uat));
-    return this.step(1);
+    let state = await this.step(1);
+    // The game remembers the choice when the page is loaded again
+    if (state.graphics !== this.graphics) state = await this.press('v');
+    if (state.graphics !== this.graphics) throw new Error(`V did not switch to ${this.graphics} graphics`);
+    return state;
   }
 
   /** From a fresh page to the first frames of a mission, the way a player does it */

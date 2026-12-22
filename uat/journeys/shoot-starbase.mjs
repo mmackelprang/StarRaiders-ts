@@ -2,6 +2,7 @@ import { inSights, nearestSector, warpTo } from '../lib/play.mjs';
 
 export const name = 'shoot-starbase';
 export const stage = 1;
+export const looks = 'both';
 
 const THERE = 'a starbase is waiting in its sector';
 const REST = ['a torpedo destroys the starbase', 'it disappears from the chart', 'it is not a kill, and costs 3 points', 'the game carries on'];

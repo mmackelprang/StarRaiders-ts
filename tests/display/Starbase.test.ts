@@ -5,6 +5,7 @@ import { spawnStarbase } from '../../src/game/Docking';
 import { PlayerRenderer } from '../../src/display/PlayerRenderer';
 import { coordFromSigned } from '../../src/math/PositionVector';
 import { PF_LINES, PF_WIDTH } from '../../src/constants';
+import { ShapeType, ViewMode } from '../../src/types';
 
 let state: GameState;
 
@@ -59,5 +60,56 @@ describe('starbase on screen (asm lines 3700-3720)', () => {
     const colors = new Set<number>();
     for (let f = 0; f < 16; f++) colors.add(show(0, 0, 0x400).color);
     expect(colors.size).toBeGreaterThan(4);
+  });
+});
+
+describe('classic PLAYERs', () => {
+  /** Color at the middle of the view with these PLAYERs there, at 256 KM */
+  function paint(...shapes: [slot: number, shape: ShapeType][]): string {
+    state.pixelColumn.fill(-1);
+    for (const [i, shape] of shapes) {
+      state.shapeType[i] = shape;
+      state.setZ(i, coordFromSigned(state.viewMode === ViewMode.Aft ? -256 : 256));
+      state.pixelColumn[i] = 80;
+      state.pixelRow[i] = 48;
+    }
+    const data = new Uint8ClampedArray(PF_WIDTH * PF_LINES * 4);
+    new PlayerRenderer().renderPlayers(
+      state, { data, width: PF_WIDTH, height: PF_LINES } as unknown as ImageData, 0);
+    const middle = (97 * PF_WIDTH + 80) * 4;
+    return Array.from(data.slice(middle, middle + 3)).join();
+  }
+
+  it('change hue and brightness at random if they are basestars (asm lines 3760-3762)', () => {
+    state.isStarbaseSector = false;
+    const colors = new Set<string>();
+    const sums: number[] = [];
+    for (state.count256 = 0; state.count256 < 200; state.count256++) {
+      const color = paint([0, ShapeType.ZylonBasestar]);
+      colors.add(color);
+      sums.push(color.split(',').reduce((sum, c) => sum + Number(c), 0));
+    }
+    expect(colors.size).toBeGreaterThan(60); // Of 128: 16 hues with 8 brightnesses
+    expect(Math.min(...sums)).toBeLessThan(200);
+    expect(Math.max(...sums)).toBeGreaterThan(600);
+    state.count256 = 0;
+    const fighter = paint([0, ShapeType.ZylonFighter]);
+    state.count256 = 1;
+    expect(paint([0, ShapeType.ZylonFighter])).toBe(fighter);
+  });
+
+  it('cover those with higher numbers, except the transfer vessel in front view (asm 2825-2829, 6022-6039)', () => {
+    state.isStarbaseSector = false;
+    const [fighter, torpedo] = [paint([0, ShapeType.ZylonFighter]), paint([3, ShapeType.PhotonTorpedo])];
+    expect(torpedo).not.toBe(fighter);
+    expect(paint([0, ShapeType.ZylonFighter], [3, ShapeType.PhotonTorpedo])).toBe(fighter);
+
+    state.isStarbaseSector = true;
+    for (const [view, isVesselInFront] of [[ViewMode.Front, true], [ViewMode.Aft, false]] as const) {
+      state.viewMode = view;
+      const [torpedoColor, vessel] = [paint([1, ShapeType.PhotonTorpedo]), paint([4, ShapeType.TransferVessel])];
+      expect(vessel).not.toBe(torpedoColor);
+      expect(paint([1, ShapeType.PhotonTorpedo], [4, ShapeType.TransferVessel])).toBe(isVesselInFront ? vessel : torpedoColor);
+    }
   });
 });

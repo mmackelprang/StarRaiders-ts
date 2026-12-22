@@ -3,6 +3,7 @@ import { besiege, faceAttacker, nextTurn, sectorAt, takeHits } from '../lib/play
 
 export const name = 'alerts';
 export const stage = 2;
+export const looks = 'both';
 
 /** In the order of subsystemDamage (DAMAGEPHRTAB, asm 11270) */
 const SYSTEMS = ['PHOTONS', 'ENGINES', 'SHIELDS', 'COMPUTER', 'SECTOR SCAN', 'SUB-SPACE RADIO'];
@@ -33,7 +34,7 @@ export async function run(game) {
   await faceAttacker(game);
   const hit = await game.until(s => s.exploding, 600);
   if (!hit) throw new Error('The Zylon did not hit');
-  await game.step(2);
+  await game.step(12); // Modern graphics fade to the flash, which lasts 16 frames
   const flash = await background();
   await game.screenshot('hit');
   await game.set({ subsystemDamage: Object.fromEntries(SYSTEMS.map((_, i) => [i, 0])) });

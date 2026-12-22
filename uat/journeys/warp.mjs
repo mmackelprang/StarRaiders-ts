@@ -3,6 +3,7 @@ import { isAbout, nearestSector, selectSector } from '../lib/play.mjs';
 
 export const name = 'warp';
 export const stage = 1;
+export const looks = 'both';
 
 /** One trip with the player's keys, checking each phase on the way */
 async function trip(game, where, sector) {
@@ -42,7 +43,8 @@ async function trip(game, where, sector) {
   game.expect(labels[3], isAbout(cost, inside.warpEnergy, 14) && isAbout(chosen.warpEnergy, inside.warpEnergy, 30),
     { chart: chosen.warpEnergy, onEntry: inside.warpEnergy, paid: cost });
   const announced = await game.step(1);
-  // The signal changes every 32 frames (asm 3773-3789)
+  // The signal changes every 32 frames (asm 3773-3789). Modern graphics fade to it over 10
+  await game.step(12);
   announced.backgrounds = [];
   for (let i = 0; i < 3; i++) {
     announced.backgrounds.push((await game.picture()).background(SPACE_VIEW));

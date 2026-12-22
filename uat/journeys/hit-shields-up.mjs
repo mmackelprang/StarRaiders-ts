@@ -3,6 +3,7 @@ import { faceAttacker, isAbout, takeHits } from '../lib/play.mjs';
 
 export const name = 'hit-shields-up';
 export const stage = 1;
+export const looks = 'both';
 
 const HITS = 16;
 

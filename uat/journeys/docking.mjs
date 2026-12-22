@@ -4,6 +4,7 @@ import { isAbout, nearestSector, warpTo } from '../lib/play.mjs';
 
 export const name = 'docking';
 export const stage = 1;
+export const looks = 'both';
 
 const THERE = 'a starbase is waiting in its sector';
 const REST = [

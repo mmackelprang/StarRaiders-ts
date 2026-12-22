@@ -10,7 +10,8 @@ Judge the game against the original ROM, not against the code of this port. The 
 
 ```bash
 npm run uat                          # everything, about 35 seconds
-npm run uat -- --only warp,docking   # some journeys
+npm run uat -- --only warp,docking   # some journeys, in every look they have
+npm run uat -- --only warp-modern    # one journey in modern graphics only
 npm run uat -- --stage 1             # the journeys of one project stage
 npm run uat -- --seed 42             # other randomness, 1 to 255 (default 7)
 ```
@@ -37,6 +38,8 @@ are fine. Every run first deletes the old results, so without a report nothing w
 
 Always read "This suite does not check" at the end of the report, and look at the screenshots: the
 suite knows that something was drawn, not that it looks right.
+
+Journeys whose name ends in `-modern` are the same journeys played in modern graphics.
 
 A busy computer makes a run slower, but does not fail it: a journey stops only when nothing happens for a minute.
 
@@ -80,8 +83,12 @@ during the pause does nothing later either.
 **Help (? or F1).** Lists the keys, on every screen; `src/input/KeyBindings.ts` defines them. During a mission
 it stays at the top and bottom, the game goes on behind it, and all keys work. The end of a mission closes it.
 
+**Graphics (V).** Classic or modern, on every screen, and remembered for the next visit. The front and aft view are
+smooth shapes in modern graphics; so far everything else looks the same. The rules of the game do not change.
+
 **Colours of space.** Greenish while the shields are up, flashing red during RED ALERT, and flashing after a
 hit (asm 3773-3789, 4051-4063). Unlike the original, never more than three flashes a second.
+Modern graphics fade from one colour to the next.
 
 **Sound.** The suite only sees which pitch and volume the game asks the browser for. **It cannot judge how
 anything sounds, so somebody has to listen**: engines that rise with the speed, torpedo, explosions, and beeps
@@ -178,9 +185,10 @@ offers; `uat/lib/play.mjs` has common manoeuvres.
 - Act with `press` and `hold`. Use `set` only to arrange the situation.
 - Give every check its own label that states the correct behaviour.
 - If a check cannot run, call `cannotCheck` with the reason or the label of the check that blocks it.
-- Judge the state, or whether something is drawn at a place. Do not test exact pixels or colours: later,
-  every journey also runs in modern mode, switched with V. `picture()` reduces any resolution to the
+- Judge the state, or whether something is drawn at a place. Do not test exact pixels or colours:
+  with `export const looks = 'both'` the journey also runs in modern graphics. `picture()` reduces any resolution to the
   classic 160x224 layout, and `around(object)` finds an object in it. Shields, a red alert or a hit colour the
-  whole space view: compare pictures only when these are the same, about 20 frames after a hit.
+  whole space view: compare pictures only when these are the same, about 20 frames after a hit. In modern
+  graphics wait 12 frames after any change of colour.
 - To check sound, call `listen()` before `start()`, then `sounds()`.
 - Break the game on purpose once, and see the journey fail.

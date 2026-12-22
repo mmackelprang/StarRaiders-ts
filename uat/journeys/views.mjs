@@ -2,6 +2,7 @@ import { LAYOUT, SPACE_VIEW as SPACE } from '../driver.mjs';
 
 export const name = 'views';
 export const stage = 1;
+export const looks = 'both';
 
 const VIEWS = [
   ['a', 'aft', 'AFT VIEW'],

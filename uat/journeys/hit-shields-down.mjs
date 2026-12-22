@@ -2,6 +2,7 @@ import { expectOutcomeShown, faceAttacker, isAbout } from '../lib/play.mjs';
 
 export const name = 'hit-shields-down';
 export const stage = 1;
+export const looks = 'both';
 
 export async function run(game) {
   await game.start();

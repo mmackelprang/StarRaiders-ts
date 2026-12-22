@@ -2,6 +2,7 @@ import { LAYOUT, SPACE_VIEW } from '../driver.mjs';
 
 export const name = 'help';
 export const stage = 2;
+export const looks = 'both';
 
 const BOTTOM = LAYOUT.spaceTop + LAYOUT.spaceHeight;
 const TOP_KEYS = { top: LAYOUT.spaceTop, height: 48 };

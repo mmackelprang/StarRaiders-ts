@@ -11,7 +11,7 @@ const KEYS = [
   'Enter', 'F1', 'F1', '?',
 ];
 /** Keys that must not disturb a warp. Speed keys abort it, and Escape and P end or stop it */
-const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'x', 'F1'];
+const HARMLESS = ['Space', 's', 'c', 't', 'm', 'h', 'x', 'F1', 'v'];
 const OTHER_VIEWS = ['a', 'l', 'g'];
 /** Well below what any seed reached: less means that something keeps the game from being played */
 const AT_LEAST = { warps: 4, blindWarps: 1, kills: 1, dockings: 1, missions: 2 };

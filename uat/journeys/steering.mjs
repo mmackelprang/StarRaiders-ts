@@ -1,7 +1,9 @@
+import { around } from '../driver.mjs';
 import { placeZylon } from '../lib/play.mjs';
 
 export const name = 'steering';
 export const stage = 1;
+export const looks = 'both';
 
 // Up dips the nose, as in the original: what is ahead moves up on the screen
 const TURNS = [
@@ -24,7 +26,8 @@ export async function run(game) {
   for (const [key, direction, isRight] of TURNS) {
     await placeZylon(game, { x: 0, y: 0, z: 4000 });
     const { objects: [target] } = await game.hold(key, 10);
-    game.expect(`${key} moves a target ahead ${direction}`, isRight(target), target);
+    const cells = (await game.picture()).drawnCells(around(target));
+    game.expect(`${key} moves a target ahead ${direction}`, isRight(target) && cells >= 2, { target, cells });
   }
 
   await placeZylon(game, { x: 0, y: 0, z: 4000 });

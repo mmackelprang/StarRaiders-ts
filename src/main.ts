@@ -8,6 +8,10 @@ import { GameLoop } from './core/GameLoop';
 import { Clock } from './core/Clock';
 import { ScreenGeometry } from './display/ScreenGeometry';
 import { CompositeRenderer } from './display/CompositeRenderer';
+import { GraphicsMode } from './display/GraphicsMode';
+import { ModernRenderer } from './display/modern/ModernRenderer';
+import { Motion } from './display/modern/Motion';
+import { Renderer } from './display/Renderer';
 import { DisplayOptions } from './display/DisplayOptions';
 import { renderHelp } from './display/HelpRenderer';
 import { drawRomText } from './display/RomText';
@@ -30,7 +34,12 @@ if (!canvas) throw new Error('Canvas element #screen not found');
 
 const screen = new ScreenGeometry(canvas);
 const options = new DisplayOptions();
-const renderer = new CompositeRenderer(screen, options);
+const classicRenderer = new CompositeRenderer(screen, options);
+const motion = new Motion();
+const renderers: Record<GraphicsMode, Renderer> = {
+  classic: classicRenderer,
+  modern: new ModernRenderer(screen, classicRenderer, motion),
+};
 const state = new GameState();
 const gameLoop = new GameLoop(state);
 const clock = new Clock();
@@ -43,7 +52,7 @@ const sound = new SoundEngine();
 seedRandom(Date.now() & 0xFF);
 
 // Handle window resize
-window.addEventListener('resize', () => screen.resize());
+window.addEventListener('resize', () => renderers[options.graphics].resize());
 
 // Browsers allow sound only after a key press or click, and may stop it later
 document.addEventListener('keydown', () => sound.start());
@@ -88,10 +97,13 @@ function renderTitleScreen(): void {
   drawRomText('TYPESCRIPT PORT', imageData, 60, medium);
 
   // Difficulty selection
-  drawRomText('MISSION LEVEL:', imageData, 96, dim);
+  drawRomText('MISSION LEVEL:', imageData, 88, dim);
   const blink = titleBlink < 30;
   const diffColor: [number, number, number] = blink ? bright : medium;
-  drawRomText('< ' + DIFFICULTY_NAMES[selectedDifficulty] + ' >', imageData, 112, diffColor);
+  drawRomText('< ' + DIFFICULTY_NAMES[selectedDifficulty] + ' >', imageData, 102, diffColor);
+
+  // Graphics mode
+  drawRomText('V GRAPHICS: ' + options.graphics.toUpperCase(), imageData, 126, dim);
 
   // Instructions
   drawRomText('PRESS SPACE TO START', imageData, 140, medium);
@@ -103,7 +115,7 @@ function renderTitleScreen(): void {
 
   if (options.isHelpOpen) renderHelp(imageData, 'title', options.hasGamepad);
   screen.ctx.putImageData(imageData, 0, 0);
-  screen.present();
+  screen.showBuffer();
 }
 
 /** Handle title screen input */
@@ -134,6 +146,8 @@ function startGame(): void {
   state.reset(selectedDifficulty as MissionLevel);
   state.newTitlePhrase = 0xF0; // "FRONT VIEW"
   state.oldTrig0 = 0; // The press that starts the mission does not fire
+  motion.reset();
+  motion.capture(state);
 }
 
 /** Leave the end screen */
@@ -154,11 +168,10 @@ function pollInput(): void {
   options.hasGamepad = gamepad.isConnected;
 }
 
-// --- Main frame callback ---
-function onFrame(): void {
+// --- One game step ---
+function onTick(): void {
   if (appState === 'title') {
     updateTitleScreen();
-    renderTitleScreen();
     return;
   }
 
@@ -175,15 +188,23 @@ function onFrame(): void {
 
   // Run game logic
   gameLoop.tick();
+  motion.capture(state);
 
   // Update audio
   sound.update(state);
 
-  // Render
   options.showScreen(state.isGameOver ? 'end' : 'mission');
-  renderer.render(state);
+}
+
+// --- One display refresh ---
+function onFrame(alpha: number): void {
+  screen.checkDensity();
+  if (appState === 'title') renderTitleScreen();
+  else renderers[options.graphics].render(state, alpha);
 }
 
 // Start the frame loop
-clock.start(onFrame);
-if (__UAT_HOOK__) installUatHook({ state, clock, onFrame, screen: () => appState });
+clock.start(onTick, onFrame);
+if (__UAT_HOOK__) {
+  installUatHook({ state, clock, onTick, onFrame, screen: () => appState, graphics: () => options.graphics });
+}

@@ -2,6 +2,7 @@ import { LAYOUT } from '../driver.mjs';
 
 export const name = 'pause';
 export const stage = 1;
+export const looks = 'both';
 
 /** Everything a player might press, apart from P, Escape and the help keys */
 const OTHER_KEYS = [...'0123456789falgsctmhx', 'Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];

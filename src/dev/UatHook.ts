@@ -16,10 +16,13 @@ import { ViewMode } from '../types';
 /** What main.ts hands over */
 export interface UatTarget {
   state: GameState;
-  clock: { start(onTick: () => void): void; stop(): void };
-  onFrame: () => void;
+  clock: { start(onTick: () => void, onFrame: (alpha: number) => void): void; stop(): void };
+  onTick: () => void;
+  onFrame: (alpha: number) => void;
   /** Which screen is showing, e.g. 'title' or 'playing' */
   screen: () => string;
+  /** The graphics in use: 'classic' or 'modern' */
+  graphics: () => string;
 }
 
 export interface UatHost {
@@ -69,12 +72,13 @@ function describeObject(s: GameState, i: number) {
   };
 }
 
-function takeSnapshot({ state: s, screen }: UatTarget) {
+function takeSnapshot({ state: s, screen, graphics }: UatTarget) {
   const energyDigits = hex(s.energyHi) + hex(s.energyLo);
   const chart = Array.from(s.galaxyMap);
   const missionResult = (s as { missionResult?: { reason: string } | null }).missionResult;
   return {
     screen: screen(),
+    graphics: graphics(),
     /** Changes every game step; stands still while paused */
     tick: s.count256,
     level: s.missionLevel as number,
@@ -183,12 +187,13 @@ function createApi(target: UatTarget) {
       if (on === frozen) return;
       frozen = on;
       if (on) target.clock.stop();
-      else target.clock.start(target.onFrame);
+      else target.clock.start(target.onTick, target.onFrame);
     },
-    /** Run whole frames: input, rules, sound and drawing, as the clock does */
+    /** Run whole game steps (input, rules and sound), then draw the last one */
     step(frames: number): void {
       if (!frozen) throw new Error('step: call freeze(true) first');
-      for (let f = 0; f < frames; f++) target.onFrame();
+      for (let f = 0; f < frames; f++) target.onTick();
+      target.onFrame(1);
     },
     /** Arrange a situation. Never use it for the behaviour under test */
     set: (partial: Fields) => setState(target.state, partial),

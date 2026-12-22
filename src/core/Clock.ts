@@ -1,22 +1,33 @@
 /**
- * Frame timing — 60fps RAF (requestAnimationFrame) loop.
- *
- * Each frame = 1 game loop iteration.
- * Dropped frames slow the game, matching original Atari behavior.
+ * Frame timing — 60 game steps per second, and one drawing per display refresh.
  */
 
 import { FRAME_MS } from '../constants';
+
+/** Steps to catch up after a slow refresh. Time beyond that is dropped, e.g. in a hidden tab */
+const MAX_STEPS = 4;
+/** A step may come this much early (ms), so that jitter in the time of a refresh does not delay it */
+const EARLY = 1;
+/** Refresh intervals this close to a simple ratio of a step count as exactly that ratio */
+const TOLERANCE = 0.03;
+/** Fastest display with a simple ratio: 240 Hz, 4 refreshes per step */
+const MAX_REFRESHES = 4;
 
 export class Clock {
   private lastTime = 0;
   private accumulator = 0;
   private running = false;
-  private callback: (() => void) | null = null;
+  private onTick: () => void = () => {};
+  private onFrame: (alpha: number) => void = () => {};
   private rafId = 0;
 
-  /** Start the frame loop, calling `onTick` once per 16.67ms */
-  start(onTick: () => void): void {
-    this.callback = onTick;
+  /**
+   * @param onTick One game step, once per 16.67 ms
+   * @param onFrame Draw, on every display refresh. `alpha` is the time since the last step, 0 to 1
+   */
+  start(onTick: () => void, onFrame: (alpha: number) => void): void {
+    this.onTick = onTick;
+    this.onFrame = onFrame;
     this.running = true;
     this.lastTime = performance.now();
     this.accumulator = 0;
@@ -34,21 +45,37 @@ export class Clock {
   private loop = (now: number): void => {
     if (!this.running) return;
 
-    const delta = now - this.lastTime;
+    // The first refresh can carry a time from just before start()
+    this.addTime(Math.max(0, now - this.lastTime));
     this.lastTime = now;
-    this.accumulator += delta;
 
-    // Process one tick per FRAME_MS (~16.67ms)
-    // If behind, only process one frame (dropped frames = slower game)
-    if (this.accumulator >= FRAME_MS) {
-      this.accumulator -= FRAME_MS;
-      // Cap accumulator to prevent spiral of death
-      if (this.accumulator > FRAME_MS * 3) {
-        this.accumulator = 0;
+    for (let steps = 0; this.accumulator >= FRAME_MS - EARLY && this.running; steps++) {
+      if (steps === MAX_STEPS) {
+        this.accumulator %= FRAME_MS;
+        break;
       }
-      this.callback?.();
+      this.accumulator -= FRAME_MS;
+      this.onTick();
     }
+    if (!this.running) return;
 
+    this.onFrame(Math.min(1, Math.max(0, this.accumulator / FRAME_MS)));
     this.rafId = requestAnimationFrame(this.loop);
   };
+
+  /**
+   * On a display of 30, 60, 120, 180 or 240 Hz every step should last equally many refreshes.
+   * Exact times would not do that: they jitter, and 59.94 Hz slowly drifts against 60. So
+   * there the time moves on an even grid.
+   */
+  private addTime(interval: number): void {
+    const refreshes = Math.min(MAX_REFRESHES, Math.max(1, Math.round(FRAME_MS / interval)));
+    const grid = FRAME_MS / refreshes;
+    const even = Math.max(1, Math.round(interval / grid)) * grid;
+    if (Math.abs(interval - even) <= even * TOLERANCE) {
+      this.accumulator = Math.round(this.accumulator / grid) * grid + even;
+    } else {
+      this.accumulator += interval;
+    }
+  }
 }

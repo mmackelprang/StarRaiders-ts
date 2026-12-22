@@ -5,7 +5,7 @@ import { markdown } from '../../uat/lib/report.mjs';
 /** A page whose first loads fail with the given messages */
 function gameWith(...failures) {
   const goto = vi.fn(async () => { if (failures.length) throw new Error(failures.shift()); });
-  const page = { goto, waitForFunction: async () => {}, evaluate: async () => ({}) };
+  const page = { goto, waitForFunction: async () => {}, evaluate: async () => ({ graphics: 'classic' }) };
   return { goto, game: new Game(page, { url: 'http://x/', seed: 7, name: 'test', resultsDir: '.' }) };
 }
 

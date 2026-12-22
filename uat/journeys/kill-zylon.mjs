@@ -3,6 +3,7 @@ import { inSights, placeZylon, shootDown } from '../lib/play.mjs';
 
 export const name = 'kill-zylon';
 export const stage = 1;
+export const looks = 'both';
 
 const AFTERMATH = [
   'a kill counts one kill', 'a kill scores 6', 'a kill takes one ship off the chart', 'the explosion can be seen',

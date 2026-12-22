@@ -7,11 +7,12 @@ import { ViewMode } from '../../src/types';
 function install(search: string) {
   const state = new GameState();
   state.reset();
+  const onTick = vi.fn();
   const onFrame = vi.fn();
   const clock = { start: vi.fn(), stop: vi.fn() };
   const host: UatHost = { location: { search } };
-  installUatHook({ state, clock, onFrame, screen: () => 'playing' }, host);
-  return { state, onFrame, clock, host, api: host.__uat as UatApi };
+  installUatHook({ state, clock, onTick, onFrame, screen: () => 'playing', graphics: () => 'modern' }, host);
+  return { state, onTick, onFrame, clock, host, api: host.__uat as UatApi };
 }
 
 describe('installing the UAT hook', () => {
@@ -44,18 +45,19 @@ describe('a build', () => {
 });
 
 describe('controlling time', () => {
-  it('steps whole frames, only while frozen', () => {
-    const { api, onFrame, clock } = install('?uat');
+  it('runs whole steps and draws the last one, only while frozen', () => {
+    const { api, onTick, onFrame, clock } = install('?uat');
     expect(() => api.step(1)).toThrow(/freeze/);
     expect(onFrame).not.toHaveBeenCalled();
 
     api.freeze(true);
     expect(clock.stop).toHaveBeenCalledOnce();
     api.step(3);
-    expect(onFrame).toHaveBeenCalledTimes(3);
+    expect(onTick).toHaveBeenCalledTimes(3);
+    expect(onFrame).toHaveBeenCalledExactlyOnceWith(1);
 
     api.freeze(false);
-    expect(clock.start).toHaveBeenCalledExactlyOnceWith(onFrame);
+    expect(clock.start).toHaveBeenCalledExactlyOnceWith(onTick, onFrame);
   });
 
   it('gives the same game for the same seed', () => {
@@ -81,7 +83,7 @@ describe('snapshot', () => {
 
     const s = api.snapshot();
     expect(s).toMatchObject({
-      screen: 'playing', view: 'aft', energy: 1234, message: 'SHIELDS ON',
+      screen: 'playing', graphics: 'modern', view: 'aft', energy: 1234, message: 'SHIELDS ON',
       zylonsLeft: 4, starbases: 1, over: false, result: null,
     });
     expect(s.objects[0]).toMatchObject({ kind: 'zylon fighter', x: -300, y: 20, z: 4000, active: true });
