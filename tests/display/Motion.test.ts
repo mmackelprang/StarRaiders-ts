@@ -6,11 +6,11 @@ import { Motion, projectSmooth } from '../../src/display/modern/Motion';
 import { controlShip } from '../../src/game/Commands';
 import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { InputState } from '../../src/input/InputState';
-import { initExplosion, updateExplosion } from '../../src/game/Combat';
+import { initExplosion, isEmptyTarget, removeTarget, updateExplosion } from '../../src/game/Combat';
 import { seedRandom } from '../../src/math/FixedPoint';
-import { coordFromSigned } from '../../src/math/PositionVector';
+import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { projection } from '../../src/math/Projection';
-import { ShapeType, ViewMode } from '../../src/types';
+import { MissionLevel, ShapeType, ViewMode } from '../../src/types';
 
 function place(state: GameState, i: number, x: number, y: number, z: number): void {
   const bytes = (v: number) => ({ sign: v < 0 ? 0 : 1, hi: (v >> 8) & 0xFF, lo: v & 0xFF });
@@ -341,5 +341,52 @@ describe('torpedoes that follow a target', () => {
       expect(Math.hypot(to.x - from.x, to.y - from.y), `warp step ${n}`).toBeLessThan(200);
     }
     expect(seen).toBeGreaterThan(100);
+  });
+});
+
+describe('Zylon ships that fly their patterns', () => {
+  it('glide in every step, also past z = 0, and new ships and meteors never streak across the view', () => {
+    seedRandom(3);
+    const state = new GameState();
+    state.reset(MissionLevel.Commander);
+    state.newVelocity = 0;
+    const loop = new GameLoop(state);
+    const motion = new Motion();
+    motion.capture(state);
+    const z = (i: number) => coordToSigned(state.getZ(i));
+    let [glides, crossings, arrivals, meteors] = [0, 0, 0, 0];
+
+    for (let t = 0; t < 12000; t++) {
+      state.galaxyMap.fill(0);
+      state.galaxyMap[0] = 1;
+      state.galaxyMap[state.currentSector] = 2;
+      Object.assign(state, { shieldsColor: 0xA0, drainShields: 8, energyHi: 0x99 });
+      state.subsystemDamage.fill(0);
+      if (t % 700 === 0) removeTarget(state, (t / 700) & 1);
+      controlShip(state, loop, Object.assign(new InputState(), { joystickX: (t >> 6) % 3 - 1, joystickY: (t >> 7) % 3 - 1 }));
+      const before = [0, 1, 2].map(i => ({ isThere: !isEmptyTarget(state, i), shape: state.shapeType[i], z: z(i) }));
+      loop.tick();
+      motion.capture(state);
+      for (const i of [0, 1]) {
+        if (isEmptyTarget(state, i)) continue;
+        // The ROM puts new ships at $7100 and beyond, with the velocities of the last one
+        const isArrival = !before[i].isThere;
+        expect(motion.view(i, 0.5)!.isNew, `ship ${i}, step ${t}`).toBe(isArrival);
+        if (isArrival) arrivals++;
+        else {
+          glides++;
+          if (before[i].z < 0 !== z(i) < 0) crossings++;
+        }
+      }
+      const isNewMeteor = state.shapeType[2] === ShapeType.Meteor && !isEmptyTarget(state, 2) && before[2].shape !== ShapeType.Meteor;
+      if (isNewMeteor) {
+        meteors++;
+        expect(motion.view(2, 0.5)!.isNew, `meteor, step ${t}`).toBe(true);
+      }
+    }
+    expect(glides).toBeGreaterThan(20000);
+    expect(crossings).toBeGreaterThan(10);
+    expect(arrivals).toBeGreaterThan(15);
+    expect(meteors).toBeGreaterThan(10);
   });
 });
