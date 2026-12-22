@@ -1,4 +1,4 @@
-import { expectOutcomeShown } from '../lib/play.mjs';
+import { expectOutcomeShown, keepCalm } from '../lib/play.mjs';
 
 export const name = 'energy-out';
 export const stage = 1;
@@ -7,6 +7,7 @@ export const looks = 'both';
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(40);
   await game.set({ energyHi: 0, energyLo: 0x15 });
   const before = await game.picture();

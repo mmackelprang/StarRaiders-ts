@@ -32,5 +32,5 @@ export async function run(game) {
   game.expect(REST[1], hit.chart[hit.sector] === 0 && hit.starbases === before.starbases - 1, hit.chart[hit.sector]);
   game.expect(REST[2], hit.kills === before.kills && hit.score === last.score - 3, { kills: hit.kills, score: [last.score, hit.score] });
   const after = await game.step(300);
-  game.expect(REST[3], !after.over && !after.objects.slice(0, 3).some(o => o.active), { over: after.over, objects: after.objects });
+  game.expect(REST[3], !after.over && !after.objects.slice(0, 3).some(o => o.active && o.kind.startsWith('starbase')), { over: after.over, objects: after.objects });
 }

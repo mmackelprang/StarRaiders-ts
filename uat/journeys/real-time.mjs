@@ -1,4 +1,4 @@
-import { cellsOf } from '../lib/play.mjs';
+import { cellsOf, keepCalm } from '../lib/play.mjs';
 
 export const name = 'real-time';
 export const stage = 1;
@@ -7,6 +7,7 @@ export const stage = 1;
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(40);
   const run = await game.page.evaluate(async () => {
     const uat = window.__uat;

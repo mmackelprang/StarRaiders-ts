@@ -1,4 +1,5 @@
 import { LAYOUT, SPACE_VIEW } from '../driver.mjs';
+import { keepCalm } from '../lib/play.mjs';
 
 export const name = 'help';
 export const stage = 2;
@@ -58,12 +59,14 @@ export async function run(game) {
   await game.step(100);
   for (const [key, view, helpKey] of [['f', 'front view', '?'], ['a', 'aft view', 'F1'], ['l', 'scan', '?'], ['g', 'chart', 'F1']]) {
     await game.press(key);
+    await keepCalm(game, { z: { a: -7900, l: 22_000 }[key] });
     const cells = await tryHelp(view, helpKey, PLACES[game.graphics]);
     game.expect(`${view}: the keys are at the edges, the middle stays clear`,
       cells.keys.every(n => n >= TEXT / 2) && cells.clear.every(n => n <= 4), cells);
   }
 
   await game.press('f');
+  await keepCalm(game);
   await game.press('p');
   await tryHelp('paused', '?');
   const paused = await game.state();

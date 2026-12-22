@@ -1,5 +1,5 @@
 import { LAYOUT } from '../driver.mjs';
-import { placeZylon } from '../lib/play.mjs';
+import { keepCalm, placeZylon } from '../lib/play.mjs';
 
 export const name = 'bearings';
 export const stage = 2;
@@ -17,6 +17,7 @@ export async function run(game) {
   const { THETA, PHI, RANGE, TARGET } = PLACES[game.graphics];
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(30);
   const look = async (x, y, z, slot = 0) => {
     await placeZylon(game, { x, y, z }, { slot });

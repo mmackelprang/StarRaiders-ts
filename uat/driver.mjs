@@ -148,6 +148,11 @@ export class Game {
     return state;
   }
 
+  /** Start the game's randomness again, as when the page was opened */
+  async reseed() {
+    await this.page.evaluate(n => window.__uat.seed(n), this.seed);
+  }
+
   // --- Playing. Each of these returns the state afterwards ---
 
   /** Tap a key: down for one frame, then up for one */

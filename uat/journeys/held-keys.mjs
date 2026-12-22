@@ -1,4 +1,4 @@
-import { placeZylon } from '../lib/play.mjs';
+import { keepCalm, placeZylon } from '../lib/play.mjs';
 
 export const name = 'held-keys';
 export const stage = 1;
@@ -6,6 +6,7 @@ export const stage = 1;
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
 
   // A second "down" without an "up" is what the browser sends when a held key repeats
   const seen = [];

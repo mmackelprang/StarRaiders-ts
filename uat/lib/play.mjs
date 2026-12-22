@@ -15,15 +15,34 @@ const STILL = { vx: 0, vy: 0, vz: 0 };
 /** Fields that make a Zylon ship stand still. In its next turns it slowly starts to move (asm 5767-5793) */
 export const hover = slot => ({ flightPattern: { [slot]: 0 }, velocityIndex: { [slot]: 7, [slot + 2]: 7, [slot + 4]: 7 } });
 
-/** Put one Zylon ship at a position, at rest for now. The sector then holds `count` ships */
+/**
+ * Something in the corner of the eye that takes up the only slot for meteors and Zylon torpedoes, for
+ * as long as it can be seen. A meteor could enter a picture or destroy a ship that waits without
+ * shields. With `kind: 'torpedo'` Zylon ships hold their fire too, and it stays ahead of a moving ship.
+ * In the Long-Range Scan a greater distance keeps its flicker out of the middle.
+ */
+const decoy = ({ kind = 'meteor', z = 7900 } = {}) => ({
+  zylonTorpedoLife: 100_000,
+  objects: { 2: { kind, x: -15_000, y: 0, z, ...STILL } },
+});
+export const keepCalm = (game, options) => game.set(decoy(options));
+
+/** Take the Zylon ships and their torpedo out of this sector, so that a journey can go on in peace */
+export async function endFight(game) {
+  const { sector } = await game.state();
+  await game.set({ galaxyMap: { [sector]: 0 }, objects: { 0: { z: 0 }, 1: { z: 0 }, 2: { z: 0 } } });
+}
+
+/** Put one Zylon ship at a position, at rest for now and without a shot. The sector then holds `count` ships */
 export async function placeZylon(game, position, { count = 1, slot = 0, kind = 'zylon fighter' } = {}) {
   const { sector } = await game.state();
   await game.set({
     ...AT_REST,
     ...hover(slot),
+    ...decoy({ kind: 'torpedo' }),
     controlledZylon: slot,
     galaxyMap: { [sector]: count },
-    objects: { [slot]: { kind, ...position, ...STILL } },
+    objects: { ...decoy({ kind: 'torpedo' }).objects, [slot]: { kind, ...position, ...STILL } },
   });
 }
 
@@ -43,7 +62,7 @@ export async function cellsOf(game, index, size) {
 /** Arrange a Zylon whose torpedo hits our ship within a second or two */
 export async function faceAttacker(game) {
   await placeZylon(game, { x: 0, y: 0, z: 3000 }); // Fires in its first turn
-  await game.set({ torpedoDelay: 0 });
+  await game.set({ torpedoDelay: 0, zylonTorpedoLife: 0, objects: { 2: { z: 0 } } });
 }
 
 /** Be hit several times. Stops early once `isEnough(state)` holds. Returns the hits taken and the state */
@@ -55,6 +74,7 @@ export async function takeHits(game, count, isEnough = () => false) {
     await faceAttacker(game);
     if (!await game.until(s => s.exploding, 600, 4)) break;
     hits++;
+    await endFight(game); // The next shot would come soon
     state = await game.state();
   }
   return { hits, state };

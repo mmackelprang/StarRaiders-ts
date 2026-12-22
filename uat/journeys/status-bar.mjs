@@ -1,4 +1,5 @@
 import { LAYOUT } from '../driver.mjs';
+import { keepCalm } from '../lib/play.mjs';
 
 export const name = 'status-bar';
 export const stage = 1;
@@ -15,6 +16,7 @@ const VALUES = [
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await keepCalm(game);
   await game.step(100);
   const look = async values => {
     // No energy use falls into this frame, unless it is set

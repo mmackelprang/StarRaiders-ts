@@ -1,4 +1,4 @@
-import { placeZylon } from '../lib/play.mjs';
+import { endFight, placeZylon } from '../lib/play.mjs';
 
 export const name = 'gamepad';
 export const stage = 1;
@@ -31,6 +31,7 @@ export async function run(game) {
   const { energy: after } = await push({ buttons: [0] }, 3);
   game.expect('the main button fires', before - after >= 10, before - after);
 
+  await endFight(game);
   await game.press('g');
   // Browsers report a stick pushed up as -1
   for (const [what, pad] of [['stick', { axes: [0, -1] }], ['d-pad', { buttons: [DPAD.up] }]]) {

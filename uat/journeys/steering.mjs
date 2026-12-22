@@ -1,4 +1,4 @@
-import { cellsOf, placeZylon } from '../lib/play.mjs';
+import { cellsOf, endFight, placeZylon } from '../lib/play.mjs';
 
 export const name = 'steering';
 export const stage = 1;
@@ -36,6 +36,7 @@ export async function run(game) {
   game.expect('the ship stops turning when the key is released',
     Math.abs(later.objects[0].x - turned.objects[0].x) < 20, [turned.objects[0].x, later.objects[0].x]);
 
+  await endFight(game);
   await game.press('g');
   for (const [key, direction, isRight] of MARKER) {
     const { warpMarker: before } = await game.state();

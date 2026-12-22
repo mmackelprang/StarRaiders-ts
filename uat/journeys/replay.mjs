@@ -7,13 +7,10 @@ const BACK = 'Space after the end returns to the title screen';
 const REST = ['holding that Space does not start a mission', 'a fresh Space starts a new mission',
   'the new mission starts like the first', 'its first torpedo is like the first', 'its first seconds are like the first'];
 
-/** Everything but the chart, which is different every time */
-const comparable = ({ chart, starbases, ...rest }) => rest;
-
-/** A mission's first moments: the same three looks whenever it begins like a fresh one */
+/** A mission's first moments. With the same randomness they are the same whenever it begins like a fresh one */
 async function beginning(game, first) {
   const looks = [first, await game.press('Space'), await game.step(300)];
-  return looks.map(comparable);
+  return looks;
 }
 
 const differences = (a, b) => Object.fromEntries(Object.keys(a)
@@ -49,7 +46,9 @@ async function makeAMess(game) {
 }
 
 export async function run(game) {
-  const first = await beginning(game, await game.start());
+  await game.open();
+  await game.reseed();
+  const first = await beginning(game, await game.press('Space'));
   await makeAMess(game);
   const end = await game.press('Escape');
   if (!end.over) throw new Error('The mission did not end');
@@ -69,6 +68,7 @@ export async function run(game) {
   game.expect(REST[0], held.screen === 'title', held.screen);
   await game.step(5);
 
+  await game.reseed();
   const again = await game.press('Space');
   if (!game.expect(REST[1], again.screen === 'playing' && !again.over, { screen: again.screen, over: again.over })) {
     game.cannotCheck(REST.slice(2), REST[1]);
