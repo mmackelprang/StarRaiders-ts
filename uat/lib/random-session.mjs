@@ -1,5 +1,5 @@
 import { dock, fight, warp } from './pilot.mjs';
-import { nearestSector } from './play.mjs';
+import { endFight, nearestSector } from './play.mjs';
 import { createLogbook, LONGEST_WARP, randomSource } from './random-play.mjs';
 
 const FOUR_MINUTES = 4 * 60 * 60;
@@ -112,6 +112,7 @@ export async function playAtRandom(game, seed) {
     hasPlayedEnough() && Object.keys(played.views).length === 4 && played.paused < played.frames / 5, played);
 
   await beReady();
+  await endFight(game); // A Zylon could end the mission between two keys
   const { tick, trackingOn } = await game.state();
   if (trackingOn) await game.press('t'); // It would choose between F and A for us
   const views = [];
