@@ -344,6 +344,11 @@ describe('Long-Range Scan', () => {
       step();
       return blips().filter(b => b.width > 3 && b.y < 96).reduce((sum, b) => sum + b.opacity, 0);
     });
+    // Never sure for long: both places are shown within a second
+    for (let n = 0; n + 60 <= 400; n++) {
+      const second = ahead.slice(n, n + 60);
+      expect([Math.min(...second), Math.max(...second)], `from step ${n}`).toEqual([0, 1]);
+    }
     expect(ahead.filter(o => o === 0).length).toBeGreaterThan(80);
     expect(ahead.filter(o => o === 1).length).toBeGreaterThan(80);
     for (let n = 1; n < 400; n++) expect(Math.abs(ahead[n] - ahead[n - 1])).toBeLessThan(0.35);

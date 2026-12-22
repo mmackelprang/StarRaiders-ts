@@ -27,7 +27,8 @@ const FADE_IN_STEPS = 10;
 /** How much of an object a damaged scan shows at the false place: all or nothing, with a short fade between them */
 function echoShare(time: number, i: number): number {
   const n = Math.floor(time / ECHO_STEPS);
-  const isFalse = (k: number) => (shimmer(k * 256 + i + 100) < 0.5 ? 1 : 0);
+  // Of every two decisions one is false, so the scan never seems sure for long
+  const isFalse = (k: number) => ((shimmer(Math.floor(k / 2) * 256 + i + 100) < 0.5) === (k % 2 === 0) ? 1 : 0);
   const part = clamp((time - n * ECHO_STEPS) / ECHO_FADE_STEPS, 0, 1);
   return isFalse(n - 1) + (isFalse(n) - isFalse(n - 1)) * part;
 }
