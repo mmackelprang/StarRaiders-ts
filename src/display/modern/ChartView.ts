@@ -20,11 +20,14 @@ const CELL_WIDTH = CELL_COLUMNS * PIXEL_ASPECT;
 const WIDTH = GC_COLUMNS * CELL_WIDTH;
 const HEIGHT = GC_ROWS * CELL_LINES;
 
-/** Places of the ships of a group in a sector, from its middle, and their size */
+/**
+ * Places of the ships of a group in a sector, from its middle, and their size. They stand closer
+ * together than to the ships of the next sector, so that two groups do not look like one
+ */
 const GROUPS: Record<number, { size: number; places: [x: number, y: number][] }> = {
-  2: { size: 0.37, places: [[-3.1, 0], [3.1, 0]] },
-  3: { size: 0.37, places: [[0, -3.4], [-3.2, 3.4], [3.2, 3.4]] },
-  4: { size: 0.37, places: [[-3.2, -3.4], [3.2, -3.4], [-3.2, 3.4], [3.2, 3.4]] },
+  2: { size: 0.35, places: [[-2.85, 0], [2.85, 0]] },
+  3: { size: 0.35, places: [[0, -3], [-2.85, 3], [2.85, 3]] },
+  4: { size: 0.35, places: [[-2.85, -3], [2.85, -3], [-2.85, 3], [2.85, 3]] },
 };
 /** Middle of the three rows of values */
 const VALUE_ROWS = [172, 184, 196].map(line => line + 2);

@@ -273,6 +273,15 @@ describe('Galactic Chart', () => {
     expect(sizes[0]).not.toBe(sizes[1]);
   });
 
+  it('keeps the ships of a group closer together than two groups', () => {
+    [state.chartMap[20], state.chartMap[21]] = [4, 4];
+    const edges = icons().filter(m => m.y < Math.min(...icons().map(i => i.y)) + 1)
+      .sort((p, q) => p.x - q.x).map(m => [m.x - m.width / 2, m.x + m.width / 2]);
+    const [inside, between] = [edges[1][0] - edges[0][1], edges[2][0] - edges[1][1]];
+    expect(inside).toBeGreaterThan(0);
+    expect(between).toBeGreaterThan(2 * inside);
+  });
+
   it('shows the old contents while the radio is out, as the chart map does', () => {
     state.galaxyMap[3] = 4;
     expect(icons()).toEqual([]);
