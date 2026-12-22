@@ -6,7 +6,11 @@ export const looks = 'both';
 
 /** Everything a player might press, apart from P, Escape and the help keys */
 const OTHER_KEYS = [...'0123456789falgsctmhx', 'Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-const TITLE_BAR = { top: 0, height: LAYOUT.spaceTop };
+/** Where each look says PAUSED */
+const WORD = {
+  classic: { top: 0, height: LAYOUT.spaceTop },
+  modern: { left: 50, width: 60, top: LAYOUT.height / 2 - 8, height: 16 },
+};
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export async function run(game) {
@@ -17,7 +21,7 @@ export async function run(game) {
 
   const paused = await game.press('p');
   game.expect('P pauses', paused.paused, paused.paused);
-  const cells = (await game.picture()).changedCells(bare, TITLE_BAR);
+  const cells = (await game.picture()).changedCells(bare, WORD[game.graphics]);
   game.expect('PAUSED is shown', paused.message === 'PAUSED' && cells > 50, { message: paused.message, cells });
   await game.screenshot('paused');
   const waited = await game.step(200);

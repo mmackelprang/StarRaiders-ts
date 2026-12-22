@@ -5,10 +5,22 @@ export const stage = 2;
 export const looks = 'both';
 
 const BOTTOM = LAYOUT.spaceTop + LAYOUT.spaceHeight;
-const TOP_KEYS = { top: LAYOUT.spaceTop, height: 48 };
-const BOTTOM_KEYS = { top: BOTTOM - 40, height: 40 };
-/** Where the player aims */
-const MIDDLE = { top: LAYOUT.spaceTop + 64, height: 64 };
+/** Where each look lists the keys during a mission, and what it leaves clear */
+const PLACES = {
+  classic: {
+    keys: [{ top: LAYOUT.spaceTop, height: 48 }, { top: BOTTOM - 40, height: 40 }],
+    clear: [{ top: LAYOUT.spaceTop + 64, height: 64 }], // Where the player aims
+  },
+  modern: {
+    keys: [{ left: 0, width: 36, top: LAYOUT.spaceTop, height: 140 }, { left: 109, width: 51, top: LAYOUT.spaceTop, height: 140 }],
+    clear: [
+      { left: 37, width: 71, top: LAYOUT.spaceTop, height: 174 },
+      { left: 88, width: 72, top: 190, height: 18 },
+      { top: 156, height: 34 }, // The attack computer, and the warp energy, targets and systems of the chart
+      { left: 0, width: 60, top: 190, height: 18 }, // Left out between these two: the chart's star date runs
+    ],
+  },
+};
 /** Text covers far more cells than anything that moves on a screen at rest */
 const TEXT = 300;
 /** Our sector on the chart flashes, and so does the level on the title screen */
@@ -21,18 +33,18 @@ export async function run(game) {
     await game.step(CYCLE - 2);
     return game.picture();
   };
-  /** Open and close the help on a screen that is at rest. Returns the open picture's difference per region */
-  const tryHelp = async (where, key) => {
+  /** Open and close the help on a screen that is at rest. Returns the open picture's difference in `places` */
+  const tryHelp = async (where, key, places = {}) => {
     await game.step(CYCLE);
     const before = await game.picture();
     const open = await lookAfter(key);
     await game.screenshot(where);
     const closed = await lookAfter(key);
-    const cells = Object.fromEntries(Object.entries({ all: SPACE_VIEW, top: TOP_KEYS, middle: MIDDLE, bottom: BOTTOM_KEYS })
-      .map(([part, region]) => [part, open.changedCells(before, region)]));
+    const cells = Object.fromEntries(Object.entries({ all: [SPACE_VIEW], ...places })
+      .map(([part, regions]) => [part, regions.map(region => open.changedCells(before, region))]));
     const left = closed.changedCells(before, SPACE_VIEW);
     const name = key === '?' ? '?' : 'F1';
-    game.expect(`${where}: ${name} shows the help`, cells.all >= TEXT, cells);
+    game.expect(`${where}: ${name} shows the help`, cells.all[0] >= TEXT, cells);
     game.expect(`${where}: ${name} hides it again`, left <= 20, `${left} cells`);
     return cells;
   };
@@ -46,9 +58,9 @@ export async function run(game) {
   await game.step(100);
   for (const [key, view, helpKey] of [['f', 'front view', '?'], ['a', 'aft view', 'F1'], ['l', 'scan', '?'], ['g', 'chart', 'F1']]) {
     await game.press(key);
-    const cells = await tryHelp(view, helpKey);
-    game.expect(`${view}: the keys are at the top and bottom, the middle stays clear`,
-      cells.top >= TEXT / 2 && cells.bottom >= TEXT / 2 && cells.middle <= 4, cells);
+    const cells = await tryHelp(view, helpKey, PLACES[game.graphics]);
+    game.expect(`${view}: the keys are at the edges, the middle stays clear`,
+      cells.keys.every(n => n >= TEXT / 2) && cells.clear.every(n => n <= 4), cells);
   }
 
   await game.press('f');

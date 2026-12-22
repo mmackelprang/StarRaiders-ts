@@ -2,6 +2,7 @@ import { expectOutcomeShown, inSights, nearestSector, placeZylon, shootDown } fr
 
 export const name = 'winning';
 export const stage = 1;
+export const looks = 'both';
 
 export async function run(game) {
   const start = await game.start();

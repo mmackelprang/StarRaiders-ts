@@ -2,6 +2,7 @@ import { isAbout } from '../lib/play.mjs';
 
 export const name = 'systems';
 export const stage = 1;
+export const looks = 'both';
 
 const SYSTEMS = [
   // Energy use per frame in 1/256 units: asm 7236-7243 and MSGBITTAB

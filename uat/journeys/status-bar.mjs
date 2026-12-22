@@ -2,6 +2,7 @@ import { LAYOUT } from '../driver.mjs';
 
 export const name = 'status-bar';
 export const stage = 1;
+export const looks = 'both';
 
 const STATUS_BAR = { top: LAYOUT.spaceTop + LAYOUT.spaceHeight };
 /** One value at a time, so that whatever changes in the status bar shows that value */

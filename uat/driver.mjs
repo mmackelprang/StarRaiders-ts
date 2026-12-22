@@ -106,6 +106,7 @@ export class Game {
     const loaded = async () => {
       await this.page.goto(`${this.url}?uat`);
       await this.page.waitForFunction(() => window.__uat);
+      await this.page.evaluate(() => document.fonts.ready.then(() => {})); // Or text would change between two pictures
     };
     try {
       await Promise.race([loaded(), failure]);

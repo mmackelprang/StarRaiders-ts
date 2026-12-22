@@ -2,6 +2,7 @@ import { expectOutcomeShown } from '../lib/play.mjs';
 
 export const name = 'energy-out';
 export const stage = 1;
+export const looks = 'both';
 
 export async function run(game) {
   await game.start();

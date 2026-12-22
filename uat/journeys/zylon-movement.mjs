@@ -1,8 +1,8 @@
-import { SPACE_VIEW } from '../driver.mjs';
-import { sectorAt } from '../lib/play.mjs';
+import { cellOf, sectorAt } from '../lib/play.mjs';
 
 export const name = 'zylon-movement';
 export const stage = 1;
+export const looks = 'both';
 
 const STARBASE = sectorAt(12, 7);
 /** Pairs of ships, far from the starbase and from each other. Pairs nearly always move (asm 11485) */
@@ -50,9 +50,11 @@ export async function run(game) {
   game.expect(rest[1], now.every(g => old.some(o => steps(o.sector, g.sector) <= 1)), { old, now });
   game.expect(rest[2], now.length === old.length && now.every(g => g.ships === 2), { old, now });
 
-  // Our own sector flashes with the frame counter
-  await game.step((arranged.tick - moved.tick + 256) % 8);
-  const changed = (await game.picture()).changedCells(before, SPACE_VIEW);
+  // Not in our own sector: it flashes
+  const isNews = sector => sector !== start.sector && arranged.chart[sector] !== moved.chart[sector];
+  const picture = await game.picture();
+  const changed = moved.chart.flatMap((_, sector) => (isNews(sector) ? [picture.changedCells(before, cellOf(sector))] : []))
+    .reduce((sum, n) => sum + n, 0);
   await game.screenshot('after');
   game.expect(rest[3], changed >= 6, `${changed} cells`);
 }

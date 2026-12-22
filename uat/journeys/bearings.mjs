@@ -3,14 +3,18 @@ import { placeZylon } from '../lib/play.mjs';
 
 export const name = 'bearings';
 export const stage = 2;
+export const looks = 'both';
 
 const BAR = LAYOUT.spaceTop + LAYOUT.spaceHeight;
-const THETA = { left: 24, top: BAR + 8, width: 24, height: 8 };
-const PHI = { left: 72, top: BAR + 8, width: 24, height: 8 };
-const RANGE = { left: 120, top: BAR + 8, width: 32, height: 8 };
-const TARGET = { left: 152, top: BAR, width: 8, height: 8 };
+const value = (row, left, width) => ({ left, top: BAR + row * 8, width, height: 8 });
+/** Where each look shows the values */
+const PLACES = {
+  classic: { THETA: value(1, 24, 24), PHI: value(1, 72, 24), RANGE: value(1, 120, 32), TARGET: value(0, 152, 8) },
+  modern: { THETA: value(1, 16, 14), PHI: value(1, 56, 14), RANGE: value(1, 100, 16), TARGET: value(0, 144, 8) },
+};
 
 export async function run(game) {
+  const { THETA, PHI, RANGE, TARGET } = PLACES[game.graphics];
   await game.start();
   await game.press('0');
   await game.step(30);

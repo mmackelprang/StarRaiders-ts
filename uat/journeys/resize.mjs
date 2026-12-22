@@ -1,5 +1,6 @@
 export const name = 'resize';
 export const stage = 1;
+export const looks = 'both';
 
 export async function run(game) {
   await game.start();

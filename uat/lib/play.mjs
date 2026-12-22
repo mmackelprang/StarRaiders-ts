@@ -62,6 +62,8 @@ export async function shootDown(game) {
 }
 
 export const sectorAt = (column, row) => row * 16 + column;
+/** The region of the picture with a sector of the Galactic Chart */
+export const cellOf = sector => ({ left: 16 + (sector & 15) * 8, top: 32 + (sector >> 4) * 16, width: 8, height: 16 });
 
 /** The nearest sector, other than ours, whose contents satisfy the condition */
 export function nearestSector(state, condition) {
