@@ -15,6 +15,12 @@ export async function run(game) {
 
   await game.start(); // Classic again, by pressing V
   await game.press('0');
+  await game.step(20);
+  const empty = {};
+  for (const look of ['modern', 'classic']) {
+    await game.press('v');
+    empty[look] = await game.picture();
+  }
   await game.set({ objects: { 0: { kind: 'zylon fighter', x: 0, y: 40, z: 400, vx: 0, vy: 0, vz: 0 } } });
   await game.step(2);
   const before = await game.press('p');
@@ -24,7 +30,7 @@ export async function run(game) {
   await game.press('v');
   const modern = await game.picture();
   await game.screenshot('modern');
-  const drawn = { classic: classic.drawnCells(ship), modern: modern.drawnCells(ship), changed: modern.changedCells(classic, ship) };
+  const drawn = { classic: classic.changedCells(empty.classic, ship), modern: modern.changedCells(empty.modern, ship), changed: modern.changedCells(classic, ship) };
   game.expect('both graphics draw the ship at the same place', drawn.classic > 10 && drawn.modern > 10, drawn);
   game.expect('V changes the picture, also while paused', drawn.changed > 3, drawn);
 

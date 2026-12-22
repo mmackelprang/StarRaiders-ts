@@ -1,6 +1,6 @@
 /** Situations and manoeuvres that several journeys need */
 
-import { SPACE_VIEW } from '../driver.mjs';
+import { around, SPACE_VIEW } from '../driver.mjs';
 
 /** At rest in a sector, with the frame counter away from the moments when Zylons act */
 const AT_REST = { newVelocity: 0, velocityLo: 0, velocityHi: 0, count256: 1 };
@@ -20,6 +20,19 @@ export async function placeZylon(game, position, { count = 1, slot = 0, kind = '
     galaxyMap: { [sector]: count },
     objects: { [slot]: { kind, ...position, ...STILL } },
   });
+}
+
+/**
+ * How many cells of the picture an object covers: compared with the same view after taking it away, since
+ * stars nearby could pass for it. The ship must not move or turn. This uses up the object and one frame
+ */
+export async function cellsOf(game, index, size) {
+  const object = (await game.state()).objects[index];
+  if (object.column < 0) return 0;
+  const seen = await game.picture();
+  await game.set({ objects: { [index]: { z: 0 } } });
+  await game.step(1);
+  return (await game.picture()).changedCells(seen, around(object, size));
 }
 
 /** Arrange a Zylon whose torpedo hits our ship within a second or two */

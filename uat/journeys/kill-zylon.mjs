@@ -12,11 +12,14 @@ const AFTERMATH = [
 export async function run(game) {
   await game.start();
   await game.press('0');
+  await game.step(1);
+  const empty = await game.picture(); // Nothing moves while the ship is at rest
   await placeZylon(game, inSights(await game.state()));
   const before = await game.step(1);
   const intact = await game.picture();
   await game.screenshot('target');
-  game.expect('the Zylon can be seen', intact.drawnCells(around(before.objects[0])) >= 6, before.objects[0]);
+  const ship = intact.changedCells(empty, around(before.objects[0]));
+  game.expect('the Zylon can be seen', ship >= 6, { cells: ship, zylon: before.objects[0] });
 
   const hit = await shootDown(game);
   if (game.expect('a torpedo in line with a Zylon destroys it', hit !== null)) {
@@ -25,7 +28,7 @@ export async function run(game) {
     game.expect(AFTERMATH[2], hit.chart[hit.sector] === 0 && hit.zylonsLeft === before.zylonsLeft - 1,
       { sector: hit.chart[hit.sector], left: [before.zylonsLeft, hit.zylonsLeft] });
     await game.step(12);
-    const cells = (await game.picture()).drawnCells(around(before.objects[0], 40));
+    const cells = (await game.picture()).changedCells(empty, around(before.objects[0], 40));
     await game.screenshot('explosion');
     game.expect(AFTERMATH[3], cells >= 8, cells);
     game.expect('the Zylon is gone', !(await game.step(150)).objects[0].active);

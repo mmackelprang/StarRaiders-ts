@@ -11,12 +11,13 @@ async function trip(game, where, sector) {
   await game.screenshot(`chart-${where}`);
   game.expect(`${where}: a warp costs energy`, chosen.warpEnergy >= 100, chosen.warpEnergy);
   await game.press('f');
+  const before = await game.picture();
 
   const engaged = await game.press('h');
   game.expect(`${where}: H engages the warp`, engaged.warp === 'engaged' && engaged.message === 'HYPERWARP ENGAGED',
     [engaged.warp, engaged.message]);
   const marker = engaged.objects[3];
-  const cells = marker.column < 0 ? 0 : (await game.picture()).drawnCells(around(marker));
+  const cells = marker.column < 0 ? 0 : (await game.picture()).changedCells(before, around(marker));
   game.expect(`${where}: the target marker can be seen`, marker.kind === 'warp marker' && cells >= 4, { marker, cells });
 
   await game.until(s => s.speed >= 200, 300);

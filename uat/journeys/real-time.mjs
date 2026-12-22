@@ -1,4 +1,4 @@
-import { around } from '../driver.mjs';
+import { cellsOf } from '../lib/play.mjs';
 
 export const name = 'real-time';
 export const stage = 1;
@@ -42,6 +42,6 @@ export async function run(game) {
   const torpedo = after.objects.slice(3).find(t => t.active);
   game.expect('a normal tap on Space fires', torpedo && before.energy - after.energy >= 10, after.objects.slice(3));
   await game.screenshot('torpedo');
-  const cells = torpedo?.column >= 0 ? (await game.picture()).drawnCells(around(torpedo)) : 0;
+  const cells = torpedo ? await cellsOf(game, after.objects.indexOf(torpedo)) : 0;
   game.expect('its torpedo can be seen', cells >= 4, cells);
 }

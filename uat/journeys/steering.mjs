@@ -1,5 +1,4 @@
-import { around } from '../driver.mjs';
-import { placeZylon } from '../lib/play.mjs';
+import { cellsOf, placeZylon } from '../lib/play.mjs';
 
 export const name = 'steering';
 export const stage = 1;
@@ -24,10 +23,10 @@ export async function run(game) {
   await game.press('0');
 
   for (const [key, direction, isRight] of TURNS) {
-    await placeZylon(game, { x: 0, y: 0, z: 4000 });
+    await placeZylon(game, { x: 0, y: 0, z: 2500 });
     const { objects: [target] } = await game.hold(key, 10);
-    const cells = (await game.picture()).drawnCells(around(target));
-    game.expect(`${key} moves a target ahead ${direction}`, isRight(target) && cells >= 2, { target, cells });
+    const cells = await cellsOf(game, 0);
+    game.expect(`${key} moves a target ahead ${direction}`, isRight(target) && cells >= 4, { target, cells });
   }
 
   await placeZylon(game, { x: 0, y: 0, z: 4000 });
