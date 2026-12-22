@@ -47,8 +47,11 @@ function topLine(shapeType: ShapeType, cell: number, row: number): number {
 
 /** The shape of a PLAYER as drawn now, or null if it is not in view */
 export function drawnShape(state: GameState, i: number): DrawnShape | null {
-  const column = state.pixelColumn[i];
-  const row = state.pixelRow[i];
+  return shapeAt(state, i, state.pixelColumn[i], state.pixelRow[i]);
+}
+
+/** The shape of a PLAYER if it were at a pixel */
+export function shapeAt(state: GameState, i: number, column: number, row: number): DrawnShape | null {
   if (state.viewMode === ViewMode.GalacticChart || column < 0 || row < 0) return null;
 
   const cell = shapeCell(state, i);

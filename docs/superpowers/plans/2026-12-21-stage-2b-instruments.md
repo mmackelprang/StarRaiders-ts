@@ -63,7 +63,7 @@
 
 **Files:** Modify `src/display/LongRangeScanRenderer.ts`. Test: `tests/display/Scan.test.ts`
 
-- [ ] Ships, starbase and torpedoes appear. Space ahead is the upper half (asm 9500-9510). A damaged scan shows false mirror images, a destroyed one shows nothing.
+- [x] Ships, starbase and torpedoes appear. Space ahead is the upper half (asm 9500-9510). A damaged scan shows false mirror images, a destroyed one shows nothing.
 
 ### Task 6: Galactic Chart
 

@@ -103,6 +103,12 @@ export function isEmptyTarget(state: GameState, i: number): boolean {
   return i < 3 && state.obj.zHi[i] === 0 && state.obj.zLo[i] === 0;
 }
 
+/** True if a PLAYER is there to be seen: spent torpedoes stay hidden until their slot is reused */
+export function isPlayerPresent(state: GameState, i: number): boolean {
+  if (i < 3) return !isEmptyTarget(state, i);
+  return state.shapeType[i] !== ShapeType.PhotonTorpedo || isTorpedoInFlight(state, i - 3);
+}
+
 /** Distance along the line of sight, high byte: ABS(z) in the current view (asm line 6981) */
 export function viewRangeHi(state: GameState, i: number): number {
   return state.viewMode === ViewMode.Aft ? state.obj.zHi[i] ^ 0xFF : state.obj.zHi[i];

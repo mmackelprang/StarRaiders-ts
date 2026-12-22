@@ -1,107 +1,66 @@
 /**
- * Long Range Scan (LRS) renderer — z-x plane map of nearby space.
+ * Long-Range Scan: a map of nearby space from above, with space ahead in the upper half.
  *
- * Asm reference: Lines 3562-3590 (main loop), DRAWLINES at lines 4172-4218.
+ * Asm reference: lines 3562-3590 and 3681-3694, our ship in DRAWLINESTAB at lines 10630-10644.
  *
- * The LRS shows a top-down view of the z-x plane:
- * - Positive z → below center, negative z → above center
- * - Positive x → right of center, negative x → left of center
- * - Each object is plotted as a single pixel, two scan lines tall, at its mapped position
- * - Our starship is drawn as a small shape at the center
- *
- * Coordinates are mapped through the MAPTO80 table (0..255 → 0..80 pixels).
+ * Stars and explosions are single pixels of the PLAYFIELD. Ships, the starbase and torpedoes
+ * are dots that change colour at random, so that they stand out.
  */
 
 import { GameState } from '../core/GameState';
-import { MAPTO80 } from '../data/MapTo80';
-import {
-  PF_WIDTH, PF_HEIGHT, PF_CENTER_X, PF_CENTER_Y, LINES_PER_ROW,
-  NUM_PLAYER_OBJECTS, POS_SIGN_POS,
-} from '../constants';
-import { ViewMode } from '../types';
+import { PFCOLORTAB } from '../data/ColorTables';
+import { DrawLine, SHIP_LINES } from '../data/DrawLines';
+import { LINES_PER_ROW, NUM_PLAYER_OBJECTS, PF_CENTER_Y } from '../constants';
+import { isPlayerPresent } from '../game/Combat';
+import { shapeAt } from '../game/DrawnShapes';
+import { scanPosition } from '../game/Scan';
+import { SubSystem, ViewMode } from '../types';
+import { drawLines } from './AttackComputerRenderer';
+import { playersBackToFront, renderShape } from './PlayerRenderer';
+import { shimmer } from './Shimmer';
+
+/** The ROM's middle row, which DRAWLINESTAB refers to */
+const ROM_CENTER_Y = 50;
 
 export class LongRangeScanRenderer {
   /**
-   * Render the LRS view into the playfield pixel buffer.
-   * Called instead of normal star rendering when in LRS mode.
-   *
    * @param state Game state
    * @param imageData Target image buffer
    * @param pfYOffset Y offset of playfield area in the image
-   * @param fgColor Foreground color [R, G, B] for blips
-   * @param brightColor Bright color [R, G, B] for the starship
    */
-  render(
-    state: GameState,
-    imageData: ImageData,
-    pfYOffset: number,
-    fgColor: [number, number, number],
-    brightColor: [number, number, number],
-  ): void {
+  render(state: GameState, imageData: ImageData, pfYOffset: number): void {
     if (state.viewMode !== ViewMode.LongRangeScan) return;
 
-    const data = imageData.data;
-    const imgWidth = imageData.width;
-    const drawPixel = (col: number, row: number, color: [number, number, number]) => {
-      if (col < 0 || col >= PF_WIDTH || row < 0 || row >= PF_HEIGHT) return;
-      for (let line = row * LINES_PER_ROW; line < (row + 1) * LINES_PER_ROW; line++) {
-        const idx = ((line + pfYOffset) * imgWidth + col) * 4;
-        data[idx] = color[0];
-        data[idx + 1] = color[1];
-        data[idx + 2] = color[2];
-        data[idx + 3] = 255;
-      }
-    };
-
-    // Draw the starship shape at center (5 vertical lines)
-    // Based on DRAWLINESTAB offset $31: lines at columns 78-82, rows ~50-55
-    const shipLines: [number, number, number][] = [
-      // [column, startRow, height]
-      [PF_CENTER_X - 2, PF_CENTER_Y + 3, 2],
-      [PF_CENTER_X - 1, PF_CENTER_Y + 2, 2],
-      [PF_CENTER_X,     PF_CENTER_Y,     5],
-      [PF_CENTER_X + 1, PF_CENTER_Y + 2, 2],
-      [PF_CENTER_X + 2, PF_CENTER_Y + 3, 2],
-    ];
-
-    for (const [col, startRow, height] of shipLines) {
-      for (let r = 0; r < height; r++) drawPixel(col, startRow + r, brightColor);
+    // As in the ROM, our ship comes from the same routine as the Attack Computer and goes
+    // with it when that is destroyed (asm lines 4211-4212)
+    if (state.subsystemDamage[SubSystem.Computer] < 2) {
+      const shipYOffset = pfYOffset + (PF_CENTER_Y - ROM_CENTER_Y) * LINES_PER_ROW;
+      drawLines(SHIP_LINES, PFCOLORTAB[0], imageData, shipYOffset);
     }
 
-    // Check if LRS subsystem is destroyed
-    if (state.subsystemDamage[4] >= 2) return; // SubSystem.SectorScan = 4
+    if (state.subsystemDamage[SubSystem.SectorScan] >= 2) return;
 
-    // Draw blips for space objects (indices 5..maxSpaceObjIndex)
+    const stars: DrawLine[] = [];
     for (let i = NUM_PLAYER_OBJECTS; i <= state.maxSpaceObjIndex; i++) {
-      // Negative coordinates are two's complement: ABS(hi) = hi ^ $FF (asm lines 3573-3585)
-      const zSign = state.obj.zSign[i];
-      const zHi = zSign === POS_SIGN_POS ? state.obj.zHi[i] : state.obj.zHi[i] ^ 0xFF;
-      const xSign = state.obj.xSign[i];
-      const xHi = xSign === POS_SIGN_POS ? state.obj.xHi[i] : state.obj.xHi[i] ^ 0xFF;
+      const place = this.position(state, i);
+      if (place) stars.push([place.column, place.row, 'right', 1]);
+    }
+    drawLines(stars, PFCOLORTAB[0], imageData, pfYOffset);
 
-      // Map z coordinate through MAPTO80
-      const zOffset = MAPTO80[zHi];
-      let row: number;
-      if (zSign === POS_SIGN_POS) {
-        // Positive z → below center
-        row = PF_CENTER_Y + zOffset;
-      } else {
-        // Negative z → above center
-        row = PF_CENTER_Y - zOffset - 1;
-      }
-
-      // Map x coordinate through MAPTO80
-      const xOffset = MAPTO80[xHi];
-      let col: number;
-      if (xSign === POS_SIGN_POS) {
-        // Positive x → right of center
-        col = PF_CENTER_X + xOffset;
-      } else {
-        // Negative x → left of center
-        col = PF_CENTER_X - xOffset - 1;
-      }
-
-      drawPixel(col, row, fgColor);
+    for (const i of playersBackToFront(state)) {
+      if (!isPlayerPresent(state, i)) continue;
+      const place = this.position(state, i);
+      const shape = place && shapeAt(state, i, place.column, place.row);
+      if (shape) renderShape(shape, Math.floor(random(state, i) * 256), imageData, pfYOffset);
     }
   }
+
+  /** A damaged scan puts each object ahead or behind at random in every loop (asm lines 9493-9498) */
+  private position(state: GameState, i: number) {
+    const isDamaged = state.subsystemDamage[SubSystem.SectorScan] === 1;
+    return isDamaged ? scanPosition(state, i, random(state, i + 100) < 0.5) : scanPosition(state, i);
+  }
 }
+
+/** Display only, and the same for the same loop */
+const random = (state: GameState, n: number) => shimmer(state.count256 * 256 + n);

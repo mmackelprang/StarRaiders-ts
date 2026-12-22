@@ -19,7 +19,7 @@ import { randomByte, velToSigned } from '../math/FixedPoint';
 import {
   updateTorpedoes, checkCollisions, processHit, updateExplosion,
   checkZylonHit, processPlayerHit,
-  isTorpedoInFlight, isEmptyTarget,
+  isPlayerPresent, isEmptyTarget,
 } from '../game/Combat';
 import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
@@ -29,6 +29,7 @@ import { updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
 import { updateTitle } from '../game/Title';
 import { updateAttackComputer } from '../game/AttackComputer';
+import { scanPosition } from '../game/Scan';
 import { updateTracking } from '../game/Tracking';
 
 export class GameLoop {
@@ -178,7 +179,9 @@ export class GameLoop {
   /** Phase 10: Project all objects to screen coordinates */
   private projectAllObjects(): void {
     const s = this.state;
-    if (s.viewMode === ViewMode.GalacticChart || s.viewMode === ViewMode.LongRangeScan) {
+    if (s.viewMode === ViewMode.GalacticChart) return;
+    if (s.viewMode === ViewMode.LongRangeScan) {
+      this.placeOnScan();
       return;
     }
 
@@ -186,10 +189,8 @@ export class GameLoop {
       // Skip if z is behind us (wrong sign for current view)
       const zSign = s.obj.zSign[i];
       const inFront = (s.viewMode === ViewMode.Front) ? (zSign === 1) : (zSign === 0);
-      // Spent torpedoes stay hidden until their slot is reused
-      const isSpentTorpedo = (i === 3 || i === 4) &&
-        s.shapeType[i] === ShapeType.PhotonTorpedo && !isTorpedoInFlight(s, i - 3);
-      if (!inFront || isSpentTorpedo) {
+      const isHidden = i < NUM_PLAYER_OBJECTS && !isPlayerPresent(s, i);
+      if (!inFront || isHidden) {
         s.pixelColumn[i] = -1; // Off-screen
         s.pixelRow[i] = -1;
         continue;
@@ -245,6 +246,17 @@ export class GameLoop {
     }
   }
 
+  /** Phase 14 (asm): Pixels of all objects in the Long-Range Scan, where torpedoes can hit too */
+  private placeOnScan(): void {
+    const s = this.state;
+    for (let i = 0; i <= s.maxSpaceObjIndex; i++) {
+      const isHidden = i < NUM_PLAYER_OBJECTS && !isPlayerPresent(s, i);
+      const place = isHidden ? null : scanPosition(s, i);
+      s.pixelColumn[i] = place ? place.column : -1;
+      s.pixelRow[i] = place ? place.row : -1;
+    }
+  }
+
   /** Phase 13: Accelerate/decelerate toward target velocity */
   private updateVelocity(): void {
     const s = this.state;
@@ -274,7 +286,7 @@ export class GameLoop {
    */
   private recycleStars(): void {
     const s = this.state;
-    if (s.viewMode !== ViewMode.Front && s.viewMode !== ViewMode.Aft) return;
+    if (s.viewMode === ViewMode.GalacticChart) return;
 
     for (let i = NUM_PLAYER_OBJECTS; i < NUMSPCOBJ_NORM; i++) {
       const col = s.pixelColumn[i];

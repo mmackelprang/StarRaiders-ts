@@ -15,7 +15,7 @@ import { atariColorToRGB } from './AtariPalette';
 import { PF_WIDTH, PF_LINES } from '../constants';
 import { ShapeType, ViewMode } from '../types';
 import { viewRangeHi } from '../game/Combat';
-import { drawnShape } from '../game/DrawnShapes';
+import { DrawnShape, drawnShape } from '../game/DrawnShapes';
 import { shimmer } from './Shimmer';
 
 /**
@@ -67,29 +67,33 @@ export class PlayerRenderer {
     // A basestar changes hue and brightness at random (asm lines 3760-3762)
     const random = shapeType === ShapeType.ZylonBasestar ? Math.floor(shimmer(state.count256) * 256) : 0;
     const color = (hue | brightness) ^ pulse ^ random;
-    const [r, g, b] = atariColorToRGB(color);
+    renderShape(shape, color, imageData, pfYOffset);
+  }
+}
 
-    const data = imageData.data;
-    const imgWidth = imageData.width;
+/** Draw the part of a shape that is inside the space view, in an Atari color */
+export function renderShape(shape: DrawnShape, color: number, imageData: ImageData, pfYOffset: number): void {
+  const [r, g, b] = atariColorToRGB(color);
+  const data = imageData.data;
+  const imgWidth = imageData.width;
 
-    for (let line = 0; line < shape.bytes.length; line++) {
-      const scanLine = shape.top + line;
-      if (scanLine < 0 || scanLine >= PF_LINES) continue;
+  for (let line = 0; line < shape.bytes.length; line++) {
+    const scanLine = shape.top + line;
+    if (scanLine < 0 || scanLine >= PF_LINES) continue;
 
-      const shapeByte = shape.bytes[line];
+    const shapeByte = shape.bytes[line];
 
-      // 8 pixels per byte, MSB = leftmost
-      for (let bit = 0; bit < 8; bit++) {
-        if (shapeByte & (0x80 >> bit)) {
-          const pixCol = shape.left + bit;
-          if (pixCol < 0 || pixCol >= PF_WIDTH) continue;
+    // 8 pixels per byte, MSB = leftmost
+    for (let bit = 0; bit < 8; bit++) {
+      if (shapeByte & (0x80 >> bit)) {
+        const pixCol = shape.left + bit;
+        if (pixCol < 0 || pixCol >= PF_WIDTH) continue;
 
-          const canvasIdx = ((scanLine + pfYOffset) * imgWidth + pixCol) * 4;
-          data[canvasIdx] = r;
-          data[canvasIdx + 1] = g;
-          data[canvasIdx + 2] = b;
-          data[canvasIdx + 3] = 255;
-        }
+        const canvasIdx = ((scanLine + pfYOffset) * imgWidth + pixCol) * 4;
+        data[canvasIdx] = r;
+        data[canvasIdx + 1] = g;
+        data[canvasIdx + 2] = b;
+        data[canvasIdx + 3] = 255;
       }
     }
   }

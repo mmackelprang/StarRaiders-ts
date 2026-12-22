@@ -106,9 +106,7 @@ export class CompositeRenderer implements Renderer {
 
     } else if (state.viewMode === ViewMode.LongRangeScan) {
       // Long Range Scan: z-x plane map in playfield area
-      const fgColor = atariColorToRGB(PFCOLORTAB[0]);  // PF0 for blips
-      const brightColor = atariColorToRGB(bright); // PF2 for starship
-      this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET, fgColor, brightColor);
+      this.lrsRenderer.render(state, this.imageData, PF_Y_OFFSET);
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
