@@ -22,6 +22,7 @@ export function drawTitleScreen(ctx: CanvasRenderingContext2D, { level, step, gr
   fillTitle(ctx);
   drawText(ctx, TITLE_TEXTS.name, MIDDLE, 40, { ...centered, size: 19, color: COLORS.orange, weight: 700, spacing: 0.04 });
   drawText(ctx, TITLE_TEXTS.subtitle, MIDDLE, 62, { ...centered, size: 6, color: COLORS.pink, spacing: 0.32 });
+  drawText(ctx, TITLE_TEXTS.author, MIDDLE, 73, { ...centered, size: 5.2, color: COLORS.lightPink, spacing: 0.12 });
 
   drawText(ctx, TITLE_TEXTS.level, MIDDLE, 92, { ...centered, size: 5.2, color: COLORS.mint, spacing: 0.12 });
   const levelColor = mix(COLORS.orange, COLORS.pink, pulse(step, 60));

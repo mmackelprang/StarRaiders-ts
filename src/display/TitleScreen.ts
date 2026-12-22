@@ -19,6 +19,7 @@ export interface TitleScreen {
 export const TITLE_TEXTS = {
   name: 'STAR RAIDERS',
   subtitle: 'TYPESCRIPT PORT',
+  author: 'MARK MACKELPRANG',
   level: 'MISSION LEVEL',
   graphics: 'GRAPHICS',
   start: 'PRESS SPACE TO START',
@@ -37,7 +38,8 @@ export function renderTitleScreen(imageData: ImageData, { level, step, graphics 
   const dim = atariColorToRGB(PFCOLORTAB[5]);
 
   drawRomText(TITLE_TEXTS.name, imageData, 32, bright, true);
-  drawRomText(TITLE_TEXTS.subtitle, imageData, 60, medium);
+  drawRomText(TITLE_TEXTS.subtitle, imageData, 56, medium);
+  drawRomText(TITLE_TEXTS.author, imageData, 68, medium);
   drawRomText(`${TITLE_TEXTS.level}:`, imageData, 88, dim);
   drawRomText(`< ${LEVEL_NAMES[level]} >`, imageData, 102, step < 30 ? bright : medium);
   drawRomText(`V ${TITLE_TEXTS.graphics}: ${graphics.toUpperCase()}`, imageData, 126, dim);

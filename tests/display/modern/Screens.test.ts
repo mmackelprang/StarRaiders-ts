@@ -503,6 +503,13 @@ describe('pause', () => {
 });
 
 describe('title screen', () => {
+  it('names the author of the port right below its line', () => {
+    page.context.marks = [];
+    renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
+    const all = words(page.context.marks);
+    expect(all).toContain('TYPESCRIPTPORTMARKMACKELPRANG');
+  });
+
   it('names the level and lists the keys for graphics and help', () => {
     page.context.marks = [];
     renderer.renderTitle({ level: 2, step: 0, graphics: 'modern' });
