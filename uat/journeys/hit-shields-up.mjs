@@ -7,8 +7,8 @@ export const looks = 'both';
 
 const HITS = 16;
 const CORNER = { top: LAYOUT.spaceTop, width: 20, height: 24 };
-/** By chance, one or two of the 32 pieces of debris may fly through the corner later */
-const TWO_PIECES = 8;
+const CORNER_CELLS = Array.from({ length: CORNER.width * CORNER.height }, (_, i) =>
+  ({ left: i % CORNER.width, top: CORNER.top + Math.floor(i / CORNER.width), width: 1, height: 1 }));
 
 export async function run(game) {
   await game.start();
@@ -32,8 +32,12 @@ export async function run(game) {
   game.expect(after[1], !hit.after.over && hit.after.shieldsOn, { over: hit.after.over, shields: hit.after.shieldsOn });
   // The torpedo burst right at our ship. Its debris starts around the middle, or out of sight
   await game.step(24); // The flash of the hit is over (asm 8852-8856)
-  const later = (await game.picture()).changedCells(quiet, CORNER);
-  game.expect(after[3], atHit === quiet.drawnCells(CORNER) && later <= TWO_PIECES, { atHit, later });
+  const early = await game.picture();
+  await game.step(16);
+  const later = await game.picture();
+  // Later, single pieces may fly through the corner by chance, but none may rest there
+  const resting = CORNER_CELLS.filter(cell => early.changedCells(quiet, cell) && !later.changedCells(early, cell)).length;
+  game.expect(after[3], atHit === quiet.drawnCells(CORNER) && resting === 0, { atHit, resting });
   const fired = await game.press('Space');
   game.expect(after[4], fired.objects[3].active && !fired.over, fired.objects[3]);
 

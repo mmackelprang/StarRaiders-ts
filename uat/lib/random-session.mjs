@@ -98,6 +98,12 @@ export async function playAtRandom(game, seed) {
         return game.press('f');
       },
     });
+    // Above novice the marker drifts, and the ship may arrive next door. A player who needs a starbase jumps again
+    for (let again = 0; again < 2 && wantsStarbase && !looksAway; again++) {
+      state = await game.state();
+      if (state.over || state.paused || state.inStarbaseSector || state.chart[sector] !== 5) break;
+      await warp(game, sector, { maxFrames: LONGEST_WARP + 100 });
+    }
     await mash(random(150));
     if (!await beReady()) break;
     // A starbase 60000 KM to the side can defeat our simple pilot: positions wrap at 65536, as in the ROM

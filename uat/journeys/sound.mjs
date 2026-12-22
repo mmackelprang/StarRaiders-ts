@@ -5,7 +5,6 @@ export const name = 'sound';
 export const stage = 2;
 
 const CENTER = 2;
-const LOST = sectorAt(4, 2);
 
 const has = (frames, kind) => frames.some(f => f.some(s => s.kind === kind));
 const isSilent = frames => frames.length > 0 && frames.every(f => f.length === 0);
@@ -132,7 +131,9 @@ export async function run(game) {
   // --- Messages from a starbase ---
   await game.set({ objects: { 0: { z: 0 }, 1: { z: 0 } } });
   await game.step(300);
-  expectMessage('surrounded starbase', await during(() => besiege(game, LOST), 200), 'starbase');
+  // Not beside our ship: no Zylon can take a side where we are
+  const lost = sectorAt((zylons & 15) < 8 ? 12 : 4, 2);
+  expectMessage('surrounded starbase', await during(() => besiege(game, lost), 200), 'starbase');
   await game.step(60);
   expectMessage('lost starbase', await during(() => nextTurn(game, 'STARBASE DESTROYED'), 200), 'starbase');
 
