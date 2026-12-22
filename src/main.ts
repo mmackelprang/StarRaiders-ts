@@ -26,6 +26,7 @@ import { SoundEngine } from './audio/SoundEngine';
 import { PFCOLORTAB } from './data/ColorTables';
 import { atariColorToRGB } from './display/AtariPalette';
 import { PF_WIDTH, SCREEN_HEIGHT } from './constants';
+import { installUatHook } from './dev/UatHook';
 
 // --- Bootstrap ---
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
@@ -204,3 +205,6 @@ function onFrame(alpha: number): void {
 
 // Start the frame loop
 clock.start(onTick, onFrame);
+if (__UAT_HOOK__) {
+  installUatHook({ state, clock, onTick, onFrame, screen: () => appState, graphics: () => options.graphics });
+}
