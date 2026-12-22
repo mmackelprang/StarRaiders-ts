@@ -224,15 +224,12 @@ describe('lock-on (asm lines 4545-4581)', () => {
     expect(state.lockOnMarkers).toBe(x | y | z);
   });
 
-  it('works in the running game and never steers a torpedo', () => {
+  it('works in the running game', () => {
     state.galaxyMap.fill(0);
     state.galaxyMap[0] = 1;
     placeTarget(0x0100, 0x0100, 0x0800);
     const loop = new GameLoop(state);
     for (let i = 0; i < 12; i++) loop.tick();
     expect(state.lockOnMarkers).toBe(x | y | z);
-    fireTorpedo(state);
-    for (let i = 0; i < 5; i++) loop.tick();
-    expect([state.obj.xVel[3], state.obj.yVel[3]]).toEqual([0, 0]);
   });
 });

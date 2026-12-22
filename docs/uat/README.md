@@ -99,8 +99,10 @@ alternately from the left and right below the centre, shrink with distance, and 
 barrel needs 23 frames to reload (asm 6495-6566). A ship is drawn from 8192 KM ($2000) and grows as it nears.
 C shows the crosshairs and, at the lower right, the attack computer: a blip for the tracked target, redrawn every
 11 frames, and marks that light up when it is centred and in range (asm 4428-4582). A torpedo hits when its
-shape touches the ship's shape, so aim at the crosshairs. Torpedoes do not follow a locked-on target as in the
-original. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get close (asm 7009).
+shape touches the ship's shape, so aim at the crosshairs. With all marks lit, a torpedo follows the
+target, and if the trigger is still held one frame later the other barrel fires too, for another 10 energy (asm
+5529-5553, 6506-6530). A tap of a single frame fires one. Fired from the right barrel alone, a torpedo can climb
+past its target, as in the original: both rise by the position of the left one. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get close (asm 7009).
 
 **Aft view (A).** Stars shrink towards the centre. Torpedoes fly backwards.
 

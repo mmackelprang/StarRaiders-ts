@@ -24,6 +24,7 @@ import {
 import { flickerShields } from '../game/Controls';
 import { placeStarbaseWings, updateDocking } from '../game/Docking';
 import { subtractEnergy } from '../game/Energy';
+import { notePlayerPositions, steerTorpedoes } from '../game/Homing';
 import { maneuverZylons } from '../game/Maneuver';
 import { updateChart, updateHyperwarp } from '../game/Hyperwarp';
 import { updateGalaxyMovement } from '../game/GalaxyMap';
@@ -42,6 +43,9 @@ export class GameLoop {
     const s = this.state;
 
     if (s.isPaused) return;
+
+    // Phase 25 of the ROM's last loop: after the trigger, before torpedoes move (asm line 3906)
+    steerTorpedoes(s);
 
     // Phase 1: Sync with VBI (simulated — we're already frame-locked)
     s.isVbiSync = false;
@@ -69,6 +73,7 @@ export class GameLoop {
     // Phase 10: Project all visible objects to screen coordinates
     this.projectAllObjects();
     placeStarbaseWings(s);
+    notePlayerPositions(s);
 
     // Phase 13 (asm): Keep the Galactic Chart up to date
     updateChart(s);
