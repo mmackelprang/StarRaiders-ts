@@ -117,7 +117,9 @@ Zylons will gradually advance toward your starbases. When they occupy the sector
 
 When you enter a sector with Zylons, the title line shows RED ALERT and the background flashes. You'll see enemy ships in the Front view. Use the joystick to steer and **Space** to fire photon torpedoes. You can fire up to two torpedoes at a time, alternating from left and right barrels.
 
-Your torpedoes must touch a ship as it is drawn, so aim with the **crosshairs** of the attack computer (C). A Zylon basestar, which flickers in all colors, can only be destroyed from close up. The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too. With all of them lit, your torpedoes follow the target, and one press fires both barrels unless you let go at once. That costs twice the energy. The Aft view has no lock-on.
+Time slows down while something explodes or you steer, as on the original machine.
+
+Your torpedoes must touch a ship as it is drawn, and they sparkle, so a shot that only grazes a ship can miss. So aim with the **crosshairs** of the attack computer (C). A Zylon basestar, which flickers in all colors, can only be destroyed from close up. The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too. With all of them lit, your torpedoes follow the target, and one press fires both barrels unless you let go at once. That costs twice the energy. The Aft view has no lock-on.
 
 The control panel shows the tracked target after T, and below that its bearings and range. Hold Right while the first bearing (theta) is positive and Down, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means that the target is behind you. Press **M** to track the other ship. The **Long-Range Scan** (L) shows your surroundings from above: whatever is ahead of you is above your ship.
 
@@ -190,7 +192,9 @@ src/
   core/
     GameLoop.ts           # 33-phase main loop (mirrors asm GAMELOOP)
     GameState.ts          # All mutable state (mirrors zero-page $62-$E3)
-    Clock.ts              # 60 game steps per second, drawing on every display refresh
+    Clock.ts              # 60 frames per second, drawing on every display refresh
+    Pacer.ts              # Decides which frames have a game step
+    Pace.ts               # How long the original worked on a game step
   math/
     PositionVector.ts     # 3-byte coordinate arithmetic
     Rotation.ts           # Minsky rotation (HAKMEM Item 149)
@@ -211,7 +215,7 @@ src/
 - **Coordinates and velocities** — positions use 3 bytes (sign + hi + lo): negative positions are two's complement with a separate sign byte (1 = positive, 0 = negative). Velocities use 1 byte of sign-magnitude (B7=sign, B6-0=magnitude).
 - **Bug preservation** — the original torpedo forward-motion skip bug at $A3C1 is faithfully replicated.
 - **State in one place** — `GameState` holds all mutable state. Renderers are pure functions of state.
-- **Frame-locked** — each `requestAnimationFrame` tick = one game loop iteration, matching the original's VBI-locked design.
+- **Original pace** — the 1979 machine slowed down when much was on the screen, up to about five times. The port works out how long the original took for each game step and takes as long, on every display. Sound and input stay at 60 frames a second.
 
 ## Credits
 

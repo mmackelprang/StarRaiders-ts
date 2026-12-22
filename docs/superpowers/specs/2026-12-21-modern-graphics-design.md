@@ -95,6 +95,40 @@ computer has no lock-on.
 The ROM view is centred on row 50 and the port on row 48, so crosshair and attack computer rows from
 DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs.
 
+### Original pace (both modes)
+
+Decided by the owner on 2026-12-22, for both looks and without a switch. The ROM slows down when much is on the
+screen. At a steady 60 steps a second, fights ran 1.6 to 2.7 times too fast.
+
+- `src/core/Pace.ts` works out how long the ROM would take for a game step, in processor cycles. The numbers come from
+  about a million loops of the ROM in an emulator that counts cycles, including those the display takes away. Averages:
+
+  | Situation | Frames of 1/60 second per step |
+  |---|---|
+  | Front view, nothing special | 1.1 |
+  | Steering on one axis, on two axes | 1.3, 1.5 |
+  | Explosion ahead, without steering, on one axis, on two axes | 3.4, 4.0, 4.6 |
+  | Explosion behind us, front view | 1.8 |
+  | Galactic Chart, Long-Range Scan at rest | 1.0 |
+  | Once: a new view, or the keys S, C and T | about 3 more |
+
+- A step does not take a whole number of frames. The ROM's vertical blank only sets a flag (asm 3158-3162), so a loop of
+  1.3 frames is followed at once by the next one, in the middle of a frame. Only a loop shorter than a frame waits.
+  `src/core/Pacer.ts` does the same.
+- The length of a step follows only from the state of the game. The same seed and keys give the same game on
+  every display and in both looks.
+- 60 times a second, as in the ROM's vertical blank: sound. Also input, the flash limit, fades of colour and the wait on the
+  end screen. A key or a trigger press during a long step counts for the next one. Pause, Escape, help
+  and the graphics key act at once.
+- Classic graphics hold the picture during a long step, as the ROM did. Modern graphics keep moving.
+
+### Hits (both modes)
+
+The ROM draws each pixel of a photon torpedo only half of the time, at random (asm 3285, 3302, 3319), and its hit
+test sees that picture, which shows the positions of the loop before (asm 6954-7000). So a shot that only
+grazes a ship can miss. `notePicture` in `src/game/DrawnShapes.ts` does this once per game step for both looks. Classic graphics
+show the gaps, modern graphics draw the whole torpedo.
+
 ## Part 2: the modern renderer
 
 ### Structure
@@ -109,9 +143,10 @@ DRAWLINESTAB move up by 2. Otherwise shots would not line up with the crosshairs
 
 ### Smooth motion
 
-- The game still advances 60 steps per second. The screen redraws on every display refresh.
-- Each redraw blends object positions between the last two game steps, then projects them with
-  decimals. It does not use the classic pixel positions.
+- The game advances at the pace of the original, up to 60 steps per second (see "Original pace"). The
+  screen redraws on every display refresh.
+- Each redraw blends object positions between the last two game steps, over the whole length of the
+  step, then projects them with decimals. It does not use the classic pixel positions.
 - An object that was just created, recycled or removed is not blended, so nothing streaks across the
   screen.
 - Size follows distance continuously. It matches the classic sprite size at each classic size step,

@@ -57,7 +57,8 @@ npx vite --port 3417     # then open http://localhost:3417/?uat
 |---|---|
 | `__uat.snapshot()` | The game in plain values: view, energy, message, chart, objects and so on |
 | `__uat.freeze(true)`, `freeze(false)` | Stop and restart the clock |
-| `__uat.step(10)` | Run 10 frames while frozen. Keys work as usual |
+| `__uat.step(10)` | Run 10 game steps while frozen, or 10 frames on the title screen and while paused. Keys work as usual |
+| `__uat.frames()` | Frames of 1/60 second so far. A game step takes 1 to 5 of them |
 | `__uat.seed(7)` | Fix the randomness. Do it on the title screen to repeat a whole mission |
 | `__uat.set({ energyLo: 0x50, objects: { 0: { kind: 'zylon fighter', x: 0, y: 0, z: 3000 } } })` | Arrange a situation, using `GameState` field names. Energy digits are BCD |
 
@@ -66,6 +67,12 @@ Zylon ships, 2 is the Zylon torpedo or a meteor, 3 and 4 are your torpedoes. In 
 starbase. x is right, y is up, z is ahead, in KM.
 
 ## 3. What correct play looks like
+
+**Pace.** The original slows down when much is on the screen, and so does the port, in both looks. A game step takes 1.1 frames
+of 1/60 second in quiet flight, 1.3 to 1.5 while steering, 3 to 5 during an explosion ahead, and about 3 more
+right after a change of view or the keys S, C and T. In this chapter a frame or loop of the game is such a step, and seconds
+are for steps of one frame. Sound and keys do not slow down. In classic graphics the picture stands
+still during a long step; in modern graphics it must keep moving evenly.
 
 **Everywhere.** The title bar shows messages for a moment. The status bar shows velocity V, kills K,
 energy E, the tracked target T, and below that its bearings and range (asm 9790-9823). M tracks the other ship; T puts a C before the target number. Speed keys 0 to 9 give 0, 1, 2, 4,
@@ -102,7 +109,8 @@ alternately from the left and right below the centre, shrink with distance, and 
 barrel needs 23 frames to reload (asm 6495-6566). A ship is drawn from 8192 KM ($2000) and grows as it nears.
 C shows the crosshairs and, at the lower right, the attack computer: a blip for the tracked target, redrawn every
 11 frames, and marks that light up when it is centred and in range (asm 4428-4582). A torpedo hits when its
-shape touches the ship's shape, so aim at the crosshairs. With all marks lit, a torpedo follows the
+shape touches the ship's shape, so aim at the crosshairs. It sparkles: each pixel is there half of the time, at random, so
+a shot that only grazes a ship can miss (asm 3285, 6954-7000). With all marks lit, a torpedo follows the
 target, and if the trigger is still held one frame later the other barrel fires too, for another 10 energy (asm
 5529-5553, 6506-6530). A tap of a single frame fires one. Fired from the right barrel alone, a torpedo can climb
 past its target, as in the original: both rise by the position of the left one. A torpedo older than 14 frames cannot destroy a Zylon basestar, so get close (asm 7009).
@@ -199,6 +207,8 @@ list the check in `uat/known-failures.mjs` with the reason.
 A file in `uat/journeys/` exports `name`, `stage` and `run(game)`. `uat/driver.mjs` documents what `game`
 offers; `uat/lib/play.mjs` has common manoeuvres.
 
+- `step(n)` counts game steps, `clock()` frames of 1/60 second. Use the clock only for what must happen in real time.
+- Meteors are kept away, because one can destroy a ship without shields during any journey. `export const meteors = true` lets them come.
 - Act with `press` and `hold`. Use `set` only to arrange the situation.
 - Give every check its own label that states the correct behaviour.
 - If a check cannot run, call `cannotCheck` with the reason or the label of the check that blocks it.
