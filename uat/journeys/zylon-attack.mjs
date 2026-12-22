@@ -26,6 +26,9 @@ export async function run(game) {
   const arrival = await game.until(s => ships(s).length === 2, 30);
   game.expect('two ships of the sector arrive, far ahead', arrival !== null && ships(arrival).every(o => o.z > 0x6000),
     arrival?.objects.slice(0, 2));
+  // Some ships wander about first. About one pair in 14 does so for minutes, in the original too, so take two that
+  // attack at once (flight pattern 0, asm 5667-5676)
+  await game.set({ flightPattern: { 0: 0, 1: 0 } });
   const near = await game.until(s => ships(s).some(o => Math.abs(o.z) < 0x2000), 1500, 4);
   game.expect('they come close without being chased', near !== null, near?.objects.slice(0, 2));
   await game.screenshot('close');

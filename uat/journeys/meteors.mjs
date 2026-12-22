@@ -2,6 +2,7 @@ import { around } from '../driver.mjs';
 
 export const name = 'meteors';
 export const stage = 2;
+export const meteors = true;
 export const looks = 'both';
 
 const isMeteor = s => s.objects[2].active && s.objects[2].kind === 'meteor';
@@ -19,10 +20,11 @@ export async function run(game) {
     return;
   }
   const { z } = state.objects[2];
+  // In the middle of the view: out of sight, another one can take its place at any time (asm 5614-5622)
+  await game.set({ objects: { 2: { x: 300, y: 200 } } });
   const later = await game.step(10);
   game.expect('it drifts closer', z > 3000 && later.objects[2].z === z - 80, [z, later.objects[2].z]);
 
-  // This one is in the middle of the view, others may be anywhere
   await game.set({ objects: { 2: { x: 300, y: 200, z: 1500 } } });
   state = await game.step(1);
   if (!isClear(state.objects[2])) throw new Error('The meteor is not in view');
