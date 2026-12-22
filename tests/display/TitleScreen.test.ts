@@ -14,11 +14,11 @@ function shape(image: ImageData, top: number, rows: number): string {
   return out;
 }
 
-it('names the author of the port below its line, in classic graphics', () => {
+it('ends with the credit for the original, then the port and its author, in classic graphics', () => {
   const title = picture();
   renderTitleScreen(title, { level: 0, step: 0, graphics: 'classic' });
   const expected = picture();
-  drawRomText('TYPESCRIPT PORT', expected, 56, [255, 255, 255]);
-  drawRomText('MARK MACKELPRANG', expected, 68, [255, 255, 255]);
-  expect(shape(title, 56, 32)).toBe(shape(expected, 56, 32));
+  const lines = ['ORIGINAL: D.NEUBAUER', 'ATARI 1979', 'TYPESCRIPT PORT', 'MARK MACKELPRANG'];
+  lines.forEach((line, i) => drawRomText(line, expected, [164, 176, 194, 206][i], [255, 255, 255]));
+  expect(shape(title, 150, SCREEN_HEIGHT - 150)).toBe(shape(expected, 150, SCREEN_HEIGHT - 150));
 });

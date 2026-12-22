@@ -503,11 +503,10 @@ describe('pause', () => {
 });
 
 describe('title screen', () => {
-  it('names the author of the port right below its line', () => {
+  it('ends with the credit for the original, then the port and its author', () => {
     page.context.marks = [];
     renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
-    const all = words(page.context.marks);
-    expect(all).toContain('TYPESCRIPTPORTMARKMACKELPRANG');
+    expect(words(page.context.marks)).toMatch(/ORIGINAL:D\.NEUBAUER·ATARI1979TYPESCRIPTPORT·MARKMACKELPRANG$/);
   });
 
   it('names the level and lists the keys for graphics and help', () => {
