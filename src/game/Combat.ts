@@ -12,7 +12,7 @@ import { GameState } from '../core/GameState';
 import { BARRELXTAB, HITMAXZTAB, HITMINZTAB } from '../data/CombatTables';
 import {
   POS_SIGN_POS, POS_SIGN_NEG, TORPEDO_ENERGY_COST,
-  NUMSPCOBJ_ALL,
+  NUMSPCOBJ_ALL, NUMSPCOBJ_NORM,
 } from '../constants';
 import { ShapeType, ViewMode, HitBadness, NoisePattern } from '../types';
 import { coordToSigned } from '../math/PositionVector';
@@ -28,6 +28,8 @@ import { endMission } from './Mission';
 const TORPEDO_Z_VEL = 102;
 /** A barrel cannot relaunch while its torpedo's lifetime is >= this (asm line 6515) */
 const TORPEDO_THROTTLE = 232;
+/** Explosion fragments disappear one by one from this lifetime on (asm line 8858) */
+const EXPLOSION_FADE = 24;
 /** Torpedoes of this age or older cannot destroy a Zylon basestar (asm line 7009) */
 const BASESTAR_TORPEDO_AGE = 15;
 
@@ -275,11 +277,14 @@ export function updateExplosion(state: GameState): void {
   // The flash of a hit ends early (asm lines 8852-8856)
   if (state.explLife < 112) state.hitBadness = HitBadness.NoHit;
 
+  const isFading = state.explLife < EXPLOSION_FADE;
   state.explLife--;
 
   if (state.explLife === 0) {
-    // Explosion over — reset to normal object count
-    state.maxSpaceObjIndex = 16; // NUMSPCOBJ_NORM - 1
+    state.maxSpaceObjIndex = NUMSPCOBJ_NORM - 1;
+  } else if (isFading && state.maxSpaceObjIndex >= NUMSPCOBJ_NORM) {
+    // One fragment less in each loop (asm lines 8858-8861), but never a star
+    state.maxSpaceObjIndex--;
   }
 }
 

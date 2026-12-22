@@ -75,7 +75,7 @@
 
 ### Task 7: Explosion fade
 
-- [ ] Fragments thin out over time instead of vanishing at once (asm 8858-8861). With task 2, closes #19.
+- [x] Fragments thin out over time instead of vanishing at once (asm 8858-8861). With task 2, closes #19.
 
 ## Finishing
 

@@ -140,5 +140,25 @@ describe('Combat', () => {
       expect(state.explLife).toBe(0);
       expect(state.maxSpaceObjIndex).toBe(16);
     });
+
+    it('loses a fragment in each of its last loops, and never a star (asm lines 8843-8861)', () => {
+      const state = new GameState();
+      state.reset();
+      initExplosion(state, 0);
+      const counts: number[] = [];
+      while (state.explLife > 0) {
+        updateExplosion(state);
+        counts.push(state.maxSpaceObjIndex);
+      }
+      expect(counts).toHaveLength(128);
+      expect(new Set(counts.slice(0, 104))).toEqual(new Set([48]));
+      expect(counts.slice(104)).toEqual([...Array.from({ length: 23 }, (_, i) => 48 - i), 16]);
+
+      initExplosion(state, 0);
+      state.explLife = 20;
+      state.maxSpaceObjIndex = 16; // The end of a warp has cleared the fragments
+      updateExplosion(state);
+      expect(state.maxSpaceObjIndex).toBe(16);
+    });
   });
 });
