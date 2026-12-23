@@ -184,6 +184,36 @@ it('a mission starts at the level chosen on the title screen, with its chart', a
   reset.mockRestore();
 });
 
+describe('god mode in the running program', () => {
+  /** The state of the mission that Enter starts */
+  async function startedState() {
+    const { GameState } = await import('../src/core/GameState');
+    const reset = vi.spyOn(GameState.prototype, 'reset');
+    press('Enter');
+    const state = reset.mock.contexts[0] as InstanceType<typeof GameState>;
+    reset.mockRestore();
+    return state;
+  }
+
+  it('turns on with xxxxx on the title screen', async () => {
+    for (let i = 0; i < 5; i++) press('KeyX');
+    expect((await startedState()).godMode).toBe(true);
+  });
+
+  it('is off on a plain visit', async () => {
+    expect((await startedState()).godMode).toBe(false);
+  });
+
+  it('is on from the start with ?god in the address', async () => {
+    vi.resetModules();
+    ({ page, created, win, doc } = stubPage({ innerWidth: 1100, innerHeight: 900 }));
+    vi.stubGlobal('location', { search: '?god' });
+    await import('../src/main');
+    frames(2);
+    expect((await startedState()).godMode).toBe(true);
+  });
+});
+
 describe('sound in the running program', () => {
   const flyFast = () => {
     press('Enter');
@@ -210,6 +240,25 @@ describe('sound in the running program', () => {
     doc.hidden = false;
     doc.dispatchEvent(new Event('visibilitychange'));
     expect(heard().length).toBeGreaterThan(0);
+  });
+
+  it('beeps on the title screen when xxxxx toggles god mode, and is silent there otherwise', () => {
+    for (let i = 0; i < 4; i++) press('KeyX');
+    frames(60);
+    expect(heard()).toEqual([]);
+    press('KeyX');
+    expect(heard().map(s => s.kind)).toEqual(['tone']);
+    frames(120);
+    expect(heard()).toEqual([]);
+  });
+
+  it('is silent on the title screen after a mission', () => {
+    flyFast();
+    press('Escape');
+    frames(60);
+    press('Space');
+    frames(60);
+    expect(heard()).toEqual([]);
   });
 
   it('stops on the way back to the title', () => {

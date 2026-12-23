@@ -158,6 +158,8 @@ function gameStep(): number {
 function onBlank(): void {
   if (appState === 'title') {
     updateTitleScreen();
+    // For the beep of god mode. The engines are silent at speed 0, which reset() leaves
+    sound.update(state);
     return;
   }
 
