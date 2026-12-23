@@ -238,7 +238,8 @@ export function processHit(state: GameState, targetIdx: number): void {
   initExplosion(state, targetIdx);
 
   const shape = state.shapeType[targetIdx];
-  if (shape === ShapeType.ZylonBasestar && state.hitTorpedoAge >= BASESTAR_TORPEDO_AGE) return;
+  // God mode: a torpedo of any age destroys a basestar
+  if (shape === ShapeType.ZylonBasestar && state.hitTorpedoAge >= BASESTAR_TORPEDO_AGE && !state.godMode) return;
 
   removeTarget(state, targetIdx);
   if (shape === ShapeType.PhotonTorpedo || shape === ShapeType.Meteor) return;

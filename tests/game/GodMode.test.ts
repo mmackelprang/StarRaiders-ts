@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { GameState } from '../../src/core/GameState';
-import { toggleGod } from '../../src/game/GodMode';
-import { processHit, processPlayerHit } from '../../src/game/Combat';
+import { autoLockOn, isVisibleZylon, toggleGod } from '../../src/game/GodMode';
+import { isLockedOn, LOCK_ON } from '../../src/game/AttackComputer';
+import { fireTorpedo, processHit, processPlayerHit } from '../../src/game/Combat';
+import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { applyDamage } from '../../src/game/Damage';
 import { subtractEnergy } from '../../src/game/Energy';
 import { updateGalaxyMovement } from '../../src/game/GalaxyMap';
@@ -9,7 +11,7 @@ import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { GameLoop } from '../../src/core/GameLoop';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { POS_SIGN_POS } from '../../src/constants';
-import { BeepPattern, HitBadness, MissionLevel, SubSystem, ViewMode } from '../../src/types';
+import { BeepPattern, HitBadness, MissionLevel, ShapeType, SubSystem, ViewMode } from '../../src/types';
 
 describe('god mode', () => {
   it('toggleGod flips the flag and beeps', () => {
@@ -211,5 +213,181 @@ describe('god mode exact hyperwarp (G7)', () => {
     finish(state, loop);
     expect([state.warpDepartureRow, state.warpDepartureColumn, state.currentSector])
       .toEqual([row, column, (row & 0x70) | (column >>> 3)]);
+  });
+});
+
+describe('god mode auto lock-on and sure hits (G5)', () => {
+  let state: GameState;
+  let loop: GameLoop;
+
+  /** A Zylon sector with the attack computer on, the ship at rest */
+  const setUp = (god: boolean) => {
+    seedRandom(5);
+    state = new GameState();
+    state.reset();
+    state.godMode = god;
+    state.newVelocity = 0;
+    state.drainAttComp = 2;
+    state.galaxyMap.fill(0);
+    state.galaxyMap[0] = 1; // The mission goes on
+    state.galaxyMap[state.currentSector] = 2;
+    loop = new GameLoop(state);
+  };
+
+  const put = (i: number, x: number, y: number, z: number, shape = ShapeType.ZylonFighter) => {
+    state.shapeType[i] = shape;
+    state.setX(i, coordFromSigned(x));
+    state.setY(i, coordFromSigned(y));
+    state.setZ(i, coordFromSigned(z));
+    state.obj.xVel[i] = state.obj.yVel[i] = state.obj.zVel[i] = 0;
+  };
+
+  /** Off to the side: the ROM's blip is far from the middle of the display */
+  const OFF_CENTRE: [number, number, number] = [1200, -700, 2560];
+
+  /** Fire at lock-on, then fly until the torpedo is spent */
+  const fireAndFly = () => {
+    const barrel = state.barrelNr;
+    expect(fireTorpedo(state)).toBe(true);
+    expect(state.isTracking).toBe(1);
+    for (let i = 0; i < 300 && state.torpedoLife[barrel] > 0; i++) loop.tick();
+  };
+
+  beforeEach(() => setUp(true));
+
+  it('a visible Zylon is locked on', () => {
+    put(0, 0, 0, 2560);
+    loop.tick();
+    expect(isVisibleZylon(state, 0)).toBe(true);
+    expect(isLockedOn(state)).toBe(true);
+    expect(state.plTracked).toBe(0);
+  });
+
+  it('a Zylon off to the side and far away is still locked on', () => {
+    put(0, 2500, 1500, 0x3000);
+    loop.tick();
+    expect(isVisibleZylon(state, 0)).toBe(true);
+    expect(state.lockOnMarkers).toBe(LOCK_ON.x | LOCK_ON.y | LOCK_ON.z);
+    expect(state.lockOnLife).toBe(0);
+    // The ROM would not lock it
+    setUp(false);
+    put(0, 2500, 1500, 0x3000);
+    for (let i = 0; i < 30; i++) loop.tick();
+    expect(isLockedOn(state)).toBe(false);
+  });
+
+  it('locks on with the attack computer off, and in the aft view', () => {
+    state.drainAttComp = 0;
+    state.viewMode = ViewMode.Aft;
+    put(1, -900, 400, -3000);
+    loop.tick();
+    expect(isLockedOn(state)).toBe(true);
+    expect(state.plTracked).toBe(1);
+  });
+
+  it('takes the nearest visible Zylon, but leaves a choice made with M alone', () => {
+    state.drainAttComp = 0; // So that the tracking computer does not choose
+    put(0, 0, 0, -2000); // Behind: not visible in the front view
+    put(1, 500, 0, 3000);
+    state.plTracked = 0;
+    loop.tick();
+    expect(state.plTracked).toBe(1);
+
+    put(0, 300, 0, 4000);
+    put(1, 500, 0, 2500);
+    state.plTracked = 3; // The warp marker, after a warp
+    loop.tick();
+    expect(state.plTracked).toBe(1); // The nearer one
+
+    put(0, 300, 0, 2000);
+    put(1, 500, 0, 3000);
+    state.plTracked = 1; // Chosen with M, and still visible
+    loop.tick();
+    expect(state.plTracked).toBe(1);
+  });
+
+  it('a torpedo fired at lock-on kills an off-centre Zylon', () => {
+    put(0, ...OFF_CENTRE);
+    loop.tick();
+    fireAndFly();
+    expect(state.killCount).toBe(1);
+    expect(state.galaxyMap[state.currentSector]).toBe(1);
+  });
+
+  it('a torpedo fired aft kills a Zylon behind us', () => {
+    state.viewMode = ViewMode.Aft;
+    put(0, -1000, 600, -2800);
+    loop.tick();
+    fireAndFly();
+    expect(state.killCount).toBe(1);
+  });
+
+  it('a basestar dies to a locked torpedo', () => {
+    put(0, -800, 500, 0x1400, ShapeType.ZylonBasestar);
+    loop.tick();
+    fireAndFly();
+    expect(state.hitTorpedoAge).toBeGreaterThanOrEqual(15); // Too old for a basestar in the ROM
+    expect(state.killCount).toBe(1);
+  });
+
+  it('the torpedo flies there, it does not jump', () => {
+    put(0, ...OFF_CENTRE);
+    loop.tick();
+    fireTorpedo(state);
+    let last = [coordToSigned(state.getX(3)), coordToSigned(state.getY(3)), coordToSigned(state.getZ(3))];
+    let steps = 0;
+    while (state.killCount === 0 && steps < 255) {
+      loop.tick();
+      const now = [coordToSigned(state.getX(3)), coordToSigned(state.getY(3)), coordToSigned(state.getZ(3))];
+      for (let a = 0; a < 3; a++) expect(Math.abs(now[a] - last[a])).toBeLessThanOrEqual(127);
+      last = now;
+      steps++;
+    }
+    expect(state.killCount).toBe(1);
+    expect(steps).toBeGreaterThan(10);
+  });
+
+  it('turning god off restores ROM lock-on', () => {
+    put(0, ...OFF_CENTRE);
+    loop.tick();
+    expect(isLockedOn(state)).toBe(true);
+    toggleGod(state);
+    put(0, ...OFF_CENTRE);
+    loop.tick();
+    expect(isLockedOn(state)).toBe(false);
+  });
+
+  it('turning god off mid-flight leaves the torpedo to the ROM homing', () => {
+    put(0, ...OFF_CENTRE);
+    loop.tick();
+    fireTorpedo(state);
+    loop.tick();
+    toggleGod(state);
+    const z = state.obj.zVel[3];
+    loop.tick();
+    expect(state.obj.zVel[3]).toBe(z); // Nothing sets the z-velocity any more
+    expect(state.isTracking).toBe(1);
+  });
+
+  it('without god mode, an off-centre Zylon is not locked and the torpedo misses', () => {
+    setUp(false);
+    put(0, ...OFF_CENTRE);
+    loop.tick();
+    expect(isLockedOn(state)).toBe(false);
+    fireTorpedo(state);
+    expect(state.isTracking).toBe(0);
+    for (let i = 0; i < 300 && state.torpedoLife[0] + state.torpedoLife[1] > 0; i++) loop.tick();
+    expect(state.killCount).toBe(0);
+  });
+
+  it('does nothing in a starbase sector or during a warp', () => {
+    for (const change of [{ isStarbaseSector: true }, { warpState: 0x7F as const }]) {
+      setUp(true);
+      Object.assign(state, change);
+      put(0, 0, 0, 2560);
+      state.lockOnMarkers = 0;
+      autoLockOn(state);
+      expect(state.lockOnMarkers).toBe(0);
+    }
   });
 });
