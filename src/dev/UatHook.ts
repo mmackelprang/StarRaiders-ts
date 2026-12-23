@@ -91,6 +91,7 @@ function takeSnapshot({ state: s, screen, graphics }: UatTarget) {
     view: VIEWS[s.viewMode] ?? `unknown view ${s.viewMode}`,
     paused: s.isPaused,
     over: s.isGameOver,
+    godMode: s.godMode,
     /** Why the mission ended; null while the game does not record a reason */
     result: missionResult?.reason ?? null,
     message: messageText(s),

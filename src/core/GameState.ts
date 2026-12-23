@@ -43,6 +43,8 @@ export class GameState {
   // === Mission / mode ===
   missionLevel: MissionLevel = MissionLevel.Novice;
   isDemoMode = false;
+  /** Not in the ROM: the hidden god mode (GodMode.ts). reset() deliberately leaves it alone, so it lasts from mission to mission */
+  godMode = false;
   isGameOver = false;
   isPaused = false;
   /** Outcome of the finished mission, null while playing. Set by endMission(). */
