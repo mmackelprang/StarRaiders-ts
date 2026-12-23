@@ -8,9 +8,11 @@ import { Coordinate, coordToSigned } from '../math/PositionVector';
 import { signedToVel, velToSigned } from '../math/FixedPoint';
 import { BeepPattern, ViewMode } from '../types';
 import { isComputerWorking, LOCK_ON } from './AttackComputer';
-import { isTorpedoInFlight, viewRangeHi } from './Combat';
+import { initExplosion, isTorpedoInFlight, removeTarget, viewRangeHi } from './Combat';
 import { repairAllSubsystems } from './Damage';
 import { drawnShape } from './DrawnShapes';
+import { countZylons } from './GalaxyMap';
+import { endMission } from './Mission';
 import { isTargetAlive } from './Tracking';
 
 /** Fastest velocity a sign-magnitude byte holds, in KM per game step */
@@ -88,4 +90,28 @@ export function steerSureHits(state: GameState): void {
     obj.yVel[i] = signedToVel(vel[1]);
     obj.zVel[i] = signedToVel(vel[2]);
   }
+}
+
+/**
+ * The B key: every Zylon ship in this sector is destroyed, scored as normal kills (+6 for each
+ * ship the chart counts, as processHit does). There is one explosion at a time, so of two ships
+ * the one in view explodes last, and the other simply vanishes.
+ */
+export function clearSector(state: GameState): void {
+  if (!state.godMode || state.warpState !== 0 || state.isStarbaseSector || state.isGameOver) return;
+  const sector = state.currentSector;
+  const ships = state.galaxyMap[sector];
+  if (ships < 1 || ships > 4) return; // Empty, or a starbase (5)
+
+  const live = [0, 1].filter(i => isTargetAlive(state, i));
+  live.sort((a, b) => Number(isVisibleZylon(state, a)) - Number(isVisibleZylon(state, b)));
+  for (const i of live) {
+    initExplosion(state, i);
+    removeTarget(state, i);
+  }
+  state.galaxyMap[sector] = 0;
+  state.isTracking = 0;
+  state.score += 6 * ships;
+  state.killCount += ships;
+  if (countZylons(state) === 0) endMission(state, 'complete');
 }

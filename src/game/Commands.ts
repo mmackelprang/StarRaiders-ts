@@ -12,6 +12,7 @@ import { BeepPattern, GameCommand, ViewMode } from '../types';
 import { clearAttackComputer } from './AttackComputer';
 import { fireSecondTorpedo, fireTorpedo, SECOND_SHOT } from './Combat';
 import { setSpeed, toggleShields } from './Controls';
+import { clearSector } from './GodMode';
 import { engageHyperwarp, selectWarp } from './Hyperwarp';
 import { endMission } from './Mission';
 import { switchTarget, viewKeyForTarget } from './Tracking';
@@ -113,6 +114,9 @@ function processCommand(state: GameState, command: GameCommand): void {
       break;
     case GameCommand.AbortMission:
       endMission(state, 'aborted');
+      break;
+    case GameCommand.ClearSector:
+      clearSector(state); // God mode only: KeyboardInput sends it for B only then
       break;
     case GameCommand.Unknown:
       state.newTitlePhrase = 0x10; // "WHATS WRONG?" (asm lines 7191-7192)

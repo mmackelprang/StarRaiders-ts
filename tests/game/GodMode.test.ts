@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameState } from '../../src/core/GameState';
-import { autoLockOn, isVisibleZylon, toggleGod } from '../../src/game/GodMode';
+import { autoLockOn, clearSector, isVisibleZylon, toggleGod } from '../../src/game/GodMode';
+import { processCommands } from '../../src/game/Commands';
 import { isLockedOn, LOCK_ON } from '../../src/game/AttackComputer';
-import { fireTorpedo, processHit, processPlayerHit } from '../../src/game/Combat';
+import { fireTorpedo, isEmptyTarget, processHit, processPlayerHit } from '../../src/game/Combat';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { applyDamage } from '../../src/game/Damage';
 import { subtractEnergy } from '../../src/game/Energy';
@@ -11,7 +12,7 @@ import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { GameLoop } from '../../src/core/GameLoop';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { POS_SIGN_POS } from '../../src/constants';
-import { BeepPattern, HitBadness, MissionLevel, ShapeType, SubSystem, ViewMode } from '../../src/types';
+import { BeepPattern, GameCommand, HitBadness, MissionLevel, ShapeType, SubSystem, ViewMode } from '../../src/types';
 
 describe('god mode', () => {
   it('toggleGod flips the flag and beeps', () => {
@@ -413,5 +414,84 @@ describe('god mode auto lock-on and sure hits (G5)', () => {
       autoLockOn(state);
       expect(state.lockOnMarkers).toBe(0);
     }
+  });
+});
+
+describe('god mode clear sector (G8)', () => {
+  let state: GameState;
+
+  /** A sector of 3 Zylons, two of them in slots 0-1, and one more sector elsewhere */
+  const setUp = (god: boolean) => {
+    seedRandom(7);
+    state = new GameState();
+    state.reset();
+    state.godMode = god;
+    state.galaxyMap.fill(0);
+    state.galaxyMap[0] = 2; // The mission goes on
+    state.currentSector = 40;
+    state.galaxyMap[40] = 3;
+    for (const i of [0, 1]) {
+      state.shapeType[i] = ShapeType.ZylonFighter;
+      state.setX(i, coordFromSigned(300 * i));
+      state.setY(i, coordFromSigned(0));
+      state.setZ(i, coordFromSigned(2000 + 500 * i));
+    }
+    state.isTracking = 1;
+  };
+
+  beforeEach(() => setUp(true));
+
+  it('clears a 3-ship sector', () => {
+    const { score, killCount } = state;
+    clearSector(state);
+    expect(state.galaxyMap[40]).toBe(0);
+    expect(isEmptyTarget(state, 0)).toBe(true);
+    expect(isEmptyTarget(state, 1)).toBe(true);
+    expect(state.score).toBe(score + 18);
+    expect(state.killCount).toBe(killCount + 3);
+    expect(state.isTracking).toBe(0);
+    expect(state.explLife).toBe(0x80);
+    expect(state.isGameOver).toBe(false);
+  });
+
+  it('ends the mission on the last Zylons, once', () => {
+    state.galaxyMap[0] = 0;
+    // A Zylon torpedo is in flight
+    state.shapeType[2] = ShapeType.PhotonTorpedo;
+    state.zylonTorpedoLife = 40;
+    state.setZ(2, coordFromSigned(1000));
+    clearSector(state);
+    expect(state.isGameOver).toBe(true);
+    expect(state.missionResult?.reason).toBe('complete');
+    const result = state.missionResult;
+    clearSector(state);
+    expect(state.missionResult).toBe(result);
+  });
+
+  it('does nothing in a starbase or empty sector, or in warp, or with god off', () => {
+    const cases: [string, () => void][] = [
+      ['starbase', () => { state.galaxyMap[40] = 5; state.isStarbaseSector = true; }],
+      ['empty', () => { state.galaxyMap[40] = 0; }],
+      ['warp', () => { state.warpState = 0x7F; }],
+      ['god off', () => { state.godMode = false; }],
+    ];
+    for (const [, change] of cases) {
+      setUp(true);
+      change();
+      const map = Array.from(state.galaxyMap);
+      const { score, killCount } = state;
+      clearSector(state);
+      expect(Array.from(state.galaxyMap)).toEqual(map);
+      expect(isEmptyTarget(state, 0)).toBe(false);
+      expect(isEmptyTarget(state, 1)).toBe(false);
+      expect([state.score, state.killCount, state.explLife, state.isTracking]).toEqual([score, killCount, 0, 1]);
+    }
+  });
+
+  it('B with god on gives no WHATS WRONG', () => {
+    const phrase = state.newTitlePhrase;
+    processCommands(state, [GameCommand.ClearSector]);
+    expect(state.newTitlePhrase).toBe(phrase);
+    expect(state.galaxyMap[40]).toBe(0);
   });
 });
