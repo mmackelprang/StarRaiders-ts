@@ -264,16 +264,40 @@ describe('god mode auto lock-on and sure hits (G5)', () => {
   });
 
   it('a Zylon off to the side and far away is still locked on', () => {
-    put(0, 2500, 1500, 0x3000);
+    put(0, 2500, 1500, 0x1C00); // Still drawn, below 0x2000 KM
     loop.tick();
     expect(isVisibleZylon(state, 0)).toBe(true);
     expect(state.lockOnMarkers).toBe(LOCK_ON.x | LOCK_ON.y | LOCK_ON.z);
     expect(state.lockOnLife).toBe(0);
     // The ROM would not lock it
     setUp(false);
-    put(0, 2500, 1500, 0x3000);
+    put(0, 2500, 1500, 0x1C00);
     for (let i = 0; i < 30; i++) loop.tick();
     expect(isLockedOn(state)).toBe(false);
+  });
+
+  it('a Zylon too far away to be drawn is not locked on, as at its spawn range', () => {
+    for (const z of [0x2000, 0x3000, 0x7100, 0x7300]) {
+      setUp(true);
+      put(0, 0, 0, z);
+      loop.tick();
+      expect(state.pixelColumn[0]).toBeGreaterThanOrEqual(0); // Projected, but not drawn
+      expect(isVisibleZylon(state, 0)).toBe(false);
+      expect(isLockedOn(state)).toBe(false);
+    }
+  });
+
+  it('with a far, undrawn ship tracked, the near drawn one is locked on and killed', () => {
+    state.drainAttComp = 0; // So that the tracking computer does not choose
+    put(0, 0, 0, 0x7300);
+    put(1, 800, -400, 2560);
+    state.plTracked = 0;
+    loop.tick();
+    expect(state.plTracked).toBe(1);
+    expect(isLockedOn(state)).toBe(true);
+    fireAndFly();
+    expect(state.killCount).toBe(1);
+    expect(state.obj.zHi[0]).not.toBe(0); // The far ship lives on
   });
 
   it('locks on with the attack computer off, and in the aft view', () => {

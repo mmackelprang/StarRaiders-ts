@@ -10,6 +10,7 @@ import { BeepPattern, ViewMode } from '../types';
 import { isComputerWorking, LOCK_ON } from './AttackComputer';
 import { isTorpedoInFlight, viewRangeHi } from './Combat';
 import { repairAllSubsystems } from './Damage';
+import { drawnShape } from './DrawnShapes';
 import { isTargetAlive } from './Tracking';
 
 /** Fastest velocity a sign-magnitude byte holds, in KM per game step */
@@ -26,11 +27,13 @@ export function toggleGod(state: GameState): void {
   state.soundQueue.push({ type: 'beep', pattern: BeepPattern.Acknowledge });
 }
 
-/** A Zylon ship (PLAYER0/1) that the front or aft view shows now. The enemy arrows use this too */
+/**
+ * A Zylon ship (PLAYER0/1) whose shape the front or aft view draws now, so a torpedo can hit it:
+ * nearer than $2000 KM and on screen. The enemy arrows use this too
+ */
 export function isVisibleZylon(state: GameState, i: number): boolean {
   const isSpaceView = state.viewMode === ViewMode.Front || state.viewMode === ViewMode.Aft;
-  return (i === 0 || i === 1) && isSpaceView && isTargetAlive(state, i)
-    && state.pixelColumn[i] >= 0 && state.pixelRow[i] >= 0;
+  return (i === 0 || i === 1) && isSpaceView && isTargetAlive(state, i) && drawnShape(state, i) !== null;
 }
 
 /**
