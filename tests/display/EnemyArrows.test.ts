@@ -67,6 +67,13 @@ describe('enemyArrows', () => {
     }
   });
 
+  it('no arrows on the end screen of a mission', () => {
+    zylon(0, 5000, 0, 1000);
+    expect(enemyArrows(state)).toHaveLength(1);
+    state.isGameOver = true;
+    expect(enemyArrows(state)).toEqual([]);
+  });
+
   it('an on-screen Zylon gives no arrow', () => {
     zylon(0, 0, 0, 2560, 80, 48);
     expect(isVisibleZylon(state, 0)).toBe(true);

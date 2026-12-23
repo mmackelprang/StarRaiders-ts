@@ -6,7 +6,7 @@
 import { GameState } from '../core/GameState';
 import { Coordinate, coordToSigned } from '../math/PositionVector';
 import { signedToVel, velToSigned } from '../math/FixedPoint';
-import { BeepPattern, ViewMode } from '../types';
+import { BeepPattern, NoisePattern, ViewMode } from '../types';
 import { isComputerWorking, LOCK_ON } from './AttackComputer';
 import { initExplosion, isTorpedoInFlight, removeTarget, viewRangeHi } from './Combat';
 import { repairAllSubsystems } from './Damage';
@@ -109,6 +109,8 @@ export function clearSector(state: GameState): void {
     initExplosion(state, i);
     removeTarget(state, i);
   }
+  // The noise of a kill, at once: processHit's targetHit waits the torpedo's age for it
+  state.soundQueue.push({ type: 'noise', pattern: NoisePattern.ZylonExplosion });
   state.galaxyMap[sector] = 0;
   state.isTracking = 0;
   state.score += 6 * ships;

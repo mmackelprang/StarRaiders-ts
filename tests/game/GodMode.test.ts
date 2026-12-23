@@ -3,7 +3,7 @@ import { GameState } from '../../src/core/GameState';
 import { autoLockOn, clearSector, isVisibleZylon, toggleGod } from '../../src/game/GodMode';
 import { processCommands } from '../../src/game/Commands';
 import { isLockedOn, LOCK_ON } from '../../src/game/AttackComputer';
-import { fireTorpedo, isEmptyTarget, processHit, processPlayerHit } from '../../src/game/Combat';
+import { checkZylonHit, fireTorpedo, isEmptyTarget, processHit, processPlayerHit } from '../../src/game/Combat';
 import { coordFromSigned, coordToSigned } from '../../src/math/PositionVector';
 import { applyDamage } from '../../src/game/Damage';
 import { subtractEnergy } from '../../src/game/Energy';
@@ -12,7 +12,7 @@ import { engageHyperwarp } from '../../src/game/Hyperwarp';
 import { GameLoop } from '../../src/core/GameLoop';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { POS_SIGN_POS } from '../../src/constants';
-import { BeepPattern, GameCommand, HitBadness, MissionLevel, ShapeType, SubSystem, ViewMode } from '../../src/types';
+import { BeepPattern, GameCommand, HitBadness, MissionLevel, NoisePattern, ShapeType, SubSystem, ViewMode } from '../../src/types';
 
 describe('god mode', () => {
   it('toggleGod flips the flag and beeps', () => {
@@ -112,6 +112,27 @@ describe('god mode survival (G1, G2, G3, G6)', () => {
     expect([state.energyHi, state.energyLo]).toEqual([0x99, 0x99]);
     expect(Array.from(state.subsystemDamage)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(state.hitBadness).toBe(HitBadness.ShieldsHit);
+  });
+
+  it('a meteor that hits with shields down does no harm; without god mode it ends the mission', () => {
+    for (const god of [true, false]) {
+      const state = newGame(god);
+      state.missionLevel = MissionLevel.Commander;
+      state.shapeType[2] = ShapeType.Meteor;
+      state.setX(2, coordFromSigned(0));
+      state.setY(2, coordFromSigned(0));
+      state.setZ(2, coordFromSigned(1)); // z = 0 would mark the slot empty
+      state.zylonTorpedoLife = 60; // METEOR_LIFE, as Maneuver.ts:85 sets it
+      state.shieldsColor = 0;
+      const energy = [state.energyHi, state.energyLo];
+      expect(checkZylonHit(state)).toBe(true);
+      processPlayerHit(state);
+      expect(state.isGameOver).toBe(!god);
+      if (god) {
+        expect([state.energyHi, state.energyLo]).toEqual(energy);
+        expect(Array.from(state.subsystemDamage)).toEqual([0, 0, 0, 0, 0, 0]);
+      }
+    }
   });
 
   it('own torpedo on a starbase leaves it on the chart', () => {
@@ -452,6 +473,7 @@ describe('god mode clear sector (G8)', () => {
     expect(state.isTracking).toBe(0);
     expect(state.explLife).toBe(0x80);
     expect(state.isGameOver).toBe(false);
+    expect(state.soundQueue).toContainEqual({ type: 'noise', pattern: NoisePattern.ZylonExplosion });
   });
 
   it('ends the mission on the last Zylons, once', () => {
@@ -485,6 +507,7 @@ describe('god mode clear sector (G8)', () => {
       expect(isEmptyTarget(state, 0)).toBe(false);
       expect(isEmptyTarget(state, 1)).toBe(false);
       expect([state.score, state.killCount, state.explLife, state.isTracking]).toEqual([score, killCount, 0, 1]);
+      expect(state.soundQueue).not.toContainEqual({ type: 'noise', pattern: NoisePattern.ZylonExplosion });
     }
   });
 

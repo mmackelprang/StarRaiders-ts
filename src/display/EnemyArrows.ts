@@ -35,6 +35,7 @@ export interface Point { x: number; y: number }
 export function enemyArrows(state: GameState): EnemyArrow[] {
   const isSpaceView = state.viewMode === ViewMode.Front || state.viewMode === ViewMode.Aft;
   const ships = state.galaxyMap[state.currentSector];
+  if (state.isGameOver) return []; // Not on a mission's end screen
   if (!state.godMode || !isSpaceView || state.warpState !== 0 || state.isStarbaseSector || ships < 1 || ships > 4) {
     return [];
   }
