@@ -22,6 +22,20 @@ export function titleText(state: GameState): string {
   return state.isPaused ? 'PAUSED' : TITLE_PHRASES[state.titlePhrase] ?? '';
 }
 
+/** Center text: 20 char slots, 8px each = 160px */
+export const TITLE_SLOTS = 20;
+
+/** First slot of a centred title text */
+function titleStartSlot(text: string): number {
+  return Math.floor((TITLE_SLOTS - text.length) / 2);
+}
+
+/** Slot after the last character of a centred title text */
+export function titleEndSlot(text: string): number {
+  const shown = text.slice(0, TITLE_SLOTS);
+  return titleStartSlot(shown) + shown.length;
+}
+
 export class TitleLineRenderer {
   /**
    * Render the title line into an ImageData buffer.
@@ -50,10 +64,8 @@ export class TitleLineRenderer {
       }
     }
 
-    // Center text: 20 char slots, 8px each = 160px
-    const maxChars = 20;
-    const displayText = text.slice(0, maxChars);
-    const startCol = Math.floor((maxChars - displayText.length) / 2);
+    const displayText = text.slice(0, TITLE_SLOTS);
+    const startCol = titleStartSlot(displayText);
 
     // Render each character in double-height (GR2 mode)
     for (let i = 0; i < displayText.length; i++) {

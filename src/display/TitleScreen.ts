@@ -21,9 +21,11 @@ export interface TitleScreen {
 /** God mode's marker, in the top right corner of the title bar, in classic graphics */
 export const GOD_MARKER = 'GOD';
 
+/** First column of the classic marker, at the start of a title slot */
+export const GOD_LEFT = PF_WIDTH - GOD_MARKER.length * 8;
+
 export function drawGodMarker(imageData: ImageData): void {
-  const left = PF_WIDTH - GOD_MARKER.length * 8;
-  drawRomTextAt(GOD_MARKER, imageData, left, 4, atariColorToRGB(PFCOLORTAB[5]));
+  drawRomTextAt(GOD_MARKER, imageData, GOD_LEFT, 4, atariColorToRGB(PFCOLORTAB[5]));
 }
 
 /** Texts for every graphics mode */

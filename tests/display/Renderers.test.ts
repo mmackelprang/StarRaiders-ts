@@ -182,6 +182,30 @@ describe('GOD marker', () => {
     expect(counts[1]).toBeGreaterThan(10);
   });
 
+  it('classic: gives way to a phrase that reaches its slots, and only then', () => {
+    /** The title rows with god on equal those with god off: no marker */
+    const isHidden = (phrase: number) => {
+      const shown = [false, true].map(god => {
+        const { screen, pixel } = fakeScreen();
+        const state = new GameState();
+        state.reset();
+        state.titlePhrase = phrase;
+        state.godMode = god;
+        new CompositeRenderer(screen, new DisplayOptions()).render(state);
+        const rows: string[] = [];
+        for (let line = 0; line < TITLE_HEIGHT; line++) for (let c = 0; c < PF_WIDTH; c++) rows.push(pixel(c, line).join());
+        return rows.join('|');
+      });
+      return shown[0] === shown[1];
+    };
+    expect(TITLE_PHRASES[0x67]).toBe('COMPUTER DAMAGED'); // 16 letters: one slot into the marker
+    expect(isHidden(0x67)).toBe(true);
+    expect(isHidden(0x75)).toBe(false); // RED ALERT
+    for (const [phrase, text] of Object.entries(TITLE_PHRASES)) {
+      expect(isHidden(Number(phrase)), text).toBe(text.length >= 16);
+    }
+  });
+
   it('classic: the title screen shows it too', () => {
     const counts = [false, true].map(godMode => {
       const { screen, pixel } = fakeScreen();

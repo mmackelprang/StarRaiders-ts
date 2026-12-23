@@ -58,7 +58,10 @@ export function enemyArrows(state: GameState): EnemyArrow[] {
   return arrows;
 }
 
-/** Where the ray from the view centre meets the edge of the space view, a little inside: column and row */
+/**
+ * Where the ray from the view centre meets the edge of the space view, a little inside: column and row.
+ * The direction must not be zero; enemyArrows never gives a zero one
+ */
 export function edgePoint({ dx, dy }: { dx: number; dy: number }): { column: number; row: number } {
   const halfWidth = PF_CENTER_X - INSET_COLUMNS;
   const halfHeight = Math.min(PF_CENTER_Y, PF_HEIGHT - 1 - PF_CENTER_Y) - INSET_ROWS;
@@ -71,7 +74,7 @@ export function pointOf(column: number, row: number): Point {
   return { x: column * PIXEL_ASPECT, y: row * LINES_PER_ROW + 1 };
 }
 
-/** Filled triangles of an arrow, in scan lines from the top left of the space view; none for 'far' */
+/** Filled triangles of an arrow, in scan lines from the top left of the space view; none for 'far'. An edge direction is non-zero */
 export function arrowTriangles(arrow: EnemyArrow): Point[][] {
   if (arrow.kind === 'far') return [];
   if (arrow.kind === 'behind') {

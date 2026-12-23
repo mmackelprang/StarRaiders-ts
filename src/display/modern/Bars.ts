@@ -35,6 +35,9 @@ export function fillBar(ctx: CanvasRenderingContext2D, top: number, height: numb
   ctx.fillRect(0, top, PF_WIDTH * PIXEL_ASPECT, height);
 }
 
+/** Columns at the right end of the title bar that god mode's marker takes */
+const GOD_ROOM = 18;
+
 /** What the game says now. The word PAUSED stands in the middle of the picture instead, see Screens.ts */
 export function drawTitleBar(ctx: CanvasRenderingContext2D, state: GameState, background: RGB): void {
   fillBar(ctx, 0, TITLE_HEIGHT, background);
@@ -45,9 +48,6 @@ export function drawTitleBar(ctx: CanvasRenderingContext2D, state: GameState, ba
   });
   if (state.godMode) drawGodMarker(ctx, background);
 }
-
-/** Columns at the right end of the title bar that god mode's marker takes */
-const GOD_ROOM = 18;
 
 /** God mode's marker: GOD, small and dim, in the top right corner */
 export function drawGodMarker(ctx: CanvasRenderingContext2D, background: RGB): void {
