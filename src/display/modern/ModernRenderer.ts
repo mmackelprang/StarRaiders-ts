@@ -12,7 +12,7 @@ import { ViewMode } from '../../types';
 import { atariColorToRGB } from '../AtariPalette';
 import { CompositeRenderer } from '../CompositeRenderer';
 import { DisplayOptions } from '../DisplayOptions';
-import { ARROW_COLOR, arrowTriangles, enemyArrows, FAR_HALF, pointOf } from '../EnemyArrows';
+import { ARROW_COLOR, arrowShapes, enemyArrows, FAR_HALF, pointOf } from '../EnemyArrows';
 import { Renderer } from '../Renderer';
 import { ScreenGeometry } from '../ScreenGeometry';
 import { TitleScreen } from '../TitleScreen';
@@ -20,7 +20,7 @@ import { drawStatusBar, drawTitleBar } from './Bars';
 import { ChartView } from './ChartView';
 import { Glide } from './Glide';
 import { drawChartHelp, drawHelp } from './HelpView';
-import { Motion } from './Motion';
+import { Motion, projectSmooth } from './Motion';
 import { css, Glows, RGB } from './Paint';
 import { ScanView } from './ScanView';
 import { drawEndScreen, drawPause, drawTitleScreen, fillTitle } from './Screens';
@@ -68,7 +68,7 @@ export class ModernRenderer implements Renderer {
       if (state.viewMode === ViewMode.LongRangeScan) this.scanView.draw(ctx, state, progress, background);
       else {
         this.spaceView.draw(ctx, state, progress, background, bright);
-        drawEnemyArrows(ctx, state);
+        drawEnemyArrows(ctx, state, motion, progress);
       }
       ctx.restore();
       drawStatusBar(ctx, state, bar);
@@ -109,7 +109,7 @@ export class ModernRenderer implements Renderer {
  * God mode: where the Zylon ships out of sight are, in the space view, from its top left.
  * Arrows at the edge and behind, brackets around a ship too far away to be drawn
  */
-function drawEnemyArrows(ctx: CanvasRenderingContext2D, state: GameState): void {
+function drawEnemyArrows(ctx: CanvasRenderingContext2D, state: GameState, motion: Motion, progress: number): void {
   const arrows = enemyArrows(state);
   if (arrows.length === 0) return;
   ctx.save();
@@ -119,7 +119,11 @@ function drawEnemyArrows(ctx: CanvasRenderingContext2D, state: GameState): void 
   ctx.fillStyle = css(atariColorToRGB(ARROW_COLOR));
   for (const arrow of arrows) {
     if (arrow.kind === 'far') {
-      const { x, y } = pointOf(arrow.column, arrow.row);
+      // Where the ship glides between game steps, as SpaceView places ships; else the classic pixel
+      const object = motion.view(arrow.slot, progress);
+      const distance = object && (state.viewMode === ViewMode.Aft ? -object.z : object.z);
+      const place = object && distance !== null ? projectSmooth(object.x, object.y, distance) : null;
+      const { x, y } = place ? pointOf(place.column, place.row) : pointOf(arrow.column, arrow.row);
       const [side, bar, tip] = [FAR_HALF * 1.3, 0.9, 2];
       for (const sign of [-1, 1]) {
         const edge = x + sign * side - (sign > 0 ? bar : 0);
@@ -130,11 +134,10 @@ function drawEnemyArrows(ctx: CanvasRenderingContext2D, state: GameState): void 
       }
       continue;
     }
-    for (const [a, b, c] of arrowTriangles(arrow)) {
+    for (const [first, ...rest] of arrowShapes(arrow)) {
       const path = new Path2D();
-      path.moveTo(a.x, a.y);
-      path.lineTo(b.x, b.y);
-      path.lineTo(c.x, c.y);
+      path.moveTo(first.x, first.y);
+      for (const p of rest) path.lineTo(p.x, p.y);
       path.closePath();
       ctx.fill(path);
     }

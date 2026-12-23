@@ -16,17 +16,21 @@ import { ViewMode } from '../types';
 export type EnemyArrow =
   /** Off screen: direction from the view centre in columns and rows, screen axes (y down), length 1 */
   | { kind: 'edge'; dx: number; dy: number }
-  /** Projected inside the view but too far to draw: pixelColumn/pixelRow */
-  | { kind: 'far'; column: number; row: number }
+  /** Projected inside the view but too far to draw: pixelColumn/pixelRow, and its slot for smooth motion */
+  | { kind: 'far'; slot: number; column: number; row: number }
   /** On the other side of the ship for this view: drawn at the bottom centre */
   | { kind: 'behind' };
 
-/** Red, unlike the grey Zylons, orange starbases, purple torpedoes and green crosshairs */
-export const ARROW_COLOR = 0x46;
+/**
+ * Bright yellow: it stands out on black, on the green of the shields, on the dark orange of red
+ * alert (0x42) and on the purple of a hit (0x52), and differs from the grey Zylons, purple
+ * torpedoes, green meteors and crosshairs. Orange starbases never share a sector with arrows
+ */
+export const ARROW_COLOR = 0x1E;
 
 /** Edge arrows stand this far inside the space view, in columns and rows */
-const INSET_COLUMNS = 5;
-const INSET_ROWS = 4;
+const INSET_COLUMNS = 7;
+const INSET_ROWS = 6;
 
 /** A point in scan lines from the top left of the space view, in both directions */
 export interface Point { x: number; y: number }
@@ -47,7 +51,7 @@ export function enemyArrows(state: GameState): EnemyArrow[] {
     if (!inFront) {
       arrows.push({ kind: 'behind' });
     } else if (state.pixelColumn[i] >= 0 && state.pixelRow[i] >= 0) {
-      arrows.push({ kind: 'far', column: state.pixelColumn[i], row: state.pixelRow[i] });
+      arrows.push({ kind: 'far', slot: i, column: state.pixelColumn[i], row: state.pixelRow[i] });
     } else {
       // As the projection draws it: +x to the right in both views, +y up
       const x = coordToSigned(state.getX(i));
@@ -75,38 +79,45 @@ export function pointOf(column: number, row: number): Point {
   return { x: column * PIXEL_ASPECT, y: row * LINES_PER_ROW + 1 };
 }
 
-/** Filled triangles of an arrow, in scan lines from the top left of the space view; none for 'far'. An edge direction is non-zero */
-export function arrowTriangles(arrow: EnemyArrow): Point[][] {
+/**
+ * Filled outlines of an arrow, in scan lines from the top left of the space view; none for 'far'.
+ * An edge direction is non-zero
+ */
+export function arrowShapes(arrow: EnemyArrow): Point[][] {
   if (arrow.kind === 'far') return [];
   if (arrow.kind === 'behind') {
     // Turn around: two chevrons pointing down, at the bottom centre
     const x = PF_CENTER_X * PIXEL_ASPECT;
-    return [PF_LINES - 15, PF_LINES - 7].map(y => triangle({ x, y }, 0, 1));
+    return [PF_LINES - 16, PF_LINES - 8].map(y => CHEVRON.map(([dx, dy]) => ({ x: x + dx, y: y + dy })));
   }
   const { column, row } = edgePoint(arrow);
   // In scan lines, as the screen shows it: a column is PIXEL_ASPECT lines wide, a row 2 lines tall
   const ux = arrow.dx * PIXEL_ASPECT;
   const uy = arrow.dy * LINES_PER_ROW;
   const length = Math.hypot(ux, uy);
-  return [triangle(pointOf(column, row), ux / length, uy / length)];
+  const [u, v] = [ux / length, uy / length];
+  const centre = pointOf(column, row);
+  // Along the direction and to its side: a head longer than it is wide, on a shaft
+  return [ARROW.map(([along, side]) => ({ x: centre.x + u * along - v * side, y: centre.y + v * along + u * side }))];
 }
 
-/** An arrowhead around a point, pointing along a unit vector */
-function triangle(centre: Point, ux: number, uy: number): Point[] {
-  const [ahead, behind, half] = [4.5, 3.5, 4];
-  const base = { x: centre.x - ux * behind, y: centre.y - uy * behind };
-  return [
-    { x: centre.x + ux * ahead, y: centre.y + uy * ahead },
-    { x: base.x - uy * half, y: base.y + ux * half },
-    { x: base.x + uy * half, y: base.y - ux * half },
-  ];
-}
+/** An arrow pointing along +x, around its middle: tip, head, shaft. In scan lines */
+const ARROW: readonly [number, number][] = [
+  [10, 0], [-1, 5.5], [-1, 1.7], [-9, 1.7], [-9, -1.7], [-1, -1.7], [-1, -5.5],
+];
+/** A V pointing down, 14 lines wide and 7 tall, with arms 3 lines thick */
+const CHEVRON: readonly [number, number][] = [
+  [-7, -3.5], [0, 0], [7, -3.5], [7, -0.5], [0, 3.5], [-7, -0.5],
+];
 
-/** Whether a point is inside a triangle, on either winding */
-export function isInside(p: Point, [a, b, c]: Point[]): boolean {
-  const side = (u: Point, v: Point) => (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
-  const [s1, s2, s3] = [side(a, b), side(b, c), side(c, a)];
-  return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+/** Whether a point is inside a polygon (even-odd rule) */
+export function isInside(p: Point, polygon: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [a, b] = [polygon[i], polygon[j]];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
+  }
+  return inside;
 }
 
 /** Half the width and height of the brackets of a far marker, in scan lines */
@@ -138,12 +149,12 @@ export function renderEnemyArrows(state: GameState, imageData: ImageData, yOffse
       }
       continue;
     }
-    for (const tri of arrowTriangles(arrow)) {
-      const xs = tri.map(p => p.x / PIXEL_ASPECT);
-      const ys = tri.map(p => p.y);
+    for (const shape of arrowShapes(arrow)) {
+      const xs = shape.map(p => p.x / PIXEL_ASPECT);
+      const ys = shape.map(p => p.y);
       for (let line = Math.floor(Math.min(...ys)); line <= Math.ceil(Math.max(...ys)); line++) {
         for (let column = Math.floor(Math.min(...xs)); column <= Math.ceil(Math.max(...xs)); column++) {
-          if (isInside({ x: (column + 0.5) * PIXEL_ASPECT, y: line + 0.5 }, tri)) plot(column, line);
+          if (isInside({ x: (column + 0.5) * PIXEL_ASPECT, y: line + 0.5 }, shape)) plot(column, line);
         }
       }
     }
