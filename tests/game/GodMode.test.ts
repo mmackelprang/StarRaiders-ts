@@ -5,9 +5,11 @@ import { processHit, processPlayerHit } from '../../src/game/Combat';
 import { applyDamage } from '../../src/game/Damage';
 import { subtractEnergy } from '../../src/game/Energy';
 import { updateGalaxyMovement } from '../../src/game/GalaxyMap';
+import { engageHyperwarp } from '../../src/game/Hyperwarp';
+import { GameLoop } from '../../src/core/GameLoop';
 import { seedRandom } from '../../src/math/FixedPoint';
 import { POS_SIGN_POS } from '../../src/constants';
-import { BeepPattern, HitBadness, MissionLevel, SubSystem } from '../../src/types';
+import { BeepPattern, HitBadness, MissionLevel, SubSystem, ViewMode } from '../../src/types';
 
 describe('god mode', () => {
   it('toggleGod flips the flag and beeps', () => {
@@ -145,5 +147,69 @@ describe('god mode survival (G1, G2, G3, G6)', () => {
     state.zylonTorpedoLife = 40;
     for (let i = 0; i < 50; i++) applyDamage(state);
     expect(Array.from(state.subsystemDamage)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('god mode exact hyperwarp (G7)', () => {
+  const ROW = 0x47;
+  const COLUMN = 0x54;
+  const CHOSEN = (ROW & 0x70) | (COLUMN >>> 3); // 0x4A
+
+  /** A Warrior mission, where the marker veers and the other views warp blind, ready to warp */
+  const engaged = (god: boolean, view: ViewMode) => {
+    seedRandom(1);
+    const state = new GameState();
+    state.reset();
+    state.godMode = god;
+    state.missionLevel = MissionLevel.Warrior;
+    state.galaxyMap.fill(0);
+    state.galaxyMap[0] = 1; // The mission goes on
+    state.warpArrivalRow = ROW;
+    state.warpArrivalColumn = COLUMN;
+    state.viewMode = view;
+    engageHyperwarp(state);
+    return { state, loop: new GameLoop(state) };
+  };
+
+  const finish = (state: GameState, loop: GameLoop) => {
+    for (let f = 0; f < 2000 && state.warpState !== 0; f++) loop.tick();
+    expect(state.warpState).toBe(0);
+  };
+
+  const VIEWS = [ViewMode.Front, ViewMode.Aft, ViewMode.LongRangeScan, ViewMode.GalacticChart];
+
+  it('warp lands on the chosen sector in front, aft, scan and chart views', () => {
+    for (const view of VIEWS) {
+      const { state, loop } = engaged(true, view);
+      expect(state.veerMask).toBe(0);
+      finish(state, loop);
+      expect([state.warpDepartureRow, state.warpDepartureColumn, state.currentSector])
+        .toEqual([ROW, COLUMN, CHOSEN]);
+    }
+  });
+
+  it('without god mode, the warp arrives elsewhere in every view', () => {
+    for (const view of VIEWS) {
+      const { state, loop } = engaged(false, view);
+      expect(state.veerMask).not.toBe(0);
+      finish(state, loop);
+      expect([state.warpDepartureRow, state.warpDepartureColumn]).not.toEqual([ROW, COLUMN]);
+    }
+  });
+
+  it('turning god on mid-warp freezes the arrival where it is', () => {
+    const { state, loop } = engaged(false, ViewMode.Aft);
+    for (let f = 0; f < 200 && state.warpArrivalRow === ROW && state.warpArrivalColumn === COLUMN; f++) {
+      loop.tick();
+    }
+    expect(state.warpState).toBe(0x7F); // Still engaged
+    expect([state.warpArrivalRow, state.warpArrivalColumn]).not.toEqual([ROW, COLUMN]);
+
+    state.godMode = true;
+    const row = state.warpArrivalRow;
+    const column = state.warpArrivalColumn;
+    finish(state, loop);
+    expect([state.warpDepartureRow, state.warpDepartureColumn, state.currentSector])
+      .toEqual([row, column, (row & 0x70) | (column >>> 3)]);
   });
 });
