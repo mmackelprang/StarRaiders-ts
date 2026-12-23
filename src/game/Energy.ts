@@ -12,7 +12,7 @@ import { endMission } from './Mission';
  * Steps of 1 and 10 also cost a point whenever the hundreds digit changes.
  */
 export function subtractEnergy(state: GameState, amount: 1 | 10 | 100): void {
-  if (state.isDemoMode) return;
+  if (state.isDemoMode || state.godMode) return;
 
   const before = (state.energyHi >> 4) * 1000 + (state.energyHi & 0xF) * 100 +
                  (state.energyLo >> 4) * 10 + (state.energyLo & 0xF);

@@ -228,6 +228,7 @@ export function processHit(state: GameState, targetIdx: number): void {
 
   if (state.isStarbaseSector) {
     state.isTracking = 0;
+    if (state.godMode) return; // God mode: the starbase stays
     // Our own starbase: DOCKING removes it once it is off the chart (asm lines 7036-7045)
     state.galaxyMap[sector] = 0;
     state.score -= 3;
@@ -355,13 +356,13 @@ export function processPlayerHit(state: GameState): void {
   if (state.isGameOver) return;
 
   const isAbsorbed = state.shieldsColor !== 0;
-  if (isAbsorbed) applyDamage(state); // Needs the torpedo's lifetime
+  if (isAbsorbed && !state.godMode) applyDamage(state); // Needs the torpedo's lifetime
   // Explosion at torpedo position
   initExplosion(state, 2);
   removeTarget(state, 2);
   state.torpedoDelay = TORPEDO_DELAY;
 
-  if (isAbsorbed) {
+  if (isAbsorbed || state.godMode) { // God mode: the shields take every hit, at no cost
     state.hitBadness = HitBadness.ShieldsHit;
   } else {
     // No shields — destroyed
@@ -370,6 +371,6 @@ export function processPlayerHit(state: GameState): void {
     state.soundQueue.push({ type: 'shipDestroyed' });
   }
 
-  subtractEnergy(state, 100);
+  if (!state.godMode) subtractEnergy(state, 100);
   state.soundQueue.push({ type: 'noise', pattern: NoisePattern.ShieldExplosion });
 }

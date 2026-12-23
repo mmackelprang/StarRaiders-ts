@@ -88,6 +88,7 @@ function sendMessage(state: GameState, titlePhrase: number): void {
 
 /** Starbases that are still surrounded are lost. Asm reference: lines 8901-8936. */
 function destroySurroundedStarbases(state: GameState): void {
+  if (state.godMode) return; // God mode: no starbase is lost
   let isLost = false;
   for (let i = 0; i < GC_SECTORS; i++) {
     if (state.galaxyMap[i] !== STARBASE || !isSurrounded(state, i)) continue;
