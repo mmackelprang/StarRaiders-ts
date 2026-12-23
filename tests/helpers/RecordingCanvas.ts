@@ -135,6 +135,7 @@ export function stubPage(size: { innerWidth: number; innerHeight: number; device
   const doc = Object.assign(new EventTarget(), { hidden: false, getElementById: () => page, createElement, fonts: { add() {} } });
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', doc);
+  vi.stubGlobal('location', { search: '' });
   vi.stubGlobal('Path2D', RecordingPath);
   return { page, created, win, doc };
 }

@@ -119,6 +119,10 @@ export const enum GameCommand {
   /** A letter key that does nothing */
   Unknown = 22,
   ToggleGraphics = 23,
+  /** Not in the ROM: the fifth X in a row turns god mode on or off (see GodMode.ts) */
+  ToggleGod = 24,
+  /** Not in the ROM: B in god mode clears the sector */
+  ClearSector = 25,
 }
 
 /** Why a mission ended */

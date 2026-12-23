@@ -127,7 +127,7 @@ describe('every text, in a narrow, a usual and a wide font', () => {
       options.isHelpOpen = isHelpOpen;
       for (const level of LEVEL_NAMES.keys()) {
         page.context.marks = [];
-        renderer.renderTitle({ level, step: 0, graphics: 'classic' });
+        renderer.renderTitle({ level, step: 0, graphics: 'classic', godMode: false });
         expectTidy(page.context.marks, `title ${level}`);
       }
     }
@@ -506,13 +506,13 @@ describe('pause', () => {
 describe('title screen', () => {
   it('ends with the credit for the original, then the port and its author', () => {
     page.context.marks = [];
-    renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
+    renderer.renderTitle({ level: 0, step: 0, graphics: 'modern', godMode: false });
     expect(words(page.context.marks)).toMatch(/ORIGINAL:D\.NEUBAUER·ATARI1979TYPESCRIPTPORT·MARKMACKELPRANG$/);
   });
 
   it('names the level and lists the keys for graphics and help', () => {
     page.context.marks = [];
-    renderer.renderTitle({ level: 2, step: 0, graphics: 'modern' });
+    renderer.renderTitle({ level: 2, step: 0, graphics: 'modern', godMode: false });
     for (const text of ['STARRAIDERS', 'WARRIOR', 'SPACESTART', 'VGRAPHICS:MODERN', '?F1HELP', 'ATARI1979']) {
       expect(words(page.context.marks)).toContain(text);
     }
@@ -528,7 +528,7 @@ describe('help', () => {
     Object.assign(options, { isHelpOpen: true, hasGamepad });
     if (screen === 'end') Object.assign(state, { isGameOver: true, missionResult: { reason: 'aborted', rankName: 'ACE', classNumber: 1, totalScore: 0 } });
     page.context.marks = [];
-    if (screen === 'title') renderer.renderTitle({ level: 0, step: 0, graphics: 'modern' });
+    if (screen === 'title') renderer.renderTitle({ level: 0, step: 0, graphics: 'modern', godMode: false });
     else renderer.render(state, 1, state.frame + 1);
     const all = texts(page.context.marks);
     const panels = helpPanels(screen, hasGamepad);

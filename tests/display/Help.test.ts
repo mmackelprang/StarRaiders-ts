@@ -525,7 +525,7 @@ describe('help panel', () => {
         ['closing and opening the help, even between two pictures', () => options.handle([GameCommand.ToggleHelp, GameCommand.ToggleHelp])],
         ['switching to modern graphics and back', () => options.handle([GameCommand.ToggleGraphics, GameCommand.ToggleGraphics])],
         ['another view', () => { view(ViewMode.Front); view(ViewMode.GalacticChart); }],
-        ['a new mission', () => renderer.renderTitle({ level: 0, step: 0, graphics: 'classic' })],
+        ['a new mission', () => renderer.renderTitle({ level: 0, step: 0, graphics: 'classic', godMode: false })],
       ])('finds new places after %s', (_, leave) => {
         const before = blocks();
         spoil();

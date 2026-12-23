@@ -16,8 +16,11 @@ export class KeyboardInput {
   /** Space was pressed since the last poll, so that short taps are not lost */
   private pendingTrigger = false;
   private pendingStart = false;
+  /** X presses in a row, for the god mode keyword xxxxx */
+  private xPresses = 0;
 
-  constructor() {
+  /** isGod says whether god mode is on, which gives B a command */
+  constructor(private readonly isGod: () => boolean = () => false) {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
@@ -33,11 +36,19 @@ export class KeyboardInput {
     const command = BINDING_OF_CODE.get(code)?.command;
     if (command !== undefined) e.preventDefault();
     if (e.repeat) return;
+    this.xPresses = code === 'KeyX' ? this.xPresses + 1 : 0;
 
     if (command === 'fire') this.pendingTrigger = true;
     else if (command === 'start') this.pendingStart = true;
     else if (typeof command === 'number') this.pendingCommands.push(command);
+    else if (code === 'KeyB' && this.isGod()) this.pendingCommands.push(GameCommand.ClearSector);
     else if (command === undefined && /^Key[A-Z]$/.test(code)) this.pendingCommands.push(GameCommand.Unknown);
+
+    // X still says WHATS WRONG? as any unused key, the fifth one in a row also toggles god mode
+    if (this.xPresses === 5) {
+      this.pendingCommands.push(GameCommand.ToggleGod);
+      this.xPresses = 0;
+    }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {

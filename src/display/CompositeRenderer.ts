@@ -16,7 +16,7 @@ import { ScreenGeometry } from './ScreenGeometry';
 import { PlayfieldRenderer } from './PlayfieldRenderer';
 import { PlayerRenderer } from './PlayerRenderer';
 import { ControlPanelRenderer } from './ControlPanelRenderer';
-import { TitleLineRenderer, titleText } from './TitleLineRenderer';
+import { TitleLineRenderer, titleEndSlot, titleText } from './TitleLineRenderer';
 import { GalacticChartRenderer } from './GalacticChartRenderer';
 import { LongRangeScanRenderer } from './LongRangeScanRenderer';
 import { GameState } from '../core/GameState';
@@ -29,7 +29,8 @@ import { renderEndScreen } from './EndScreenRenderer';
 import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { ChartHelp, renderHelp } from './HelpRenderer';
-import { TitleScreen, renderTitleScreen } from './TitleScreen';
+import { GOD_LEFT, TitleScreen, drawGodMarker, renderTitleScreen } from './TitleScreen';
+import { ARROW_COLOR, renderEnemyArrows } from './EnemyArrows';
 
 export class CompositeRenderer implements Renderer {
   private screen: ScreenGeometry;
@@ -129,6 +130,8 @@ export class CompositeRenderer implements Renderer {
       if (!isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
       this.playerRenderer.renderPlayers(state, this.imageData, PF_Y_OFFSET);
       if (isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
+      // God mode: where the Zylon ships out of sight are
+      renderEnemyArrows(state, this.imageData, PF_Y_OFFSET, atariColorToRGB(ARROW_COLOR));
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
@@ -157,7 +160,10 @@ export class CompositeRenderer implements Renderer {
     }
 
     // --- Render title line (always, rows 0-15) ---
-    this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0, panelColor);
+    const title = titleText(state);
+    this.titleRenderer.renderToImageData(title, this.imageData, 0, panelColor);
+    // ROM text cannot shrink: the marker gives way while a long phrase reaches its slots
+    if (state.godMode && titleEndSlot(title) * 8 <= GOD_LEFT) drawGodMarker(this.imageData);
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);

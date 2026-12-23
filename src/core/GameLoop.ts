@@ -34,6 +34,7 @@ import { updateTitle } from '../game/Title';
 import { updateAttackComputer } from '../game/AttackComputer';
 import { scanPosition } from '../game/Scan';
 import { updateTracking } from '../game/Tracking';
+import { autoLockOn, steerSureHits } from '../game/GodMode';
 
 export class GameLoop {
   constructor(
@@ -49,6 +50,7 @@ export class GameLoop {
 
     // Phase 25 of the ROM's last loop: after the trigger, before torpedoes move (asm line 3906)
     steerTorpedoes(s);
+    steerSureHits(s); // God mode only
 
     // Phase 1: Sync with VBI (Pacer.ts)
     s.isVbiSync = false;
@@ -141,6 +143,7 @@ export class GameLoop {
     // Phase 23 (asm): Attack and tracking computer. Last here, so that they see this loop's positions
     updateAttackComputer(s);
     updateTracking(s);
+    autoLockOn(s); // God mode only
 
     // Phases 5-6 of the ROM's next loop: draw the PLAYERs
     notePicture(s);

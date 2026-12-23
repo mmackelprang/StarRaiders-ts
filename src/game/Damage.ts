@@ -25,7 +25,7 @@ const DESTROYED_PHRASE: readonly number[] = [0x58, 0x5E, 0x64, 0x6A, 0x6F, 0x73]
  * still have its lifetime, which decides how bad the damage is.
  */
 export function applyDamage(state: GameState): void {
-  if (state.isDemoMode) return;
+  if (state.isDemoMode || state.godMode) return;
 
   // One random number decides whether something is hit, and what. Tries again if that
   // is destroyed already (asm lines 6780-6791).

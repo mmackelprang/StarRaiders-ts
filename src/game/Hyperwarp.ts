@@ -61,6 +61,7 @@ export function engageHyperwarp(state: GameState): void {
 
   // Bits 7..6 of the warp energy pick the veer strength (asm lines 7304-7315)
   state.veerMask = state.missionLevel === MissionLevel.Novice ? 0 : VEERMASKTAB[state.warpEnergy >> 6];
+  if (state.godMode) state.veerMask = 0; // God mode: the marker does not veer
 
   state.newTitlePhrase = 0x11; // "HYPERWARP ENGAGED"
 }
@@ -141,6 +142,7 @@ export function updateHyperwarp(state: GameState): void {
  * its centered position. Asm reference: lines 4760-4784.
  */
 function moveArrivalMarker(state: GameState): void {
+  if (state.godMode) return; // God mode: the warp arrives where it was aimed
   const offset = state.viewMode === ViewMode.Front ? targetMarkerOffset(state) : blindOffset(state);
   if (!offset) return;
   state.warpArrivalColumn = (state.warpTempColumn + offset.columns) & 0x7F;

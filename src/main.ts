@@ -19,9 +19,10 @@ import { InputState } from './input/InputState';
 import { KeyboardInput } from './input/KeyboardInput';
 import { GamepadInput } from './input/GamepadInput';
 import { StepInput } from './input/StepInput';
-import { MissionLevel } from './types';
+import { GameCommand, MissionLevel } from './types';
 import { seedRandom } from './math/FixedPoint';
 import { controlShip } from './game/Commands';
+import { toggleGod } from './game/GodMode';
 import { updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
 import { installUatHook } from './dev/UatHook';
@@ -44,9 +45,12 @@ const clock = new Clock();
 /** What the devices say in this frame */
 const input = new InputState();
 const stepInput = new StepInput();
-const keyboard = new KeyboardInput();
+const keyboard = new KeyboardInput(() => state.godMode);
 const gamepad = new GamepadInput();
 const sound = new SoundEngine();
+
+// The hidden god mode, from the start (GodMode.ts)
+if (new URLSearchParams(location.search).has('god')) state.godMode = true;
 
 // Seed RNG from current time
 seedRandom(Date.now());
@@ -124,6 +128,11 @@ function returnToTitle(): void {
 function pollInput(): void {
   input.resetFrame();
   keyboard.poll(input);
+  // Works on every screen, also while paused
+  if (input.commands.includes(GameCommand.ToggleGod)) {
+    toggleGod(state);
+    input.commands = input.commands.filter(c => c !== GameCommand.ToggleGod);
+  }
   gamepad.poll(input);
   options.handle(input.commands);
   options.hasGamepad = gamepad.isConnected;
@@ -149,6 +158,8 @@ function gameStep(): number {
 function onBlank(): void {
   if (appState === 'title') {
     updateTitleScreen();
+    // For the beep of god mode. The engines are silent at speed 0, which reset() leaves
+    sound.update(state);
     return;
   }
 
@@ -187,7 +198,7 @@ function draw(progress: number, alpha: number): void {
   screen.checkDensity();
   if (appState === 'playing') options.showScreen(state.isGameOver ? 'end' : 'mission');
   const renderer = renderers[options.graphics];
-  if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics });
+  if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics, godMode: state.godMode });
   else renderer.render(state, progress, state.frame + alpha);
 }
 
