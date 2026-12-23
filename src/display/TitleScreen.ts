@@ -3,7 +3,8 @@
 import { PFCOLORTAB } from '../data/ColorTables';
 import { atariColorToRGB } from './AtariPalette';
 import { GraphicsMode } from './GraphicsMode';
-import { drawRomText } from './RomText';
+import { drawRomText, drawRomTextAt } from './RomText';
+import { PF_WIDTH } from '../constants';
 
 export const LEVEL_NAMES = ['NOVICE', 'PILOT', 'WARRIOR', 'COMMANDER'] as const;
 
@@ -13,6 +14,16 @@ export interface TitleScreen {
   /** 0 to 59, for the flashing of the level */
   step: number;
   graphics: GraphicsMode;
+  /** God mode is on: GOD in the top right corner */
+  godMode: boolean;
+}
+
+/** God mode's marker, in the top right corner of the title bar, in classic graphics */
+export const GOD_MARKER = 'GOD';
+
+export function drawGodMarker(imageData: ImageData): void {
+  const left = PF_WIDTH - GOD_MARKER.length * 8;
+  drawRomTextAt(GOD_MARKER, imageData, left, 4, atariColorToRGB(PFCOLORTAB[5]));
 }
 
 /** Texts for every graphics mode */
@@ -27,7 +38,7 @@ export const TITLE_TEXTS = {
 } as const;
 
 /** Draw the title screen in classic style, over the whole picture */
-export function renderTitleScreen(imageData: ImageData, { level, step, graphics }: TitleScreen): void {
+export function renderTitleScreen(imageData: ImageData, { level, step, graphics, godMode }: TitleScreen): void {
   const data = imageData.data;
   const background = atariColorToRGB(PFCOLORTAB[9]);
   for (let i = 0; i < data.length; i += 4) data.set([...background, 255], i);
@@ -46,4 +57,5 @@ export function renderTitleScreen(imageData: ImageData, { level, step, graphics 
   drawRomText(TITLE_TEXTS.credits[1], imageData, 176, dim);
   drawRomText(TITLE_TEXTS.port[0], imageData, 194, dim);
   drawRomText(TITLE_TEXTS.port[1], imageData, 206, dim);
+  if (godMode) drawGodMarker(imageData);
 }

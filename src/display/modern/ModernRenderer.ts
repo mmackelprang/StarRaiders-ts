@@ -6,12 +6,13 @@
  */
 
 import { GameState } from '../../core/GameState';
-import { PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT } from '../../constants';
+import { PF_LINES, PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT } from '../../constants';
 import { END_SCREEN_DELAY } from '../../game/Mission';
 import { ViewMode } from '../../types';
 import { atariColorToRGB } from '../AtariPalette';
 import { CompositeRenderer } from '../CompositeRenderer';
 import { DisplayOptions } from '../DisplayOptions';
+import { ARROW_COLOR, arrowTriangles, enemyArrows, FAR_HALF, pointOf } from '../EnemyArrows';
 import { Renderer } from '../Renderer';
 import { ScreenGeometry } from '../ScreenGeometry';
 import { TitleScreen } from '../TitleScreen';
@@ -20,7 +21,7 @@ import { ChartView } from './ChartView';
 import { Glide } from './Glide';
 import { drawChartHelp, drawHelp } from './HelpView';
 import { Motion } from './Motion';
-import { Glows, RGB } from './Paint';
+import { css, Glows, RGB } from './Paint';
 import { ScanView } from './ScanView';
 import { drawEndScreen, drawPause, drawTitleScreen, fillTitle } from './Screens';
 import { SpaceView } from './SpaceView';
@@ -65,7 +66,10 @@ export class ModernRenderer implements Renderer {
       ctx.save();
       ctx.translate(0, PF_Y_OFFSET);
       if (state.viewMode === ViewMode.LongRangeScan) this.scanView.draw(ctx, state, progress, background);
-      else this.spaceView.draw(ctx, state, progress, background, bright);
+      else {
+        this.spaceView.draw(ctx, state, progress, background, bright);
+        drawEnemyArrows(ctx, state);
+      }
       ctx.restore();
       drawStatusBar(ctx, state, bar);
     }
@@ -99,4 +103,41 @@ export class ModernRenderer implements Renderer {
     pageCtx.setTransform(width / (PF_WIDTH * PIXEL_ASPECT), 0, 0, height / SCREEN_HEIGHT, 0, 0);
     return pageCtx;
   }
+}
+
+/**
+ * God mode: where the Zylon ships out of sight are, in the space view, from its top left.
+ * Arrows at the edge and behind, brackets around a ship too far away to be drawn
+ */
+function drawEnemyArrows(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const arrows = enemyArrows(state);
+  if (arrows.length === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, PF_WIDTH * PIXEL_ASPECT, PF_LINES);
+  ctx.clip();
+  ctx.fillStyle = css(atariColorToRGB(ARROW_COLOR));
+  for (const arrow of arrows) {
+    if (arrow.kind === 'far') {
+      const { x, y } = pointOf(arrow.column, arrow.row);
+      const [side, bar, tip] = [FAR_HALF * 1.3, 0.9, 2];
+      for (const sign of [-1, 1]) {
+        const edge = x + sign * side - (sign > 0 ? bar : 0);
+        ctx.fillRect(edge, y - FAR_HALF, bar, 2 * FAR_HALF);
+        const tipLeft = sign > 0 ? edge - tip + bar : edge;
+        ctx.fillRect(tipLeft, y - FAR_HALF, tip, bar);
+        ctx.fillRect(tipLeft, y + FAR_HALF - bar, tip, bar);
+      }
+      continue;
+    }
+    for (const [a, b, c] of arrowTriangles(arrow)) {
+      const path = new Path2D();
+      path.moveTo(a.x, a.y);
+      path.lineTo(b.x, b.y);
+      path.lineTo(c.x, c.y);
+      path.closePath();
+      ctx.fill(path);
+    }
+  }
+  ctx.restore();
 }

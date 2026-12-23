@@ -16,7 +16,7 @@ function shape(image: ImageData, top: number, rows: number): string {
 
 it('ends with the credit for the original, then the port and its author, in classic graphics', () => {
   const title = picture();
-  renderTitleScreen(title, { level: 0, step: 0, graphics: 'classic' });
+  renderTitleScreen(title, { level: 0, step: 0, graphics: 'classic', godMode: false });
   const expected = picture();
   const lines = ['ORIGINAL: D.NEUBAUER', 'ATARI 1979', 'TYPESCRIPT PORT', 'MARK MACKELPRANG'];
   lines.forEach((line, i) => drawRomText(line, expected, [164, 176, 194, 206][i], [255, 255, 255]));

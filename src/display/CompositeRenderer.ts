@@ -29,7 +29,8 @@ import { renderEndScreen } from './EndScreenRenderer';
 import { FlashLimiter, SignalColors, panelBackground, signalColors } from './Signals';
 import { DisplayOptions } from './DisplayOptions';
 import { ChartHelp, renderHelp } from './HelpRenderer';
-import { TitleScreen, renderTitleScreen } from './TitleScreen';
+import { TitleScreen, drawGodMarker, renderTitleScreen } from './TitleScreen';
+import { ARROW_COLOR, renderEnemyArrows } from './EnemyArrows';
 
 export class CompositeRenderer implements Renderer {
   private screen: ScreenGeometry;
@@ -129,6 +130,8 @@ export class CompositeRenderer implements Renderer {
       if (!isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
       this.playerRenderer.renderPlayers(state, this.imageData, PF_Y_OFFSET);
       if (isOnTop) renderAttackComputer(state, this.imageData, PF_Y_OFFSET);
+      // God mode: where the Zylon ships out of sight are
+      renderEnemyArrows(state, this.imageData, PF_Y_OFFSET, atariColorToRGB(ARROW_COLOR));
 
       // Normal control panel with live values
       this.panelRenderer.updateFromState(state);
@@ -158,6 +161,7 @@ export class CompositeRenderer implements Renderer {
 
     // --- Render title line (always, rows 0-15) ---
     this.titleRenderer.renderToImageData(titleText(state), this.imageData, 0, panelColor);
+    if (state.godMode) drawGodMarker(this.imageData);
 
     // --- Put to canvas ---
     this.screen.ctx.putImageData(this.imageData, 0, 0);

@@ -1,4 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { GameState } from '../../src/core/GameState';
+import { CompositeRenderer } from '../../src/display/CompositeRenderer';
+import { DisplayOptions } from '../../src/display/DisplayOptions';
+import { drawTitleBar } from '../../src/display/modern/Bars';
+import { drawTitleScreen } from '../../src/display/modern/Screens';
+import { fakeScreen, stubPage } from '../helpers/RecordingCanvas';
 import { romCharBitmap } from '../../src/data/RomCharset';
 import { CHARSET } from '../../src/data/CharacterSet';
 import { PLSHAPOFFTAB, PLSHAPCOLORTAB, PLSHAPBRITTAB, shapeLines } from '../../src/data/ShapeMetadata';
@@ -7,7 +13,7 @@ import { PANELTXTTAB } from '../../src/data/PanelLayout';
 import { TITLE_PHRASES } from '../../src/data/PhraseTable';
 import { atariColorToRGB } from '../../src/display/AtariPalette';
 import { PFCOLORTAB } from '../../src/data/ColorTables';
-import { SCREEN_HEIGHT, PF_Y_OFFSET, PANEL_Y_OFFSET, TITLE_HEIGHT, PANEL_HEIGHT } from '../../src/constants';
+import { PF_WIDTH, SCREEN_HEIGHT, PF_Y_OFFSET, PANEL_Y_OFFSET, TITLE_HEIGHT, PANEL_HEIGHT } from '../../src/constants';
 
 describe('Screen Layout Constants', () => {
   it('screen height = title + playfield + panel', () => {
@@ -145,6 +151,62 @@ describe('Title Phrases', () => {
   it('all phrase texts fit in 20 chars', () => {
     for (const [, text] of Object.entries(TITLE_PHRASES)) {
       expect(text.length, `"${text}"`).toBeLessThanOrEqual(20);
+    }
+  });
+});
+
+describe('GOD marker', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Lit pixels, that differ from the bar, in the right end of the title rows */
+  function rightEndPixels(pixel: (column: number, line: number) => number[]): number {
+    const bar = pixel(0, 0).join();
+    let count = 0;
+    for (let line = 0; line < TITLE_HEIGHT; line++) {
+      for (let column = PF_WIDTH - 24; column < PF_WIDTH; column++) if (pixel(column, line).join() !== bar) count++;
+    }
+    return count;
+  }
+
+  it('classic: the title row has extra lit pixels at the right end with god on', () => {
+    const counts = [false, true].map(god => {
+      const { screen, pixel } = fakeScreen();
+      const state = new GameState();
+      state.reset();
+      state.titlePhrase = 0;
+      state.godMode = god;
+      new CompositeRenderer(screen, new DisplayOptions()).render(state);
+      return rightEndPixels(pixel);
+    });
+    expect(counts[0]).toBe(0);
+    expect(counts[1]).toBeGreaterThan(10);
+  });
+
+  it('classic: the title screen shows it too', () => {
+    const counts = [false, true].map(godMode => {
+      const { screen, pixel } = fakeScreen();
+      new CompositeRenderer(screen, new DisplayOptions()).renderTitle({ level: 0, step: 0, graphics: 'classic', godMode });
+      return rightEndPixels(pixel);
+    });
+    expect(counts[0]).toBe(0);
+    expect(counts[1]).toBeGreaterThan(10);
+  });
+
+  it('modern: drawTitleBar and the title screen write GOD with god on only', () => {
+    const { page } = stubPage({ innerWidth: 1280, innerHeight: 2000 });
+    const ctx = page.context as unknown as CanvasRenderingContext2D;
+    const state = new GameState();
+    state.reset();
+    // Spaced letters are drawn one by one
+    const gods = () => page.context.marks.filter(m => m.kind === 'text').map(m => m.text).join('').split('GOD').slice(1);
+    for (const god of [false, true]) {
+      state.godMode = god;
+      page.context.marks = [];
+      drawTitleBar(ctx, state, atariColorToRGB(PFCOLORTAB[9]));
+      expect(gods(), `bar, god ${god}`).toHaveLength(god ? 1 : 0);
+      page.context.marks = [];
+      drawTitleScreen(ctx, { level: 0, step: 0, graphics: 'modern', godMode: god });
+      expect(gods(), `title, god ${god}`).toHaveLength(god ? 1 : 0);
     }
   });
 });

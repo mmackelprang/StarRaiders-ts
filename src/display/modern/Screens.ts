@@ -4,7 +4,7 @@ import { PF_CENTER_X, PF_WIDTH, PF_Y_OFFSET, PIXEL_ASPECT, SCREEN_HEIGHT } from 
 import { MissionResult } from '../../types';
 import { endScreenTexts } from '../EndScreenRenderer';
 import { LEVEL_NAMES, TITLE_TEXTS, TitleScreen } from '../TitleScreen';
-import { fillBar } from './Bars';
+import { drawGodMarker, fillBar } from './Bars';
 import { CHART_STRIP } from './ChartView';
 import { drawKeyText } from './HelpView';
 import { BLACK, COLORS, css, mix, pulse, roundRect } from './Paint';
@@ -18,8 +18,9 @@ export function fillTitle(ctx: CanvasRenderingContext2D): void {
   fillBar(ctx, 0, SCREEN_HEIGHT, COLORS.bar);
 }
 
-export function drawTitleScreen(ctx: CanvasRenderingContext2D, { level, step, graphics }: TitleScreen): void {
+export function drawTitleScreen(ctx: CanvasRenderingContext2D, { level, step, graphics, godMode }: TitleScreen): void {
   fillTitle(ctx);
+  if (godMode) drawGodMarker(ctx, COLORS.bar);
   drawText(ctx, TITLE_TEXTS.name, MIDDLE, 48, { ...centered, size: 19, color: COLORS.orange, weight: 700, spacing: 0.04 });
 
   drawText(ctx, TITLE_TEXTS.level, MIDDLE, 92, { ...centered, size: 5.2, color: COLORS.mint, spacing: 0.12 });

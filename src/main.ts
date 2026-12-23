@@ -198,7 +198,7 @@ function draw(progress: number, alpha: number): void {
   screen.checkDensity();
   if (appState === 'playing') options.showScreen(state.isGameOver ? 'end' : 'mission');
   const renderer = renderers[options.graphics];
-  if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics });
+  if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics, godMode: state.godMode });
   else renderer.render(state, progress, state.frame + alpha);
 }
 
