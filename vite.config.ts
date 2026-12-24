@@ -5,6 +5,8 @@ import { resolve } from 'path';
 const LICENCE = 'src/assets/fonts/Inter-LICENSE.txt';
 
 export default defineConfig(({ command }) => ({
+  // Relative paths, so the build works in a subfolder such as GitHub Pages' /StarRaiders-ts/
+  base: './',
   plugins: [{
     name: 'font-licence',
     // The font may only be passed on together with its licence
