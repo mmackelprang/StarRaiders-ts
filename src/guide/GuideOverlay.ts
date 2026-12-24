@@ -44,6 +44,7 @@ export class GuideOverlay {
     this.panel.id = 'guide-panel';
     this.panel.hidden = true;
     this.panel.setAttribute('role', 'dialog');
+    this.panel.setAttribute('aria-modal', 'true');
     this.panel.setAttribute('aria-label', 'How to play');
     document.body.append(this.button, this.panel);
 
@@ -80,6 +81,8 @@ export class GuideOverlay {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    // The frame keeps the focus otherwise, and with it the keys
+    (document.activeElement as HTMLElement | null)?.blur();
     this.panel.hidden = true;
     window.focus();
     this.hooks.onClose();

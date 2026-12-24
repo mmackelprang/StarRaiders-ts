@@ -23,9 +23,16 @@ export async function run(game) {
     (await isOpen()) && back === 'Back to the game' && tables >= 5 && keys.includes('Space'), { back, tables });
   await game.screenshot('guide-open');
 
+  // A gamepad waits too: its button would start a mission behind the guide
+  await game.gamepad({ buttons: [0] });
+  let state = await game.step(5);
+  await game.gamepad({ buttons: [] });
+  state = await game.step(2);
+  game.expect('a gamepad button does nothing while the guide is open', state.screen === 'title', state.screen);
+
   await page.keyboard.press('Escape');
   await closing();
-  let state = await game.step(1);
+  state = await game.step(1);
   game.expect('Esc closes the guide and stays on the title screen', !(await isOpen()) && state.screen === 'title',
     { open: await isOpen(), screen: state.screen });
 
@@ -47,6 +54,10 @@ export async function run(game) {
   const later = await game.step(30);
   game.expect('the mission waits while the guide is open', opened.paused && later.tick === opened.tick,
     { paused: opened.paused, ticks: [opened.tick, later.tick] });
+  await game.gamepad({ buttons: [0], axes: [1, 0] });
+  await game.step(5);
+  await game.gamepad({ buttons: [] });
+  await game.step(2);
 
   await page.keyboard.press('Escape');
   await closing();
@@ -54,6 +65,10 @@ export async function run(game) {
   game.expect('Esc in the guide goes back to the mission, which goes on',
     !(await isOpen()) && state.screen === 'playing' && !state.over && !state.paused,
     { open: await isOpen(), over: state.over, result: state.result, paused: state.paused });
+  state = await game.step(3);
+  game.expect('a gamepad pressed while the guide was open fires nothing afterwards',
+    !state.objects.slice(3).some(o => o.active), state.objects.slice(3).map(o => o.active));
+  await game.gamepad(null);
 
   await game.press('p');
   await button.click();

@@ -142,6 +142,12 @@ function returnToTitle(): void {
 /** Read the input devices, and carry out the commands that work on every screen */
 function pollInput(): void {
   input.resetFrame();
+  // While the guide is open no device reaches the game: its frame has the keys, and a gamepad waits
+  if (guide?.isOpen) {
+    input.joystickX = 0;
+    input.joystickY = 0;
+    return;
+  }
   keyboard.poll(input);
   // Works on every screen, also while paused
   if (input.commands.includes(GameCommand.ToggleGod)) {
