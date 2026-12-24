@@ -11,7 +11,7 @@ TypeScript port of Star Raiders (Atari, 1979) — a faithful line-by-line transl
 ```bash
 npm run dev          # Vite dev server on localhost:3000
 npm run build        # Type-check (tsc) then bundle to dist/
-npm test             # Single run, 1081 tests (vitest run)
+npm test             # Single run, 1090 tests (vitest run)
 npm run test:watch   # Watch mode (vitest)
 npm run uat          # Play the game in a real browser, about 30 s (docs/uat/README.md)
 ```
@@ -38,6 +38,7 @@ A step can start in the middle of a frame. Use `GameState.frame` for real time, 
 - **`display/`** — Pure renderers (read `GameState`, write to `ImageData`). `Signals` has the background colors for shields, alert and hits (at most 3 flashes a second); `Instruments` computes what the control panel says about the tracked target; `HelpRenderer` draws the help over the finished picture; `EnemyArrows` points to the Zylons the view does not show, in god mode. `modern/` draws every screen again as smooth shapes and text, with nothing from the classic renderers but their colors (`signals`, `panelColor`) and shared texts; it works in scan lines in both directions, and `Motion` and `Glide` blend between game steps. Native resolution 160×224 scan lines: 0-15 title bar, 16-207 space view, 208-223 control panel. A playfield row (`pixelRow`, 0-95) is 2 lines tall; a ship-shape row is 1 line tall. `ScreenGeometry` fills the window at the NTSC 12:7 pixel aspect ratio: it enlarges the buffer in whole steps, then scales that down smoothly so pixels stay even. The V key switches between two `Renderer`s that each draw every screen, `CompositeRenderer` (classic) and `modern/ModernRenderer`. Renderers never change `GameState` or use the game's random numbers (`Shimmer` has its own).
 - **`game/`** — Combat (torpedoes hit when the drawn shapes touch, by the tables in `DrawnShapes`), Tracking (which target the instruments follow, and with T on the view that shows it), AttackComputer, Homing (torpedoes fired at full lock-on follow their target), Scan, Damage, Docking, GalaxyMap, Controls, Hyperwarp, Maneuver (Zylon ships, their torpedoes, meteors), Energy, Scoring, Mission (`endMission` is the only code that ends a mission), GodMode (a hidden cheat: type `xxxxx` or load with `?god`; ROM files read `state.godMode` in one-line guards, which must stay)
 - **`input/`** — `KeyBindings` is the only list of keys and buttons, for input and help alike. `KeyboardInput` + `GamepadInput` both write to shared `InputState` struct; `StepInput` collects it until the next game step
+- **`guide/`** — The player guide, `guide.html` at the root (a second page of the build): `Controls` makes its controls table from `KeyBindings`, with a test that every action has words; `GuideOverlay` opens it over the game from a "How to play" button (title screen, end screen, paused, or help open), pauses a running mission, and keeps keys from the game while open. Player documentation lives in `guide.html`, not the README
 - **`audio/`** — `SoundEngine` empties `GameState.soundQueue`, which game code fills; `PokeyDriver` computes POKEY's registers as the ROM does (no Web Audio); `AudioMixer` plays them. Uses `Math.random`, never the game's `randomByte()`
 
 ### Space Object Model

@@ -26,6 +26,7 @@ import { toggleGod } from './game/GodMode';
 import { updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
 import { installUatHook } from './dev/UatHook';
+import { GuideOverlay, showsGuideButton } from './guide/GuideOverlay';
 
 // --- Bootstrap ---
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
@@ -48,6 +49,20 @@ const stepInput = new StepInput();
 const keyboard = new KeyboardInput(() => state.godMode);
 const gamepad = new GamepadInput();
 const sound = new SoundEngine();
+
+// The player guide over the game. A mission that was running waits for it, paused
+let pausedByGuide = false;
+const guide = document.body ? new GuideOverlay({
+  onOpen() {
+    if (appState !== 'playing' || state.isGameOver || state.isPaused) return;
+    state.isPaused = true;
+    pausedByGuide = true;
+  },
+  onClose() {
+    if (pausedByGuide && appState === 'playing') state.isPaused = false;
+    pausedByGuide = false;
+  },
+}) : null;
 
 // The hidden god mode, from the start (GodMode.ts)
 if (new URLSearchParams(location.search).has('god')) state.godMode = true;
@@ -200,6 +215,9 @@ function draw(progress: number, alpha: number): void {
   const renderer = renderers[options.graphics];
   if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics, godMode: state.godMode });
   else renderer.render(state, progress, state.frame + alpha);
+  guide?.showButton(showsGuideButton({
+    isTitle: appState === 'title', isGameOver: state.isGameOver, isPaused: state.isPaused, isHelpOpen: options.isHelpOpen,
+  }));
 }
 
 // Start the frame loop
