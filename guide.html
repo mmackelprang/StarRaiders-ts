@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How to play Star Raiders</title>
+  <meta name="description" content="How to play the browser version of Star Raiders: a quick start, all controls, and the full rules.">
+</head>
+<body>
+  <header class="top">
+    <h1>Star Raiders <span>How to play</span></h1>
+    <a class="play" href="./">Play the game</a>
+  </header>
+
+  <main>
+    <nav aria-label="Contents">
+      <ul>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#controls">Controls</a></li>
+        <li><a href="#mission">Your mission</a></li>
+        <li><a href="#chart">The galactic chart</a></li>
+        <li><a href="#combat">Combat</a></li>
+        <li><a href="#energy">Energy</a></li>
+        <li><a href="#damage">Damage</a></li>
+        <li><a href="#hyperwarp">Hyperwarp</a></li>
+        <li><a href="#scoring">Score and rank</a></li>
+      </ul>
+    </nav>
+
+    <section id="quick-start" class="quick">
+      <h2>Quick start</h2>
+      <p class="lead">You fly a starship. Zylon ships are attacking. Find them and shoot them down!</p>
+      <ol>
+        <li><strong>Start.</strong> Press <kbd>←</kbd> or <kbd>→</kbd> to pick a level. <em>Novice</em> is the easiest. Then press <kbd>Space</kbd>.</li>
+        <li><strong>Shields up.</strong> Press <kbd>S</kbd>. Space looks a little different while your shields are on.</li>
+        <li><strong>Fly.</strong> Press <kbd>5</kbd>. The number keys set your speed, and <kbd>0</kbd> stops.</li>
+        <li><strong>Fight.</strong> When the screen flashes <em>RED ALERT</em>, Zylons are near. Steer with the <kbd>arrow keys</kbd> to put one in the middle, then press <kbd>Space</kbd> to fire.</li>
+        <li><strong>Aim better.</strong> Press <kbd>C</kbd> for crosshairs.</li>
+        <li><strong>Find more Zylons.</strong> Press <kbd>G</kbd> for the map. Move the blinking marker with the <kbd>arrow keys</kbd> to a sector with Zylons, and press <kbd>H</kbd> to jump there.</li>
+        <li><strong>Low on energy?</strong> Jump to a starbase on the map and park next to it. See <a href="#energy">Energy</a>.</li>
+      </ol>
+      <p class="tip">Lost? Press <kbd>?</kbd> in the game to see all the keys. The sound starts after your first key press.</p>
+    </section>
+
+    <section id="controls">
+      <h2>Controls</h2>
+      <p>The game needs a keyboard or a gamepad. Press <kbd>?</kbd> or <kbd>F1</kbd> at any time, also on the title screen and while paused, to see the keys in the game. During a mission they stand at the edges of the view and the game shows through, so you can go on fighting.</p>
+      <div id="controls-table">
+        <noscript><p>Press <kbd>?</kbd> in the game to see all the keys.</p></noscript>
+      </div>
+      <p><strong>Classic</strong> graphics (<kbd>V</kbd>) show the game as the Atari did. <strong>Modern</strong> graphics draw the same places, information, colors and rules as smooth shapes and text that glide instead of jumping.</p>
+      <p>A gamepad's keys show in the game's help once the browser has seen the gamepad: press one of its buttons.</p>
+    </section>
+
+    <section id="mission">
+      <h2>Your mission</h2>
+      <p>Destroy all Zylon ships on the galactic chart before they surround and destroy your starbases. Watch your energy: running out ends your mission.</p>
+    </section>
+
+    <section id="chart">
+      <h2>The galactic chart</h2>
+      <p>Press <kbd>G</kbd> to see the map. It is a grid of 16 by 8 sectors, and each sector may hold:</p>
+      <ul>
+        <li><strong>empty space</strong>,</li>
+        <li><strong>a group of up to 4 Zylon ships</strong> (one icon stands for one or two ships, then one for three and one for four, as in the original),</li>
+        <li><strong>a starbase</strong>, where you dock for repairs and energy.</li>
+      </ul>
+      <p>Two dots flicker on the chart: your ship and the hyperwarp destination. In modern graphics your ship is a white dot in a pulsing sector, and the destination is a ring. Move the destination with the arrow keys, then press <kbd>H</kbd> to start the hyperwarp. The front view opens by itself so that you can steer.</p>
+      <p>Below the grid the chart shows what this warp costs in energy, the Zylon ships in the chosen sector, the star date, and a letter for each part of your ship (photon torpedoes, engines, shields, computer, long-range scan, radio). A letter changes color when that part is damaged, and again when it is destroyed.</p>
+      <p>Zylons slowly advance toward your starbases. When they hold the sectors to the north, east, south and west of one, the title line warns <em>STARBASE SURROUNDED</em>. Destroy one of the four groups before they move again, or the starbase is lost.</p>
+    </section>
+
+    <section id="combat">
+      <h2>Combat</h2>
+      <p>When you enter a sector with Zylons, the title line shows <em>RED ALERT</em> and the background flashes. You see the enemy ships in the front view. Steer with the arrow keys and press <kbd>Space</kbd> to fire photon torpedoes. Up to two can fly at a time, from the left and right barrels in turn.</p>
+      <p>Time slows down while something explodes or you steer, as on the original machine.</p>
+      <p>A torpedo must touch a ship as it is drawn, and torpedoes sparkle, so a shot that only grazes a ship can miss. Aim with the <strong>crosshairs</strong> of the attack computer (<kbd>C</kbd>). A Zylon basestar, which flickers in all colors, can only be destroyed from close up.</p>
+      <p>The box at the lower right shows where the tracked target is. Its marks light up one after another: left and right when the target is level sideways, then the vertical ones, and those at the bottom when it is in range too. With all of them lit your torpedoes follow the target, and one press fires both barrels unless you let go at once. That costs twice the energy. The aft view has no lock-on.</p>
+      <p>The control panel shows the tracked target, and below that its bearings and range. Hold <kbd>→</kbd> while the first bearing (theta) is positive, and <kbd>↓</kbd>, which lifts the nose, while the second (phi) is positive, until both are 00. A minus sign before the range means the target is behind you. Press <kbd>M</kbd> to track the other ship. The <strong>long-range scan</strong> (<kbd>L</kbd>) shows your surroundings from above: whatever is ahead of you is above your ship.</p>
+      <p>New ships appear far ahead and come to you. They fly past, turn around and attack again, and turning away does not shake them off. While a ship is near and about level with you, it shoots again soon after its last torpedo is gone. Its torpedoes home in on you, the more so the higher the level. On all levels but Novice ships also shoot from behind, so watch for the minus sign before the range and use the aft view (<kbd>A</kbd>). You can shoot down a Zylon torpedo.</p>
+      <p>With the attack computer (<kbd>C</kbd>) and <strong>tracking</strong> (<kbd>T</kbd>) both on, the view turns aft by itself when the tracked target passes you, and back to the front when it is ahead again. The ship that fires becomes the target. As in the original, <kbd>F</kbd> and <kbd>A</kbd> then have no lasting effect while the target is on the other side; turn <kbd>T</kbd> off to look around freely. The scan and the chart stay open. If you start a warp in the aft view, the front view opens so that you can steer. A warp away from a starbase ends in the aft view, unless you open the scan or the chart again, because the starbase is behind you.</p>
+      <p><strong>Meteors</strong> drift through every sector without a starbase. They are worth nothing, but hit like a torpedo.</p>
+      <p>Raise your shields (<kbd>S</kbd>) before you enter a sector: space is then tinted. A hit then flashes the screen and may damage a part of your ship, which the title line reports. <strong>If your shields are down, one hit destroys your ship.</strong></p>
+    </section>
+
+    <section id="energy">
+      <h2>Energy</h2>
+      <p>Your energy starts at 9999, and everything uses some:</p>
+      <ul>
+        <li><strong>life support</strong>, a little all the time,</li>
+        <li><strong>shields</strong>, a lot while they are on,</li>
+        <li><strong>the attack computer</strong>, some while it is on,</li>
+        <li><strong>engines</strong>, more the faster you fly.</li>
+      </ul>
+      <p>Watch it on the control panel. To refuel and repair everything, dock at a starbase: warp to its sector, fly up to it, and stop (speed <kbd>0</kbd>) when it is close and just above the middle of the front view. Stay still until the transfer vessel reaches you.</p>
+    </section>
+
+    <section id="damage">
+      <h2>Damage</h2>
+      <p>Enemy hits can damage or destroy six parts of your ship:</p>
+      <table>
+        <thead><tr><th>Part</th><th>When damaged or destroyed</th></tr></thead>
+        <tbody>
+          <tr><td>Photon torpedoes</td><td>Fire from one barrel only, or not at all</td></tr>
+          <tr><td>Engines</td><td>Speed drops at random. When destroyed: at most speed 5 as well</td></tr>
+          <tr><td>Shields</td><td>Damaged: fail for short moments. Destroyed: no protection even when on, so the next hit is fatal</td></tr>
+          <tr><td>Attack computer</td><td>Damaged: bearings and range freeze. Destroyed: no crosshairs and no target box</td></tr>
+          <tr><td>Long-range scan</td><td>Damaged: shows false echoes too. Destroyed: shows only your ship</td></tr>
+          <tr><td>Sub-space radio</td><td>The galactic chart is no longer updated. Destroyed: also no target count, no starbase warnings, and no extra time to save one</td></tr>
+        </tbody>
+      </table>
+      <p>Dock at a starbase to repair everything.</p>
+    </section>
+
+    <section id="hyperwarp">
+      <h2>Hyperwarp</h2>
+      <p>On the galactic chart, move the arrival marker with the arrow keys and press <kbd>H</kbd>. The warp has four phases:</p>
+      <ol>
+        <li><strong>Acceleration:</strong> a target marker appears ahead. Keep it in the middle.</li>
+        <li><strong>Star trail:</strong> stars streak past as you near light speed.</li>
+        <li><strong>Hyperspace:</strong> the farther the jump, the more energy it costs.</li>
+        <li><strong>Deceleration:</strong> you arrive in the new sector.</li>
+      </ol>
+      <p>On higher levels the target marker drifts off course, so steer to keep it centred or you may arrive somewhere else. Stay in the front view there: with another view open when you enter hyperspace, you arrive somewhere else too. Press a speed key (<kbd>0–9</kbd>) during a warp to stop it, which costs 100 energy. You cannot fire during a warp.</p>
+    </section>
+
+    <section id="scoring">
+      <h2>Score and rank</h2>
+      <p>A mission ends when all Zylons are destroyed, when you press <kbd>Esc</kbd>, when your ship is destroyed, or when it runs out of energy. The end screen shows your rank. Press <kbd>Space</kbd> to go back to the title screen.</p>
+      <p>Your score sets your rank, from <em>Galactic Cook</em> to <em>Star Commander</em>, and your class, from 5 to 1. The score counts:</p>
+      <ul>
+        <li><strong>+6</strong> for each Zylon ship destroyed,</li>
+        <li><strong>−3</strong> for each starbase you destroy by accident,</li>
+        <li><strong>−18</strong> for each starbase lost to the Zylons,</li>
+        <li><strong>−1</strong> for each stretch of time that passes, and for each 100 units of energy used,</li>
+        <li>a <strong>bonus</strong> for how the mission ended and for the level.</li>
+      </ul>
+      <p>The levels Novice, Pilot, Warrior and Commander make the Zylons more aggressive, hits more likely to cause damage, and the hyperwarp marker drift more.</p>
+    </section>
+  </main>
+
+  <footer>
+    <a class="play" href="./">Play the game</a>
+    <p>Original game by Doug Neubauer, Atari, 1979. Browser version ported from the original by Mark Mackelprang, from the annotated source by <a href="https://github.com/lwiest/StarRaiders">Lorenz Wiest</a>. A fan preservation project; Star Raiders is a trademark of Atari.</p>
+    <p><a href="https://github.com/mmackelprang/StarRaiders-ts">Source code</a></p>
+  </footer>
+
+  <script type="module" src="/src/guide/main.ts"></script>
+</body>
+</html>

@@ -23,6 +23,15 @@ export default defineConfig(({ command }) => ({
       '@': resolve(__dirname, 'src'),
     },
   },
+  build: {
+    // The game, and the player guide beside it (src/guide)
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        guide: resolve(__dirname, 'guide.html'),
+      },
+    },
+  },
   server: {
     port: 3000,
   },

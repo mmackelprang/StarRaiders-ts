@@ -26,6 +26,7 @@ import { toggleGod } from './game/GodMode';
 import { updateEndScreen } from './game/Mission';
 import { SoundEngine } from './audio/SoundEngine';
 import { installUatHook } from './dev/UatHook';
+import { GuideOverlay, showsGuideButton } from './guide/GuideOverlay';
 
 // --- Bootstrap ---
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
@@ -48,6 +49,20 @@ const stepInput = new StepInput();
 const keyboard = new KeyboardInput(() => state.godMode);
 const gamepad = new GamepadInput();
 const sound = new SoundEngine();
+
+// The player guide over the game. A mission that was running waits for it, paused
+let pausedByGuide = false;
+const guide = document.body ? new GuideOverlay({
+  onOpen() {
+    if (appState !== 'playing' || state.isGameOver || state.isPaused) return;
+    state.isPaused = true;
+    pausedByGuide = true;
+  },
+  onClose() {
+    if (pausedByGuide && appState === 'playing') state.isPaused = false;
+    pausedByGuide = false;
+  },
+}) : null;
 
 // The hidden god mode, from the start (GodMode.ts)
 if (new URLSearchParams(location.search).has('god')) state.godMode = true;
@@ -127,6 +142,12 @@ function returnToTitle(): void {
 /** Read the input devices, and carry out the commands that work on every screen */
 function pollInput(): void {
   input.resetFrame();
+  // While the guide is open no device reaches the game: its frame has the keys, and a gamepad waits
+  if (guide?.isOpen) {
+    input.joystickX = 0;
+    input.joystickY = 0;
+    return;
+  }
   keyboard.poll(input);
   // Works on every screen, also while paused
   if (input.commands.includes(GameCommand.ToggleGod)) {
@@ -200,6 +221,9 @@ function draw(progress: number, alpha: number): void {
   const renderer = renderers[options.graphics];
   if (appState === 'title') renderer.renderTitle({ level: selectedDifficulty, step: titleBlink, graphics: options.graphics, godMode: state.godMode });
   else renderer.render(state, progress, state.frame + alpha);
+  guide?.showButton(showsGuideButton({
+    isTitle: appState === 'title', isGameOver: state.isGameOver, isPaused: state.isPaused, isHelpOpen: options.isHelpOpen,
+  }));
 }
 
 // Start the frame loop

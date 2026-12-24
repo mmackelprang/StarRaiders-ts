@@ -1,0 +1,186 @@
+/* The player guide, in the colors of the title screen and the font of modern graphics */
+
+@font-face {
+  font-family: Inter;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/Inter-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: Inter;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/Inter-Bold.woff2') format('woff2');
+}
+
+:root {
+  --navy: #00285f;
+  --deep: #001a40;
+  --orange: #ffd07a;
+  --pink: #ffb2ff;
+  --green: #a9cbbf;
+  --text: #eef3f1;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--deep);
+  color: var(--text);
+  font: 500 1.125rem/1.6 Inter, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.top, main, footer {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1rem;
+  padding-bottom: 0.75rem;
+  /* The way back to the game stays in sight */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--deep);
+}
+
+/* Anchors land below the sticky bar */
+section { scroll-margin-top: 6rem; }
+
+h1 {
+  margin: 0;
+  color: var(--orange);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+h1 span {
+  display: block;
+  color: var(--pink);
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+}
+
+h2 {
+  margin: 2.5rem 0 0.75rem;
+  color: var(--orange);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+a { color: var(--pink); }
+a:focus-visible, .play:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+
+.play {
+  display: inline-block;
+  padding: 0.7rem 1.4rem;
+  border-radius: 0.5rem;
+  background: var(--orange);
+  color: var(--deep);
+  font-weight: 700;
+  text-decoration: none;
+  letter-spacing: 0.04em;
+}
+.play:hover { background: var(--pink); }
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin: 0;
+  padding: 0.9rem 0;
+  border-top: 1px solid #ffffff22;
+  border-bottom: 1px solid #ffffff22;
+  list-style: none;
+  font-size: 1rem;
+}
+
+.quick {
+  margin-top: 1.5rem;
+  padding: 0.25rem 1.5rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--navy);
+}
+.quick h2 { margin-top: 1.25rem; }
+.quick .lead { font-size: 1.3rem; font-weight: 700; }
+.quick ol { padding-left: 1.4rem; }
+.quick li { margin: 0.6rem 0; font-size: 1.2rem; }
+.tip { color: var(--green); }
+
+em { color: var(--pink); font-style: normal; font-weight: 700; }
+strong { font-weight: 700; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  margin: 0.1em 0.15em;
+  padding: 0.05em 0.45em;
+  border: 1px solid #ffffff44;
+  border-bottom-width: 3px;
+  border-radius: 0.35em;
+  background: #0b356f;
+  color: var(--orange);
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+table {
+  width: 100%;
+  margin: 1rem 0 1.5rem;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+caption {
+  padding-bottom: 0.4rem;
+  color: var(--green);
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+th, td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid #ffffff1f;
+  text-align: left;
+  vertical-align: top;
+}
+th { color: var(--green); }
+.controls .keys { width: 32%; }
+
+footer {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  padding-bottom: 3rem;
+  border-top: 1px solid #ffffff22;
+  color: var(--green);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 32rem) {
+  body { font-size: 1.05rem; }
+  /* One short bar, so the page keeps its room */
+  .top { flex-wrap: nowrap; gap: 0.75rem; padding-top: 0.6rem; padding-bottom: 0.5rem; }
+  h1 { font-size: 1.3rem; }
+  h1 span { font-size: 0.8rem; }
+  .top .play { padding: 0.55rem 0.9rem; font-size: 0.95rem; white-space: nowrap; }
+  section { scroll-margin-top: 4rem; }
+  .quick { padding: 0.25rem 1rem 0.75rem; }
+  .controls .keys { width: 36%; }
+}
